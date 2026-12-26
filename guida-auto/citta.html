@@ -57,7 +57,7 @@
   <div>📦 Ritira i pacchi e consegnali in città: scegli tu la strada!</div><div id="schede"></div>
   <button id="cambiaGiocatore" style="padding:8px 16px;border:0;border-radius:12px;background:#2a313c;color:#fff;font:inherit;cursor:pointer"></button>
   <div>Volante o frecce per scegliere, <b>gas</b> per confermare, <b>freccia su</b> per cambiare giocatore · <a href="./">← Scelta gioco</a></div>
-  <div style="font-size:14px;color:#cbd3df">In gara: <b>tondo sinistro</b> (G) navigatore · <b>tondo destro</b> (T) cambia visuale · <b>croce su/giù</b> mappa · <b>tre linee</b> (R) fine partita · <b>freno da fermo</b> retromarcia</div></div>
+  <div style="font-size:14px;color:#cbd3df">In gara: <b>tondo destro</b> (T) cambia visuale · <b>croce su/giù</b> mappa · <b>tre linee</b> (R) fine partita · <b>freno da fermo</b> retromarcia</div></div>
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
 
 <script type="module">
@@ -749,7 +749,7 @@ const saluta = () => clacson();
 
 // ---------- Consegne ----------
 const CLIENTI = ["Marco", "Giulia", "Luca", "Sofia", "Paolo", "Anna", "Nonna Rosa", "Il panettiere", "La maestra", "Il dottore"];
-let pacco, meta, navigatore, usatoNavigatore, urtiAlRitiro, percorsoMeta, prossimoCalcolo = 0;
+let pacco, meta, urtiAlRitiro, percorsoMeta, prossimoCalcolo = 0;
 const livello = () => 1 + Math.floor(consegne / 3);
 const faro = colore => {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.2, 130, 12, 1, true),
@@ -795,17 +795,15 @@ function metaRaggiunta() {
     pacco = true;
     premio += 5;
     urtiAlRitiro = urti;
-    usatoNavigatore = navigatore;
     musichetta([523, 784]);
     nuovaMeta();
     avviso("📦 Pacco a bordo! +5", 1500);
   } else {
     const intatto = urti === urtiAlRitiro, prima = livello();
-    const punti = 15 + 5 * prima + (intatto ? 10 : 0) + (usatoNavigatore ? 0 : 10);
+    const punti = 15 + 5 * prima + (intatto ? 10 : 0);
     premio += punti;
     consegne++;
     pacco = false;
-    usatoNavigatore = navigatore;
     musichetta([659, 784, 1047, 1319]);
     nuovaMeta();
     avviso(`🎉 Consegnato! +${punti} punti` + (intatto ? "\nPacco intatto!" : "") +
@@ -827,7 +825,7 @@ function disegnaMappa() {
   tela.rotate(-angolo);
   tela.scale(scala, scala);
   tela.translate(-x, -z);
-  tela.fillStyle = "#3d8ed0"; tela.fillRect(-900, FIUME - 16, 2500, 32);
+  tela.fillStyle = "#a9d3f5"; tela.fillRect(-900, FIUME - 16, 2500, 32);
   tela.lineCap = "round"; tela.lineJoin = "round";
   const linea = (punti, colore, largo) => {
     tela.strokeStyle = colore; tela.lineWidth = largo; tela.beginPath();
@@ -835,7 +833,11 @@ function disegnaMappa() {
     tela.stroke();
   };
   for (const e of strade) linea(e.punti, e.tipo === "auto" ? "#ffb300" : e.tipo === "monte" ? "#e6cfa0" : "#f0f0f0", e.tipo === "auto" ? 22 : e.tipo === "monte" ? 10 : 14);
-  if (navigatore && percorsoMeta) linea([{ x, z }, ...percorsoMeta.punti.slice(1)], "#d500f9", 7 / scala);
+  if (percorsoMeta) {                              // traccia blu, col bordo bianco per vederla bene
+    const traccia = [{ x, z }, ...percorsoMeta.punti.slice(1)];
+    linea(traccia, "#ffffff", 13 / scala);
+    linea(traccia, "#1a73e8", 8 / scala);
+  }
   for (const r of RAMPE) { tela.fillStyle = "#c62828"; tela.fillRect(r.x - 5, r.z - 5, 10, 10); }
   tela.restore();
   // destinazione: se è fuori dalla mappa resta sul bordo
@@ -977,7 +979,6 @@ function nuovaGara() {
   scena.add(miaAuto);
   traffico.forEach(nuovaAuto);
   pacco = false;
-  navigatore = usatoNavigatore = false;
   segnaleRitiro.visible = true;
   segnaleConsegna.visible = false;
   nuovaMeta();
@@ -1005,7 +1006,6 @@ function leggiComandi() {
     freno = Math.max(freno, volante.buttons[6].value);
   }
   for (const [n, tasto, azione] of [[0, "h", saluta], [9, "r", () => stato === "corsa" ? fine() : nuovaGara()], [8, "v", apriScelta], [3, "t", visuale],
-                                    [2, "g", () => { navigatore = !navigatore; if (navigatore && pacco) usatoNavigatore = true; prossimoCalcolo = 0; }],
                                     [12, "m1", () => grande = true], [13, "m2", () => grande = false]]) {
     const premuto = !!volante?.buttons[n]?.pressed || !!tastiera[tasto] || (n === 12 && !!tastiera["+"]) || (n === 13 && !!tastiera["-"]);
     if (premuto && !premutiPrima[n]) {
@@ -1159,7 +1159,7 @@ function aggiorna(istante) {
   scriviGara();
   disegnaMappa();
   document.getElementById("velocita").textContent = Math.round(Math.abs(velocita) * 3.6);
-  document.getElementById("cambio").textContent = velocita < -0.1 ? "Retromarcia" : navigatore ? "🧭 Navigatore acceso" : "";
+  document.getElementById("cambio").textContent = velocita < -0.1 ? "Retromarcia" : "";
   const pannello = document.getElementById("consegna");
   pannello.style.display = inMenu() ? "none" : "block";
   pannello.className = pacco ? "consegna" : "ritiro";
