@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guida auto 2D — REMS</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  html,body,#mappa{height:100%;margin:0;font-family:system-ui,sans-serif}
+  #cruscotto{position:fixed;left:12px;bottom:12px;z-index:1000;background:#14181fee;color:#fff;padding:12px 18px;border-radius:12px}
+  #velocita{font-size:44px;font-weight:700}
+  #marcia{font-size:28px;margin-left:18px;color:#ffb000}
+  #aiuto{position:fixed;top:12px;left:60px;right:12px;z-index:1000;background:#fff;padding:8px 12px;border-radius:8px}
+  .auto{width:20px;height:36px;background:#d92b2b;border:2px solid #fff;border-radius:7px;box-sizing:border-box;position:relative}
+  .auto::after{content:"";position:absolute;left:2px;right:2px;top:7px;height:8px;background:#bfe3ff;border-radius:2px}
+</style>
+</head>
+<body>
+<div id="mappa"></div>
+<div id="aiuto"><a href="./">← Scelta</a> · Clicca sulla mappa per scegliere da dove partire, poi premi il gas. Leve: marce. A velocità zero, scala sotto la prima per la retromarcia.</div>
+<div id="cruscotto"><span id="velocita">0</span> km/h <span id="marcia">1</span></div>
+<script>
+// Velocità massima di ogni marcia, in km/h
+const velocitaMassima = { "-1": 20, 1: 30, 2: 50, 3: 70, 4: 100, 5: 130 };
+
+// Stato dell'auto: posizione, direzione (0 = nord), velocità in metri al secondo
+let posizione = L.latLng(45.8176, 8.8264); // Varese centro
+let direzione = 0;
+let velocita = 0;
+let marcia = 1;
+let tastiPrima = { su: false, giu: false };
+let istantePrima = performance.now();
+
+// Mappa OpenStreetMap
+const mappa = L.map("mappa", { keyboard: false }).setView(posizione, 18);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  referrerPolicy: "strict-origin-when-cross-origin",
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(mappa);
+
+const automobile = L.marker(posizione, {
+  icon: L.divIcon({ className: "", html: '<div class="auto" id="sagoma"></div>', iconSize: [20, 36] })
+}).addTo(mappa);
+
+// Clic sulla mappa: sposta l'auto nel punto scelto, ferma
+mappa.on("click", evento => {
+  posizione = evento.latlng;
+  partenza = evento.latlng;
+  velocita = 0;
+  marcia = 1;
+});
+
+// Tastiera, per provare anche senza volante (frecce, A = marcia su, Z = marcia giù)
+const tastiera = {};
+addEventListener("keydown", e => { tastiera[e.key.toLowerCase()] = true; });
+addEventListener("keyup", e => { tastiera[e.key.toLowerCase()] = false; });
+
+// Tasti extra: 0 clacson, 1 colore auto, 9 torna alla partenza, 12 e 13 zoom
+const colori = ["#d92b2b", "#1f6fd9", "#2e9e4f", "#f0a000", "#222222"];
+let coloreAttuale = 0;
+let partenza = posizione;
+let extraPrima = {};
+let audio;
+
+function suonaClacson() {
+  audio = audio || new AudioContext();
+  audio.resume();
+  const oscillatore = audio.createOscillator();
+  const volume = audio.createGain();
+  oscillatore.type = "square";
+  oscillatore.frequency.value = 370;
+  volume.gain.value = 0.15;
+  oscillatore.connect(volume).connect(audio.destination);
+  oscillatore.start();
+  oscillatore.stop(audio.currentTime + 0.4);
+}
+
+// Esegue l'azione una sola volta per ogni pressione
+function gestisciExtra() {
+  const volante = Array.from(navigator.getGamepads()).find(d => d);
+  const azioni = {
+    0: suonaClacson,
+    1: () => {
+      coloreAttuale = (coloreAttuale + 1) % colori.length;
+      document.getElementById("sagoma").style.background = colori[coloreAttuale];
+    },
+    9: () => { posizione = partenza; velocita = 0; marcia = 1; mappa.setView(posizione); },
+    12: () => mappa.zoomIn(),
+    13: () => mappa.zoomOut()
+  };
+  for (const numero in azioni) {
+    const premuto = !!volante?.buttons[numero]?.pressed;
+    if (premuto && !extraPrima[numero]) azioni[numero]();
+    extraPrima[numero] = premuto;
+  }
+}
+
+// Legge volante e tastiera
+function leggiComandi() {
+  const volante = Array.from(navigator.getGamepads()).find(d => d);
+  let sterzo = (tastiera.arrowright ? 1 : 0) - (tastiera.arrowleft ? 1 : 0);
+  let gas = tastiera.arrowup ? 1 : 0;
+  let freno = tastiera.arrowdown ? 1 : 0;
+  let su = !!tastiera.a;
+  let giu = !!tastiera.z;
+
+  if (volante) {
+    const asse = volante.axes[0];
+    if (Math.abs(asse) > 0.05) sterzo = asse;           // zona morta al centro
+    gas = Math.max(gas, volante.buttons[7].value);
+    freno = Math.max(freno, volante.buttons[6].value);
+    su = su || volante.buttons[5].pressed;              // leva destra o cambio indietro
+    giu = giu || volante.buttons[4].pressed;            // leva sinistra o cambio avanti
+  }
+  return { sterzo, gas, freno, su, giu };
+}
+
+// Cambia marcia una sola volta per ogni pressione
+function gestisciCambio(comandi) {
+  if (comandi.su && !tastiPrima.su && marcia < 5) marcia = marcia === -1 ? 1 : marcia + 1;
+  if (comandi.giu && !tastiPrima.giu) {
+    if (marcia > 1) marcia--;
+    else if (marcia === 1 && Math.abs(velocita) < 0.5) marcia = -1;
+  }
+  tastiPrima = { su: comandi.su, giu: comandi.giu };
+}
+
+// Ciclo di gioco
+function aggiorna(istante) {
+  const durata = Math.min((istante - istantePrima) / 1000, 0.1); // secondi trascorsi
+  istantePrima = istante;
+
+  const comandi = leggiComandi();
+  gestisciCambio(comandi);
+  gestisciExtra();
+
+  const verso = marcia === -1 ? -1 : 1;
+  const limite = velocitaMassima[marcia] / 3.6;
+  let andatura = Math.abs(velocita);
+
+  if (andatura < limite) andatura = Math.min(limite, andatura + comandi.gas * (9 / Math.abs(marcia) + 1) * durata);
+  else andatura = Math.max(limite, andatura - 4 * durata);   // freno motore dopo una scalata
+  andatura = Math.max(0, andatura - (comandi.freno * 10 + 0.8) * durata);
+  velocita = andatura * verso;
+
+  // Si sterza solo in movimento, con curve più larghe ad alta velocità
+  direzione += comandi.sterzo * Math.max(-12, Math.min(12, velocita)) * 6 / (1 + andatura / 20) * durata;
+
+  // Spostamento in metri convertito in gradi di latitudine e longitudine
+  const radianti = direzione * Math.PI / 180;
+  const metri = velocita * durata;
+  posizione = L.latLng(
+    posizione.lat + metri * Math.cos(radianti) / 111320,
+    posizione.lng + metri * Math.sin(radianti) / (111320 * Math.cos(posizione.lat * Math.PI / 180))
+  );
+
+  automobile.setLatLng(posizione);
+  if (andatura > 0) mappa.setView(posizione, mappa.getZoom(), { animate: false });
+  document.getElementById("sagoma").style.transform = `rotate(${direzione}deg)`;
+  document.getElementById("velocita").textContent = Math.round(andatura * 3.6);
+  document.getElementById("marcia").textContent = marcia === -1 ? "R" : marcia;
+
+  requestAnimationFrame(aggiorna);
+}
+requestAnimationFrame(aggiorna);
+</script>
+</body>
+</html>
