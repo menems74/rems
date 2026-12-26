@@ -1503,9 +1503,65 @@ function aggiornaBoccette(durata) {
     b.modello.rotation.y += durata * 3;
   }
 }
-// Rampe del deserto: su una corsia a caso, si salta sopra le auto
+// Rampe lungo tutto il percorso: su una corsia a caso, si salta sopra le auto (o ci si atterra sopra)
 const SALTO_DURATA = 1.15, SALTO_ALTO = 3.4;
 let rampe = [], ultimaRampa = 0, salto = 0, quotaSalto = 0;   // salto = secondi trascorsi in aria (0 = a terra)
+let atterraggio = 0, distrutte = 0;                            // istanti subito dopo il salto; auto distrutte
+
+// Esplosione dell'auto schiacciata: palla di fuoco e rottami, un po' davanti per vederla bene
+const botti = [];
+let prossimoBotto = 0;
+function creaBotto() {
+  const gruppo = new THREE.Group(), fuoco = [], rottami = [];
+  for (const [colore, r] of [["#ff5722", 2.2], ["#ffc107", 1.5], ["#fff59d", 0.9]]) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), new THREE.MeshBasicMaterial({ color: colore, transparent: true, depthWrite: false }));
+    gruppo.add(m);
+    fuoco.push(m);
+  }
+  for (let i = 0; i < 22; i++) {
+    const m = new THREE.Mesh(cubo, materiale(["#2b2f36", "#c62828", "#9aa0a8", "#ff9800"][i % 4]));
+    m.scale.set(caso(0.2, 0.7), caso(0.1, 0.35), caso(0.2, 0.7));
+    gruppo.add(m);
+    rottami.push({ m, vx: 0, vy: 0, vz: 0 });
+  }
+  gruppo.visible = false;
+  scena.add(gruppo);
+  return { gruppo, fuoco, rottami, tempo: 0, s: 0, d: 0, avanti: 0 };
+}
+function esplodi(t) {
+  if (botti.length < 3) botti.push(creaBotto());
+  const b = botti[prossimoBotto = (prossimoBotto + 1) % botti.length];
+  Object.assign(b, { tempo: 0.001, s: s + 9, d: t.d, avanti: velocita * 0.85 });
+  for (const r of b.rottami) {
+    r.m.position.set(0, 0.5, 0);
+    r.vx = caso(-8, 8); r.vy = caso(3, 11); r.vz = caso(-8, 8);
+  }
+}
+function aggiornaBotti(durata) {
+  for (const b of botti) {
+    b.gruppo.visible = b.tempo > 0 && b.tempo < 1.1;
+    if (!b.gruppo.visible) continue;
+    b.tempo += durata;
+    b.s += b.avanti * durata;
+    b.avanti *= 1 - 0.6 * durata;
+    const p = inPista(b.s, b.d), k = Math.min(1, b.tempo / 0.6);
+    b.gruppo.position.set(p.x, p.y + 0.6, p.z);
+    b.fuoco.forEach((m, i) => {
+      m.scale.setScalar(0.3 + k * (1.3 - i * 0.2));
+      m.material.opacity = Math.max(0, 1 - b.tempo / 0.8);
+      m.position.y = k * (0.6 + i * 0.7);
+      m.rotation.y += durata * (3 + i);
+    });
+    for (const r of b.rottami) {
+      r.vy -= 22 * durata;
+      r.m.position.x += r.vx * durata;
+      r.m.position.y = Math.max(-0.4, r.m.position.y + r.vy * durata);
+      r.m.position.z += r.vz * durata;
+      r.m.rotation.x += r.vz * durata;
+      r.m.rotation.z += r.vx * durata;
+    }
+  }
+}
 function creaRampa() {
   const g = new THREE.Group(), p = [];
   const pendio = Math.atan2(1.3, 7);
@@ -1518,20 +1574,31 @@ function creaRampa() {
   scena.add(g);
   return { modello: g, s: null, d: 0 };
 }
+// Niente rampe su ponti, gallerie, svincoli: né alla partenza del salto né all'atterraggio
+function postoPerRampa(q) {
+  for (let m = q - 30; m <= q + 110; m += 10) {
+    const p = puntoA(m), da = Math.floor((m + 100) / BLOCCO) * BLOCCO - 100;
+    if (p.ponte || p.svincolo || (conGalleria(da) && m > da + 15 && m < da + 185)) return false;
+  }
+  return true;
+}
 function piazzaRampa(r) {
   r.s = null;
-  const limite = Math.min(s + 1000, distanzaDi(punti.length - 1) - 80);
-  for (let q = Math.max(ultimaRampa, s + 60) + 120 + Math.random() * 110; q < limite; q += 20) {
-    if (puntoA(q - 30).amb !== "deserto" || puntoA(q + 90).amb !== "deserto") continue;   // anche l'atterraggio nel deserto
+  const limite = Math.min(s + 1000, distanzaDi(punti.length - 1) - 130);
+  for (let q = Math.max(ultimaRampa, s + 60) + 450 + Math.random() * 350; q < limite; q += 20) {
+    if (bivio !== null && q > bivio - 370) return;
+    if (!postoPerRampa(q)) continue;
     r.s = ultimaRampa = q;
-    r.d = AMBIENTI.deserto.corsie[Math.floor(Math.random() * 3)];
+    const corsie = AMBIENTI[puntoA(q).amb].corsie;
+    r.d = corsie[Math.floor(Math.random() * corsie.length)];
     return;
   }
 }
 function azzeraRampe() {
-  if (!rampe.length) rampe = [creaRampa(), creaRampa(), creaRampa(), creaRampa()];
+  if (!rampe.length) rampe = [creaRampa(), creaRampa()];
   rampe.forEach(r => r.s = null);
-  ultimaRampa = salto = quotaSalto = 0;
+  ultimaRampa = salto = quotaSalto = atterraggio = distrutte = 0;
+  botti.forEach(b => b.gruppo.visible = false);
 }
 function aggiornaRampe(durata) {
   for (const r of rampe) {
@@ -1548,12 +1615,14 @@ function aggiornaRampe(durata) {
       avviso("🤸 SALTO!", 700);
     }
   }
+  atterraggio = Math.max(0, atterraggio - durata);
   if (salto) {
     salto += durata;
     const k = Math.min(1, salto / SALTO_DURATA);
     quotaSalto = 4 * SALTO_ALTO * k * (1 - k);
     if (k >= 1) {
       salto = quotaSalto = 0;
+      atterraggio = 0.2;
       suona(90, 0.2, 0, "sine", 0.5);                          // tonfo dell'atterraggio
     }
   }
@@ -1602,7 +1671,7 @@ function cambiaMarcia(passo) {
 }
 const tratto = () => Math.min(850, 650 + passati * 25);   // metri tra due traguardi
 function scriviGara() {
-  const record = Giocatori.record(giocatore, mia.nome), punti = Giocatori.punteggio(s, urti, saluti);
+  const record = Giocatori.record(giocatore, mia.nome), punti = Giocatori.punteggio(s, urti, saluti, distrutte);
   document.getElementById("gara").innerHTML =
     `<b>${giocatore}</b><br><b>${mia.nome} · ${AMBIENTI[puntoA(s).amb].nome}</b><br><b style="font-size:28px;color:#ffd600">${punti} punti</b><br>Record: ${record} punti<br>Distanza: ${(s / 1000).toFixed(1)} km · Traguardi: ${passati}`;
 }
@@ -1826,6 +1895,7 @@ function aggiorna(istante) {
       ultimaAuto = s;
       azzeraBoccette();
       sbandieratori.forEach(p => p.s = null);
+      rampe.forEach(r => r.s = null);
       traffico.forEach(t => { if (t.s === null || t.s > s) t.s = null; });
       avviso(amb === "montagna" ? "⛰️ Montagna" : "🌊 Mare", 1500);
     }
@@ -1846,7 +1916,7 @@ function aggiorna(istante) {
   if (puntoA(s).amb !== ambiente) {
     ambiente = puntoA(s).amb;
     if (ambiente === "citta" && s > 100) avviso("Si torna in città", 1500);
-    if (ambiente === "deserto") avviso("🏜️ Deserto\nPrendi le rampe per saltare!", 2200);
+    if (ambiente === "deserto") avviso("🏜️ Deserto", 1500);
   }
 
   // Traffico e urti
@@ -1863,11 +1933,22 @@ function aggiorna(istante) {
     const ondeggio = t.moto ? Math.sin(t.s / 30 + t.corsia) * 1.2 : 0;      // le moto zigzagano
     let meta = corsiaDi(t) + ondeggio;
     if (bivio !== null && t.s > bivio - 260) meta = (t.corsia % 2 ? 1 : -1) * DIVARICO;   // imboccano una delle due
-    if (rampe.some(r => r.s !== null && r.d === meta && t.s > r.s - 45 && t.s < r.s + 8))
-      meta = meta === 0 ? 5.33 : 0;                // le altre auto girano al largo dalle rampe
+    if (rampe.some(r => r.s !== null && r.d === meta && t.s > r.s - 20 && t.s < r.s + 6))
+      meta = AMBIENTI[puntoA(t.s).amb].corsie.find(c => c !== meta);                // le altre auto girano al largo dalle rampe
     t.d += (meta - t.d) * Math.min(1, durata * 2);
     const lungo = t.s - s, largo = t.d - scarto;
-    if (corre && !salto && (furia > 0 || !urtato) && Math.abs(lungo) < (t.moto ? 3.2 : 4.3) && Math.abs(largo) < (t.moto ? 1.5 : 2.1)) {
+    // in discesa dal salto, o appena toccata terra, l'auto sotto di noi viene distrutta
+    const inDiscesa = (salto > SALTO_DURATA * 0.5 && quotaSalto < 2.6) || atterraggio > 0;
+    if (corre && inDiscesa && Math.abs(lungo) < 6 && Math.abs(largo) < 3) {
+      esplodi(t);
+      schianto();
+      distrutte++;
+      musichetta([659, 880, 1319]);
+      avviso("💥 DISTRUTTA! +" + Giocatori.PUNTI_DISTRUTTA + " punti", 1100);
+      t.s = null;
+      continue;
+    }
+    if (corre && !salto && !atterraggio && (furia > 0 || !urtato) && Math.abs(lungo) < (t.moto ? 3.2 : 4.3) && Math.abs(largo) < (t.moto ? 1.5 : 2.1)) {
       lancia(t, Math.sign(largo) || (Math.random() < 0.5 ? -1 : 1));
       schianto();
       if (furia > 0) continue;                     // con la boccetta rossa non si paga niente
@@ -1884,6 +1965,7 @@ function aggiorna(istante) {
   aggiornaBoccette(durata);
   aggiornaRampe(durata);
   aggiornaSbandieratori();
+  aggiornaBotti(durata);
 
   if (corre) {
     residuo -= durata;
@@ -1947,8 +2029,8 @@ let ultimoRisultato, nuovoRecord;
 function fine() {
   stato = "fine";
   residuo = 0;
-  nuovoRecord = Giocatori.punteggio(s, urti, saluti) > Giocatori.record(giocatore, mia.nome);
-  ultimoRisultato = Giocatori.registra({ giocatore, auto: mia.nome, metri: Math.round(s), traguardi: passati, urti, saluti });
+  nuovoRecord = Giocatori.punteggio(s, urti, saluti, distrutte) > Giocatori.record(giocatore, mia.nome);
+  ultimoRisultato = Giocatori.registra({ giocatore, auto: mia.nome, metri: Math.round(s), traguardi: passati, urti, saluti, distrutte });
   musichetta(nuovoRecord ? [523, 659, 784, 1047] : [392, 330, 262]);
   avviso("TEMPO SCADUTO!", 0);
 }
@@ -1972,7 +2054,7 @@ window.davanti = m => { const t = traffico.find(t => !t.volo && !t.moto); t.s = 
 window.aRampa = m => { const r = rampe.filter(r => r.s > s).sort((x, y) => x.s - y.s)[0]; if (!r) return false; s = r.s - m; scarto = r.d; return true; };
 window.quota = () => ({ salto, quotaSalto, rampe: rampe.map(r => r.s && Math.round(r.s)) });
 window.aSbandieratore = m => { const p = sbandieratori.filter(p => p.s > s).sort((x, y) => x.s - y.s)[0]; if (!p) return false; s = p.s - m; return true; };
-window.punti = () => ({ saluti, urti, s, sbandieratori: sbandieratori.map(p => p.s && Math.round(p.s)) });
+window.punti = () => ({ distrutte, saluti, urti, s, sbandieratori: sbandieratori.map(p => p.s && Math.round(p.s)) });
 window.aBoccetta = (m, rossa = false) => { const b = boccette.filter(b => b.s > s && b.rossa === rossa).sort((x, y) => x.s - y.s)[0]; s = b.s - m; scarto = b.d; };
 window.peso = () => ({ chiamate: disegno.info.render.calls, triangoli: disegno.info.render.triangles });
 window.mia = () => ({ nome: mia.nome, giocatore, stato, velocita, galleria: [...Array(30).keys()].filter(i => conGalleria(i * 200 - 100)) });
