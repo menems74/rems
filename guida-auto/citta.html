@@ -44,6 +44,8 @@
   #scaffale button em{margin-top:auto;font-style:normal;font-weight:800;color:#ffd600}
   #scaffale button.caro{opacity:.5}
   #scaffale button.scelta{border-color:#ffb000;background:#3d4757;opacity:1}
+  #ztl{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:12;display:none;padding:6px 18px;border-radius:30px;border:5px solid #d50000;background:#fff;color:#111;font-size:22px;font-weight:900;white-space:nowrap;pointer-events:none}
+  #ztl.troppo{background:#d50000;color:#fff;border-color:#fff;animation:pulsa .3s infinite alternate}
 </style>
 </head>
 <body>
@@ -72,6 +74,7 @@
   <div style="font-size:14px;color:#cbd3df">In gara: <b>tondo destro</b> (T) visuale più o meno alta · <b>croce su/giù</b> mappa · <b>tre linee</b> (R) fine partita · <b>R3</b> (B) negozio · <b>freno da fermo</b> retromarcia</div></div>
 <div id="negozio"><h1>🛒 Negozio</h1><div id="saldo"></div>
   <div>Croce per scegliere, <b>tondo in basso</b> (Invio) per comprare, <b>R3</b> (B) per uscire</div><div id="scaffale"></div></div>
+<div id="ztl"></div>
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
 
 <script type="module">
@@ -330,6 +333,10 @@ const sole = new THREE.DirectionalLight("#ffe9bd", 2.1);
 sole.position.set(140, 170, 40);
 scena.add(sole);
 
+// ---------- Zone a traffico limitato ----------
+const ZTL = [[1.4, 1.1, 62], [5.6, 2.2, 58], [3.2, 5.6, 65]].map(([i, j, r]) => ({ ...curva(i * L, j * L), r }));
+const inZtl = (x, z) => ZTL.some(a => Math.hypot(x - a.x, z - a.z) < a.r);
+
 // ---------- Terreno e strade ----------
 const META = (N - 1) * L;
 {
@@ -382,7 +389,10 @@ function disco(colore, c, r, y) {
 strade.forEach((e, n) => {
   const m = e.mezza, y = 0.02 + (n % 7) * 0.002;
   if (e.tipo === "citta" || e.tipo === "rotonda") fascia(e.ponte ? "#9a9a92" : "#c4bfb2", e, 0, e.lungo, -m - (e.ponte ? 1.5 : 4), m + (e.ponte ? 1.5 : 4), -0.1 - (n % 5) * 0.004);
-  fascia(e.tipo === "auto" ? "#3f444d" : e.tipo === "monte" ? "#66635e" : "#4a4f59", e, 0, e.lungo, -m, m, y);
+  const asfalto = e.tipo === "auto" ? "#3f444d" : e.tipo === "monte" ? "#66635e" : "#4a4f59";
+  if (e.tipo === "citta" || e.tipo === "rotonda")           // nelle ZTL l'asfalto è rossastro
+    for (let s = 0; s < e.lungo; s += 4) { const q = punto(e, s + 2); fascia(inZtl(q.x, q.z) ? "#8a4b45" : asfalto, e, s, Math.min(e.lungo, s + 4), -m, m, y); }
+  else fascia(asfalto, e, 0, e.lungo, -m, m, y);
   if (e.tipo === "auto") {
     for (const l of [-m + 0.7, m - 0.9]) fascia("#ffffff", e, 0, e.lungo, l, l + 0.25, 0.08);
     fascia("#ffd54a", e, 6, e.lungo - 6, -0.3, 0.3, 0.085);
@@ -395,9 +405,40 @@ strade.forEach((e, n) => {
 });
 for (const p of nodi) if (p.vie.length) {
   const m = Math.max(...p.vie.map(e => e.mezza));
-  disco(p.vie.some(e => e.tipo === "auto") ? "#3f444d" : "#4a4f59", p, Math.min(m, Math.max(...p.vie.filter(e => e.tipo !== "auto").map(e => e.mezza), 7)), 0.038);
+  disco(p.vie.some(e => e.tipo === "auto") ? "#3f444d" : inZtl(p.x, p.z) ? "#8a4b45" : "#4a4f59", p, Math.min(m, Math.max(...p.vie.filter(e => e.tipo !== "auto").map(e => e.mezza), 7)), 0.038);
 }
 for (const c of centri) { disco("#eeeeee", c, RAGGIO - 6.2, 0.09); disco("#6a9f55", c, RAGGIO - 7, 0.1); }
+// cartelli dove si entra in ZTL, con una riga sulla strada
+{
+  const tela = document.createElement("canvas");
+  tela.width = tela.height = 256;
+  const c = tela.getContext("2d");
+  c.fillStyle = "#ffffff"; c.beginPath(); c.arc(128, 128, 120, 0, 7); c.fill();
+  c.lineWidth = 26; c.strokeStyle = "#d50000"; c.beginPath(); c.arc(128, 128, 112, 0, 7); c.stroke();
+  c.fillStyle = "#111111"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.font = "900 108px system-ui"; c.fillText("30", 128, 112);
+  c.font = "900 52px system-ui"; c.fillText("ZTL", 128, 188);
+  const mappa = new THREE.CanvasTexture(tela);
+  mappa.colorSpace = THREE.SRGBColorSpace;
+  const tondo = new THREE.SpriteMaterial({ map: mappa }), palo = new THREE.CylinderGeometry(0.14, 0.14, 4.6, 8);
+  for (const e of strade.filter(e => e.tipo === "citta")) {
+    let prima = inZtl(e.punti[0].x, e.punti[0].z);
+    for (let s = 3; s < e.lungo; s += 3) {
+      const q = punto(e, s), ora = inZtl(q.x, q.z);
+      if (ora === prima) continue;
+      prima = ora;
+      fascia("#ffffff", e, s - 0.8, s + 0.8, -e.mezza, e.mezza, 0.095);
+      for (const lato of [-1, 1]) {
+        const a = spostato(q, lato * (e.mezza + 1)), asta = new THREE.Mesh(palo, materiale("#8a8f99")), segno = new THREE.Sprite(tondo);
+        asta.position.set(a.x, quota(a.x, a.z) + 2.3, a.z);
+        segno.position.set(a.x, quota(a.x, a.z) + 5.6, a.z);
+        segno.scale.set(3, 3, 1);
+        scena.add(asta, segno);
+      }
+    }
+  }
+}
+
 for (const [colore, v] of Object.entries(piani)) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
@@ -619,6 +660,98 @@ function muoviTraffico(durata, fermo) {
 function lancia(c, ax, az) {
   const d = Math.hypot(ax, az) || 1;
   c.volo = { tempo: 0, vx: ax / d * 14, vz: az / d * 14 };
+}
+
+// ---------- Persone sui marciapiedi: con il cane, in famiglia, col passeggino ----------
+function sagomaPersona(x, z, alta, maglia, capelli) {
+  const k = alta;
+  return [["cubo", "#26344f", [x - 0.14 * k, 0.4 * k, z], [0.2 * k, 0.8 * k, 0.24 * k]], ["cubo", "#26344f", [x + 0.14 * k, 0.4 * k, z], [0.2 * k, 0.8 * k, 0.24 * k]],
+    ["cubo", maglia, [x, 1.18 * k, z], [0.66 * k, 0.78 * k, 0.38 * k]], ["cubo", maglia, [x - 0.42 * k, 1.2 * k, z], [0.16 * k, 0.66 * k, 0.2 * k]], ["cubo", maglia, [x + 0.42 * k, 1.2 * k, z], [0.16 * k, 0.66 * k, 0.2 * k]],
+    ["palla", "#e8b48c", [x, 1.82 * k, z], [0.48 * k, 0.52 * k, 0.48 * k]], ["palla", capelli, [x, 2.0 * k, z + 0.04 * k], [0.52 * k, 0.3 * k, 0.52 * k]]];
+}
+const sagomaCane = (x, z, pelo) => [["cubo", pelo, [x, 0.5, z], [0.34, 0.34, 0.8]], ["cubo", pelo, [x, 0.8, z - 0.48], [0.32, 0.32, 0.34]], ["cubo", "#222222", [x, 0.76, z - 0.69], [0.16, 0.14, 0.12]],
+  ["cubo", pelo, [x, 0.72, z + 0.45], [0.1, 0.36, 0.1], [0.5, 0, 0]], ...[-0.12, 0.12].flatMap(dx => [-0.28, 0.28].map(dz => ["cubo", pelo, [x + dx, 0.17, z + dz], [0.1, 0.34, 0.1]]))];
+const sagomaPasseggino = (x, z, colore) => [["cubo", colore, [x, 0.85, z], [0.6, 0.38, 0.85]], ["palla", colore, [x, 1.14, z + 0.18], [0.66, 0.6, 0.55]], ["palla", "#e8b48c", [x, 1.12, z - 0.12], [0.26, 0.26, 0.26]],
+  ["cubo", "#555555", [x, 1.05, z + 0.62], [0.55, 0.07, 0.07]], ["cubo", "#555555", [x, 0.55, z], [0.08, 0.5, 0.08]], ...[-0.3, 0.3].flatMap(dx => [-0.32, 0.32].map(dz => ["palla", "#15171a", [x + dx, 0.22, z + dz], [0.12, 0.44, 0.44]]))];
+const GRUPPI = [
+  [...sagomaPersona(-0.4, 0, 1, "#d32f2f", "#3e2723"), ...sagomaCane(0.55, -0.4, "#a1662f")],
+  [...sagomaPersona(-0.4, 0, 0.95, "#00897b", "#f9a825"), ...sagomaCane(0.55, -0.5, "#f1ede4")],
+  [...sagomaPersona(-0.8, 0, 1, "#1565c0", "#212121"), ...sagomaPersona(0.8, 0, 0.93, "#ec407a", "#6d4c41"), ...sagomaPersona(0, -0.1, 0.62, "#fdd835", "#8d6e63")],
+  [...sagomaPersona(-0.7, 0, 1, "#6a1b9a", "#5d4037"), ...sagomaPersona(0, -0.2, 0.55, "#43a047", "#212121"), ...sagomaPersona(0.6, -0.1, 0.68, "#fb8c00", "#f9a825"), ...sagomaCane(1.2, -0.5, "#3b3b3b")],
+  [...sagomaPersona(0, 0.8, 1, "#ef6c00", "#4e342e"), ...sagomaPasseggino(0, -0.2, "#c62828")],
+  [...sagomaPersona(-0.35, 0.8, 0.96, "#3949ab", "#bf360c"), ...sagomaPasseggino(-0.35, -0.2, "#00838f"), ...sagomaPersona(0.55, 0.5, 0.65, "#e91e63", "#212121")]
+].map(parti => fondi(parti));
+const VIE_PEDONI = strade.filter(e => e.tipo === "citta" && !ponteSu(e) && e.nome !== "Svincolo");
+const pedoni = Array.from({ length: 56 }, (_, n) => {
+  const modello = new THREE.Mesh(GRUPPI[n % GRUPPI.length], matScenario);
+  modello.scale.setScalar(1.15);
+  scena.add(modello);
+  return { modello, e: null, s: 0, verso: 1, lato: 1, scanso: 0, direzione: 0 };
+});
+function postoPedone(p) {
+  const q = punto(p.e, p.s), fuori = p.e.mezza + 2.1 + Math.min(1, p.scanso) * 2.4;
+  return { ...spostato(q, p.lato * fuori), angolo: Math.atan2(q.tx * p.verso, -q.tz * p.verso) };
+}
+function nuovoPedone(p) {
+  let q;
+  for (let n = 0; n < 60; n++) {
+    Object.assign(p, { e: scegli(VIE_PEDONI), verso: Math.random() < 0.5 ? 1 : -1, lato: Math.random() < 0.5 ? 1 : -1, scanso: 0 });
+    p.s = caso(8, p.e.lungo - 8);
+    q = postoPedone(p);
+    const d = Math.hypot(q.x - x, q.z - z);
+    if (d > 25 && d < 190) break;
+  }
+  p.direzione = q.angolo;
+  p.modello.position.set(q.x, quota(q.x, q.z), q.z);
+}
+function muoviPedoni(durata, corre) {
+  for (const p of pedoni) {
+    if (stato === "negozio") break;
+    p.s += p.verso * 1.3 * durata;
+    if (p.s > p.e.lungo - 6 || p.s < 6) {           // in fondo alla via: attraversa e continua da un'altra parte
+      const n = p.verso > 0 ? p.e.b : p.e.a, scelte = nodi[n].vie.filter(e => e !== p.e && VIE_PEDONI.includes(e));
+      if (scelte.length) {
+        p.e = scegli(scelte);
+        p.verso = p.e.a === n ? 1 : -1;
+        p.s = p.verso > 0 ? 8 : p.e.lungo - 8;
+      } else { p.verso = -p.verso; p.s += p.verso; }
+    }
+    const q = postoPedone(p), m = p.modello, k = Math.min(1, durata * 2);
+    m.position.x += (q.x - m.position.x) * (p.scanso ? Math.min(1, durata * 10) : k);
+    m.position.z += (q.z - m.position.z) * (p.scanso ? Math.min(1, durata * 10) : k);
+    p.direzione += girato(p.direzione, q.angolo) * k;
+    m.rotation.y = -p.direzione;
+    m.position.y = quota(m.position.x, m.position.z) + (p.scanso > 1.4 ? Math.sin((2 - p.scanso) / 0.6 * Math.PI) * 1.2 : Math.abs(Math.sin(p.s * 4)) * 0.08);
+    // nessuno si fa male: se arrivi troppo vicino saltano di lato, e tu perdi punti
+    if (p.scanso) p.scanso = Math.max(0, p.scanso - durata);
+    else if (corre && !volo && !salto && Math.abs(velocita) > 1 && Math.hypot(m.position.x - x, m.position.z - z) < 3.2) {
+      p.scanso = 2;
+      premio -= 5;
+      suona(880, 0.12, 0, "square", 0.12);
+      suona(660, 0.2, 0.13, "square", 0.12);
+      avviso("🚶 Attento ai pedoni! −5 punti", 1100);
+    }
+    if (Math.hypot(m.position.x - x, m.position.z - z) > 230) nuovoPedone(p);
+  }
+}
+
+// ---------- Zone ZTL: dentro non si passano i 30 all'ora ----------
+let tempoZtl = 0;
+function controllaZtl(durata, corre) {
+  const dentroZona = inZtl(x, z), kmh = Math.abs(velocita) * 3.6, troppo = dentroZona && !volo && !salto && kmh > 31;
+  const cartello = document.getElementById("ztl");
+  cartello.style.display = dentroZona && !inMenu() ? "block" : "none";
+  cartello.className = troppo ? "troppo" : "";
+  cartello.textContent = troppo ? "ZTL · RALLENTA!" : "ZTL · massimo 30";
+  if (!corre) return;
+  if (!troppo) { tempoZtl = Math.min(tempoZtl, 0.6); return; }
+  tempoZtl -= durata;
+  if (tempoZtl <= 0) {                             // un attimo di tolleranza, poi 2 punti ogni 2 secondi
+    tempoZtl = 2;
+    premio -= 2;
+    suona(1200, 0.18, 0, "square", 0.12);
+    avviso("📸 ZTL: troppo veloce! −2 punti", 900);
+  }
 }
 
 // ---------- Suoni ----------
@@ -851,6 +984,10 @@ function disegnaMappa() {
     tela.stroke();
   };
   for (const e of strade) linea(e.punti, e.tipo === "auto" ? "#ffb300" : e.tipo === "monte" ? "#e6cfa0" : "#f0f0f0", e.tipo === "auto" ? 22 : e.tipo === "monte" ? 10 : 14);
+  for (const a of ZTL) {
+    tela.fillStyle = "#ff174455"; tela.strokeStyle = "#d50000"; tela.lineWidth = 5;
+    tela.beginPath(); tela.arc(a.x, a.z, a.r, 0, 7); tela.fill(); tela.stroke();
+  }
   if (percorsoMeta) {                              // traccia blu, col bordo bianco per vederla bene
     const traccia = [{ x, z }, ...percorsoMeta.punti.slice(1)];
     linea(traccia, "#ffffff", 13 / scala);
@@ -952,6 +1089,7 @@ function creaVeicolo(g) {
   const modello = g.moto ? creaMoto(g.colore) : creaAuto(g.colore, g.tipo);
   if (g.furgone) scriviMarchio(modello);
   if (g.taglia) modello.scale.setScalar(g.taglia);
+  if (g.furgone) modello.scale.z *= 1.35;           // passo lungo, da vero furgone
   if (g.mostro) {                                 // carrozzeria alzata su quattro ruotone
     modello.scale.setScalar(1.35);
     for (const lx of [-1.15, 1.15]) for (const lz of [-1.35, 1.35]) {
@@ -1270,6 +1408,8 @@ function nuovaGara() {
   volo = riposo = 0;
   incassati = 0;
   traffico.forEach(nuovaAuto);
+  pedoni.forEach(nuovoPedone);
+  tempoZtl = 0.6;
   pacco = false;
   segnaleRitiro.visible = true;
   segnaleConsegna.visible = false;
@@ -1402,6 +1542,8 @@ function aggiorna(istante) {
   }
   riposo = Math.max(0, riposo - durata);
   animaPoteri(durata);
+  muoviPedoni(durata, corre);
+  controllaZtl(durata, corre);
 
   // traffico e urti
   muoviTraffico(durata, stato === "attesa" || stato === "conto" || inMenu());
@@ -1445,7 +1587,7 @@ function aggiorna(istante) {
   angoloCamera += girato(angoloCamera, angolo) * Math.min(1, durata * 6);
   const sx = Math.sin(angoloCamera), cz = -Math.cos(angoloCamera);
   const scossa = urtato > 0.8 ? (Math.random() - 0.5) * 0.3 : 0;
-  const distanza = altissima ? 20 : 13, altezza = altissima ? 40 : 18;
+  const distanza = altissima ? 18 : 12, altezza = altissima ? 32 : 13;
   const px = x - sx * distanza, pz = z - cz * distanza;
   camera.position.set(px, Math.max(base, quota(px, pz)) + altezza + alto * 0.8 + scossa, pz);
   camera.lookAt(x + sx * 9, quota(x + sx * 9, z + cz * 9) + alto * 0.6, z + cz * 9);
@@ -1528,6 +1670,8 @@ window.vai = (nx, nz, a) => { x = nx; z = nz; if (a !== undefined) angolo = ango
 window.allaMeta = () => { x = meta.x; z = meta.z; };
 window.suolo = () => ({ tipo: terreno(x, z), libero: percorribile(x, z), quota: quota(x, z) });
 window.scadi = () => fine();
+window.ztlProva = () => { const e = strade.find(e => e.tipo === "citta" && e.lungo > 60 && [0.2, 0.8].every(k => { const p = punto(e, e.lungo * k); return inZtl(p.x, p.z); })), p = punto(e, e.lungo * 0.15); return [p.x, p.z, Math.atan2(p.tx, -p.tz)]; };
+window.pedoneProva = () => { const p = pedoni[4], m = p.modello.position, a = p.direzione; return [m.x - Math.sin(a) * 9, m.z + Math.cos(a) * 9, a]; };
 window.regala = n => { cassa.saldo += n; salvaCassa(); };
 window.cassa = () => ({ stato, saldo: cassa.saldo, livelli: cassa.livelli, auto: Object.keys(cassa.auto), mia: mia.nome, volo, alto });
 

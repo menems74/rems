@@ -22,7 +22,7 @@ function controlla(grezzo) {
   const risultati = (Array.isArray(grezzo?.risultati) ? grezzo.risultati : [])
     .map(r => ({ giocatore: pulisci(r?.giocatore), auto: String(r?.auto ?? "").slice(0, 20), metri: intero(r?.metri),
                  traguardi: intero(r?.traguardi), urti: intero(r?.urti), saluti: intero(r?.saluti), distrutte: intero(r?.distrutte), modo: r?.modo === "pacchi" ? "pacchi" : "corsa",
-                 consegne: intero(r?.consegne), premio: intero(r?.premio), quando: intero(r?.quando) }))
+                 consegne: intero(r?.consegne), premio: Math.round(Number(r?.premio) || 0), quando: intero(r?.quando) }))
     .map(r => ({ ...r, punti: punteggio(r.metri, r.urti, r.saluti, r.distrutte, r.premio) }))   // vale anche per le gare già salvate
     .filter(r => r.giocatore && r.quando);
   const giocatori = [...new Set([...(Array.isArray(grezzo?.giocatori) ? grezzo.giocatori : []), ...risultati.map(r => r.giocatore)]
@@ -176,7 +176,7 @@ export function risultati(giocatore, ultimo, azioni, nuovoRecord = false) {
   mostra("risultati");
   menu.append(crea("h1", ultimo ? (nuovoRecord ? "🎉 Nuovo record, " : (modo === "pacchi" ? "Partita finita, " : "Tempo scaduto, ")) + giocatore + "!" : "🏆 Classifica"));
   if (ultimo) menu.append(crea("h1", ultimo.punti + " punti"),
-    crea("div", modo === "pacchi" ? `📦 Consegne: ${ultimo.consegne} (+${ultimo.premio} punti)` : ""),
+    crea("div", modo === "pacchi" ? `📦 Consegne: ${ultimo.consegne} (${ultimo.premio < 0 ? "" : "+"}${ultimo.premio} punti)` : ""),
     crea("div", `${ultimo.auto} · ${km(ultimo.metri)} · urti ${ultimo.urti} (−${ultimo.urti * PUNTI_URTO}) ${modo === "pacchi" ? "" : `· saluti ${ultimo.saluti} (+${ultimo.saluti * PUNTI_SALUTO}) `}· distrutte ${ultimo.distrutte} (+${ultimo.distrutte * PUNTI_DISTRUTTA})`));
   const pulsanti = crea("div", "", "riga");
   azioni.forEach(([testo, azione]) => pulsanti.append(voce(testo, azione)));
