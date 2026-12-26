@@ -99,7 +99,10 @@ const AMBIENTI = {
   mare:     { nome: "Mare",     mezza: 10.5, corsie: [-7.9, -2.6, 2.6, 7.9],   distacco: 34,  prato: "#8fb558",
               angolo: q => 0.45 * Math.sin(q / 280),                          quota: q => -8 + 2 * Math.sin(q / 150) }
 };
-const PRIMO_BIVIO = 1100, LUNGO_CITTA = 1000, LUNGO_DEVIAZIONE = 2000, ANTEPRIMA = 600;   // metri (multipli di 200)
+AMBIENTI.deserto = { nome: "Deserto", mezza: 8, corsie: [-5.33, 0, 5.33], distacco: 80, prato: "#e3bf75" };
+const LUNGO_DESERTO = 1000;                       // il deserto sta dentro i tratti di città
+const inizioDeserto = t => t.da < 0 ? 700 : t.da + 400;
+const PRIMO_BIVIO = 2200, LUNGO_CITTA = 2000, LUNGO_DEVIAZIONE = 2000, ANTEPRIMA = 600;   // metri (multipli di 200)
 const morbido = v => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); };
 
 const DIVARICO = 7.5;              // distanza dal centro delle due strade allo svincolo
@@ -124,17 +127,23 @@ function prossimoPunto(prima, q, t) {
   const v = t.lato && t.amb === "mare" ? morbido((d - 400) / 500) : morbido(d / 500);   // il mare scende dopo
   // prima dello svincolo la carreggiata si allarga e in mezzo nasce lo spartitraffico
   const allargo = t.biforca ? 6 * morbido((q - (t.biforca - 250)) / 200) : 0;
+  // nel deserto si aggiungono le dune: salite e discese più ripide, raccordate all'inizio e alla fine
+  const da = inizioDeserto(t), a2 = da + LUNGO_DESERTO;
+  const deserto = t.amb === "citta" && q >= da && q < a2;
+  const dune = deserto ? morbido((q - da) / 150) * morbido((a2 - q) / 150) * 9 * Math.sin((q - da) / 70) : 0;
+  const ponteDa = q - q % 800 + 480;                             // niente ponti a cavallo del deserto
+  const ponteNelDeserto = t.amb === "citta" && ponteDa < a2 + 20 && ponteDa + 180 > da - 20;
   return {
     isola: t.biforca ? 1.3 * morbido((q - (t.biforca - 160)) / 150) : 0,
     verso: t.lato || 1,              // da che parte sta il mare
     svincolo: !!t.lato && d < 170,
-    libero: !(t.lato && d < 600) && (!t.biforca || q < t.biforca - 300),    // qui può stare una galleria
+    libero: !deserto && !(t.lato && d < 600) && (!t.biforca || q < t.biforca - 300),    // qui può stare una galleria
     x: prima.x + Math.sin(prima.angolo) * PASSO,
     z: prima.z - Math.cos(prima.angolo) * PASSO,
-    y: t.quota0 * (1 - v) + a.quota(q) * attacco * v,
-    angolo, mezza: t.mezza0 + (a.mezza - t.mezza0) * morbido(d / 120) + allargo, amb: t.amb,
+    y: t.quota0 * (1 - v) + a.quota(q) * attacco * v + dune,
+    angolo, mezza: t.mezza0 + (a.mezza - t.mezza0) * morbido(d / 120) + allargo, amb: deserto ? "deserto" : t.amb,
     // un ponte ogni 800 m, lontano dai bivi
-    ponte: q % 800 >= 480 && q % 800 < 660 && !(t.lato && d < 600) && (t.amb !== "citta" || d < (t.da < 0 ? 900 : 700))
+    ponte: !ponteNelDeserto && q % 800 >= 480 && q % 800 < 660 && !(t.lato && d < 600) && (t.amb !== "citta" || d < (t.da < 0 ? 900 : 700))
   };
 }
 const distanzaDi = i => i * PASSO - 100;
@@ -228,7 +237,7 @@ const erba = trama("#dcdcdc", ["#ffffff", "#b4b4b4", "#eaffd0", "#c4c4c4"], 5200
 const ghiaia = trama("#e6e6e6", ["#ffffff", "#bdbdbd", "#d2d2d2"], 6000, 1.6);
 const acqua = trama("#d4d4d4", ["#ffffff", "#c2c2c2", "#ececec"], 700, 2.5, 9);
 const TRAME = { "#6fae4f": erba, "#557f42": erba, "#8fb558": erba, "#4a4f59": ghiaia, "#b9b9b0": ghiaia, "#ead9a0": ghiaia,
-                "#2f7fc4": acqua, "#2a6fb0": acqua };
+                "#2f7fc4": acqua, "#e3bf75": ghiaia, "#2a6fb0": acqua };
 const materialiTerreno = {};
 const materialeTerreno = colore => TRAME[colore] ? materialiTerreno[colore] ??= nuovoMateriale(colore, { map: TRAME[colore] }) : materiale(colore);
 
@@ -527,7 +536,19 @@ function rupe() {                                     // montagna vicina: roccia
   return g;
 }
 
+const cactus = rami => fondi([ombra(2.4), ["fusto", "#3f8a4a", [0, 2.4, 0], [0.9, 4.8, 0.9]], ["palla", "#3f8a4a", [0, 4.8, 0], [0.64, 0.7, 0.64]],
+  ...[[1, 2.2, 1.9], [-1, 3, 1.4]].slice(0, rami).flatMap(([v, y, alto]) => [
+    ["cubo", "#37803f", [v * 0.75, y, 0], [1.1, 0.5, 0.5]], ["fusto", "#3f8a4a", [v * 1.25, y + alto / 2, 0], [0.55, alto, 0.55]],
+    ["palla", "#3f8a4a", [v * 1.25, y + alto, 0], [0.4, 0.5, 0.4]]])]);
+const pietra = () => fondi([ombra(3), ["sasso", "#b8683c", [0, 0.7, 0], [2.6, 1.8, 2.2], [0.4, 0.2, 0], 0.2],
+  ["sasso", "#cf8550", [1.2, 0.35, 0.5], [1.3, 1, 1.3], [1, 2, 0], 0.2]]);
+const secco = () => fondi(Array.from({ length: 14 }, (_, i) => ["cubo", i % 2 ? "#9a7a45" : "#b89a5c",
+  [Math.cos(i * 2.4) * 0.3, 0.45, Math.sin(i * 2.4) * 0.3], [0.07, 1.1, 0.07], [Math.sin(i * 1.7) * 0.8, 0, Math.cos(i * 2.9) * 0.8]]));
+const torrione = () => fondi([ombra(16), ["fusto", "#a8522f", [0, 4, 0], [15, 8, 13], [0, 0, 0], 0.08], ["tondo", "#d9824a", [0, 9, 0], [9.5, 2, 8.5], [0, 0.4, 0], 0.08],
+  ["fusto", "#b85c34", [0.4, 13, 0], [9, 6, 8], [0, 1, 0], 0.08], ["tondo", "#e39a5c", [0.4, 16.4, 0], [6.8, 0.9, 6.2]]]);
+
 const MODELLI = {
+  cactus: [cactus(2), cactus(1), cactus(0)], pietra: [pietra(), pietra()], secco: [secco()], torrione: [torrione(), torrione()],
   abete: [abete("#1f5c33", "#2a7040"), abete("#27663a", "#347d48"), abete("#1a4d30", "#23603a")],
   albero: [latifoglia("#3f9447", "#57ab4f", "#347f3d"), latifoglia("#5aa63c", "#77bd46", "#468a34"),
            latifoglia("#2f7d44", "#459556", "#276b3a"), latifoglia("#4a9a40", "#62b04a", "#3c8437", "#e53935"),
@@ -621,6 +642,12 @@ function scenario(gruppo, da) {
           const alto = caso(35, 65);
           semina(d, "rupe", inPista(s, lato * (mezza + alto * 0.75 + 30)), undefined, alto * 0.72, alto, alto * 0.72);
         }
+      } else if (amb === "deserto") {
+        if (Math.random() < 0.55) semina(d, "cactus", a(caso(0, 9), caso(4.5, 16)), undefined, caso(0.7, 1.3));
+        if (Math.random() < 0.3) semina(d, "cactus", a(caso(0, 9), caso(18, 60)), undefined, caso(0.9, 1.6));
+        if (Math.random() < 0.3) semina(d, "pietra", a(caso(0, 9), caso(4.5, 25)), undefined, caso(0.5, 1.6));
+        if (Math.random() < 0.45) semina(d, "secco", a(caso(0, 9), caso(3.5, 14)), undefined, caso(0.6, 1.1));
+        if (passo % 11 === (lato > 0 ? 3 : 8)) semina(d, "torrione", a(0, caso(34, 58)), undefined, caso(0.8, 1.5), caso(0.8, 1.7));
       } else if (lato !== qui.verso) {                             // mare, verso terra
         if (passo % 2 === 0) semina(d, "palma", a(0, caso(5, 7)), undefined, caso(0.85, 1.1));
         if (passo % 3 === 0) semina(d, "villa", a(0, caso(16, 24)), verso, 1, caso(0.9, 1.15), 1);
@@ -908,12 +935,12 @@ const catene = {};
   }
 
   // Una catena montuosa circolare: la cresta è data da onde sovrapposte
-  const catena = (raggio, spessore, minimo, massimo, tinte, foschia, fase) => {
+  const catena = catene.crea = (raggio, spessore, minimo, massimo, tinte, foschia, fase, piatto = 1) => {
     const GIRO = 360, FILE = 10, meta = [[], []], v = [], colori = [], tinta = new THREE.Color(), aria = new THREE.Color("#bcdcf7");
     const cresta = a => {
       const n = Math.abs(Math.sin(a * 4 + fase)) * 0.55 + Math.abs(Math.sin(a * 9 + fase * 3)) * 0.3 +
                 Math.abs(Math.sin(a * 17 + fase * 7)) * 0.11 + Math.abs(Math.sin(a * 41 + fase)) * 0.04;
-      return minimo + (massimo - minimo) * Math.pow(Math.max(0, (n - 0.15) / 0.75), 1.3);
+      return minimo + (massimo - minimo) * Math.pow(Math.min(piatto, Math.max(0, (n - 0.15) / 0.75)) / piatto, 1.3);   // piatto < 1 = cime tagliate
     };
     const nodo = (i, j) => {
       const a = i / GIRO * Math.PI * 2, t = j / FILE, pendio = Math.sin(Math.PI * t);
@@ -962,12 +989,23 @@ const distese = [0, 1].map(k => {
   montagne.add(m);
   return m;
 });
+// Dune e altipiani rossi al posto delle montagne verdi
+const catenaDeserto = [
+  ...catene.crea(1220, 420, 30, 170, (q, n) => q > 0.62 ? "#e08a52" : q > 0.4 ? (n > 0 ? "#b85c38" : "#a54f30") : "#c9854f", 0.2, 2.7, 0.72).flat(),
+  ...catene.crea(930, 270, 6, 60, (q, n) => n > 0.1 ? "#e8c780" : n > -0.2 ? "#dcb56c" : "#cfa45c", 0.12, 0.7).flat()];
+catenaDeserto.forEach(m => m.visible = false);
+const pianuraVerde = pianura.material;
+const ariaNormale = new THREE.Color("#cbe4fb"), ariaDeserto = new THREE.Color("#f2ddb4");
 function orizzonte(s, qui) {
+  const deserto = qui.amb === "deserto";
+  catenaDeserto.forEach(m => m.visible = deserto);
+  pianura.material = deserto ? materiale("#d9b46a") : pianuraVerde;
+  scena.fog.color.lerp(deserto ? ariaDeserto : ariaNormale, 0.04);
   let lato = -1;                                         // -1 = niente mare
   if (qui.amb === "mare") lato = inPista(s, qui.verso * 100).x > inPista(s, 0).x ? 0 : 1;
   for (const k of [0, 1]) {
     distese[k].visible = k === lato;
-    for (const m of [...catene.lontana[k], ...catene.media[k], ...catene.vicina[k]]) m.visible = k !== lato;
+    for (const m of [...catene.lontana[k], ...catene.media[k], ...catene.vicina[k]]) m.visible = k !== lato && !deserto;
   }
 }
 scena.add(montagne);
@@ -1394,6 +1432,61 @@ function aggiornaBoccette(durata) {
     b.modello.rotation.y += durata * 3;
   }
 }
+// Rampe del deserto: su una corsia a caso, si salta sopra le auto
+const SALTO_DURATA = 1.15, SALTO_ALTO = 3.4;
+let rampe = [], ultimaRampa = 0, salto = 0, quotaSalto = 0;   // salto = secondi trascorsi in aria (0 = a terra)
+function creaRampa() {
+  const g = new THREE.Group(), p = [];
+  const pendio = Math.atan2(1.3, 7);
+  for (let k = 0; k < 5; k++)                                   // piano inclinato a strisce gialle e nere
+    p.push(["cubo", k % 2 ? "#222222" : "#ffc400", [0, 0.13 + k * 0.26, 2.8 - k * 1.4], [4.2, 0.14, 1.43], [pendio, 0, 0]]);
+  for (const x of [-2.15, 2.15]) for (let k = 0; k < 5; k++)    // fianchi a gradini
+    p.push(["cubo", "#c62828", [x, (k + 0.5) * 0.13, 2.8 - k * 1.4], [0.18, (k + 0.5) * 0.26, 1.4]]);
+  p.push(["cubo", "#8a1c1c", [0, 0.65, -3.5], [4.3, 1.3, 0.1]]);
+  g.add(new THREE.Mesh(fondi(p), matScenario));
+  scena.add(g);
+  return { modello: g, s: null, d: 0 };
+}
+function piazzaRampa(r) {
+  r.s = null;
+  const limite = Math.min(s + 1000, distanzaDi(punti.length - 1) - 80);
+  for (let q = Math.max(ultimaRampa, s + 60) + 120 + Math.random() * 110; q < limite; q += 20) {
+    if (puntoA(q - 30).amb !== "deserto" || puntoA(q + 90).amb !== "deserto") continue;   // anche l'atterraggio nel deserto
+    r.s = ultimaRampa = q;
+    r.d = AMBIENTI.deserto.corsie[Math.floor(Math.random() * 3)];
+    return;
+  }
+}
+function azzeraRampe() {
+  if (!rampe.length) rampe = [creaRampa(), creaRampa(), creaRampa(), creaRampa()];
+  rampe.forEach(r => r.s = null);
+  ultimaRampa = salto = quotaSalto = 0;
+}
+function aggiornaRampe(durata) {
+  for (const r of rampe) {
+    if (r.s === null || r.s < s - 20) piazzaRampa(r);
+    r.modello.visible = r.s !== null && r.s - s < 500;
+    if (r.s === null) continue;
+    const p = inPista(r.s, r.d), q = inPista(r.s + 4, r.d);
+    r.modello.position.set(p.x, p.y, p.z);
+    r.modello.rotation.set(Math.atan2(q.y - p.y, 4), -p.angolo, 0, "YXZ");
+    if (!salto && stato === "corsa" && velocita > 10 && Math.abs(r.s - s) < 3.5 && Math.abs(r.d - scarto) < 2.6) {
+      salto = 0.001;
+      suona(260, 0.25, 0, "triangle", 0.3);
+      suona(520, 0.3, 0.08, "sine", 0.2);
+      avviso("🤸 SALTO!", 700);
+    }
+  }
+  if (salto) {
+    salto += durata;
+    const k = Math.min(1, salto / SALTO_DURATA);
+    quotaSalto = 4 * SALTO_ALTO * k * (1 - k);
+    if (k >= 1) {
+      salto = quotaSalto = 0;
+      suona(90, 0.2, 0, "sine", 0.5);                          // tonfo dell'atterraggio
+    }
+  }
+}
 function aggiornaNitro(durata) {
   if (stato !== "corsa") nitro = furia = 0;
   else {
@@ -1564,6 +1657,7 @@ function nuovaGara() {
   svuotaPista();
   creaTraffico();
   azzeraBoccette();
+  azzeraRampe();
   posaTraguardo(prossimo);
   scriviGara();
   avviso("Premi il gas per partire", 0);
@@ -1642,7 +1736,7 @@ function aggiorna(istante) {
 
   // Sterzo, più la spinta verso l'esterno in curva
   const curva = (inPista(s + 10).angolo - inPista(s).angolo) / 10;
-  scarto += (comandi.sterzo * mia.sterzo * Math.min(1, velocita / 15) - curva * velocita * velocita * mia.sbandata) * durata;
+  scarto += (comandi.sterzo * mia.sterzo * Math.min(1, velocita / 15) - curva * velocita * velocita * mia.sbandata) * durata * (salto ? 0.25 : 1);
   if (Math.abs(scarto) > mezza + 0.6) {              // contro il guardrail
     scarto = Math.sign(scarto) * (mezza + 0.6);
     velocita *= 1 - 0.9 * durata;
@@ -1679,6 +1773,7 @@ function aggiorna(istante) {
   if (puntoA(s).amb !== ambiente) {
     ambiente = puntoA(s).amb;
     if (ambiente === "citta" && s > 100) avviso("Si torna in città", 1500);
+    if (ambiente === "deserto") avviso("🏜️ Deserto\nPrendi le rampe per saltare!", 2200);
   }
 
   // Traffico e urti
@@ -1695,9 +1790,11 @@ function aggiorna(istante) {
     const ondeggio = t.moto ? Math.sin(t.s / 30 + t.corsia) * 1.2 : 0;      // le moto zigzagano
     let meta = corsiaDi(t) + ondeggio;
     if (bivio !== null && t.s > bivio - 260) meta = (t.corsia % 2 ? 1 : -1) * DIVARICO;   // imboccano una delle due
+    if (rampe.some(r => r.s !== null && r.d === meta && t.s > r.s - 45 && t.s < r.s + 8))
+      meta = meta === 0 ? 5.33 : 0;                // le altre auto girano al largo dalle rampe
     t.d += (meta - t.d) * Math.min(1, durata * 2);
     const lungo = t.s - s, largo = t.d - scarto;
-    if (corre && (furia > 0 || !urtato) && Math.abs(lungo) < (t.moto ? 3.2 : 4.3) && Math.abs(largo) < (t.moto ? 1.5 : 2.1)) {
+    if (corre && !salto && (furia > 0 || !urtato) && Math.abs(lungo) < (t.moto ? 3.2 : 4.3) && Math.abs(largo) < (t.moto ? 1.5 : 2.1)) {
       lancia(t, Math.sign(largo) || (Math.random() < 0.5 ? -1 : 1));
       schianto();
       if (furia > 0) continue;                     // con la boccetta rossa non si paga niente
@@ -1712,6 +1809,7 @@ function aggiorna(istante) {
   }
   posaTraffico();
   aggiornaBoccette(durata);
+  aggiornaRampe(durata);
 
   if (corre) {
     residuo -= durata;
@@ -1732,8 +1830,8 @@ function aggiorna(istante) {
   const qui = inPista(s, scarto), avanti = inPista(s + 18, scarto);
   const scossa = urtato > 0.8 || (fuori && velocita > 5) ? (Math.random() - 0.5) * 0.15 : 0;
   const rialzo = anteprima ? 2.6 * morbido(1 - Math.abs(s - anteprima.distanza + 60) / 280) : 0;   // si guarda lo svincolo dall'alto
-  camera.position.set(qui.x, qui.y + mia.occhio + rialzo + scossa, qui.z);
-  camera.lookAt(avanti.x, avanti.y + 1.3, avanti.z);
+  camera.position.set(qui.x, qui.y + mia.occhio + rialzo + scossa + quotaSalto, qui.z);
+  camera.lookAt(avanti.x, avanti.y + 1.3 + quotaSalto * 0.65, avanti.z);
   camera.fov = 68 + velocita * 0.22 + (nitro > 0 ? 8 : 0);                 // più veloce, più effetto velocità
   camera.updateProjectionMatrix();
   montagne.position.set(qui.x, 0, qui.z);
@@ -1797,6 +1895,8 @@ requestAnimationFrame(aggiorna);
 window.lati = () => ({ latoMonte, bivio });
 window.nitroStato = () => ({ carica, nitro, furia, urti, volanti: traffico.filter(t => t.volo).length, velocita, boccette: boccette.map(b => [b.s && Math.round(b.s), b.d]) });
 window.davanti = m => { const t = traffico.find(t => !t.volo && !t.moto); t.s = s + m; t.d = scarto + 0.5; t.corsia = 0; };
+window.aRampa = m => { const r = rampe.filter(r => r.s > s).sort((x, y) => x.s - y.s)[0]; if (!r) return false; s = r.s - m; scarto = r.d; return true; };
+window.quota = () => ({ salto, quotaSalto, rampe: rampe.map(r => r.s && Math.round(r.s)) });
 window.aBoccetta = (m, rossa = false) => { const b = boccette.filter(b => b.s > s && b.rossa === rossa).sort((x, y) => x.s - y.s)[0]; s = b.s - m; scarto = b.d; };
 window.peso = () => ({ chiamate: disegno.info.render.calls, triangoli: disegno.info.render.triangles });
 window.mia = () => ({ nome: mia.nome, giocatore, stato, velocita, galleria: [...Array(30).keys()].filter(i => conGalleria(i * 200 - 100)) });
