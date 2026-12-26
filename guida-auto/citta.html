@@ -32,6 +32,18 @@
   #consegna.ritiro{background:#c26a00}#consegna.consegna{background:#1b7f3b}
   #consegna small{display:block;font-size:17px;font-weight:600}
   #freccia{display:inline-block;font-size:30px;line-height:1}
+  #garage{justify-content:safe center}
+  #schede button{width:220px}
+  #negozio{position:fixed;inset:0;z-index:31;display:none;flex-direction:column;align-items:center;gap:10px;background:#14181ff5;color:#fff;overflow:auto;padding:16px 0}
+  #negozio h1{margin:0}
+  #saldo{font-size:24px;font-weight:800;color:#ffd600}
+  #scaffale{display:grid;grid-template-columns:repeat(auto-fill,210px);gap:10px;justify-content:center;width:100%}
+  #scaffale button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px;border:4px solid transparent;border-radius:16px;background:#2a313c;color:#fff;font:inherit;cursor:pointer}
+  #scaffale button span{font-size:34px}
+  #scaffale button small{color:#cbd3df;font-size:13px}
+  #scaffale button em{margin-top:auto;font-style:normal;font-weight:800;color:#ffd600}
+  #scaffale button.caro{opacity:.5}
+  #scaffale button.scelta{border-color:#ffb000;background:#3d4757;opacity:1}
 </style>
 </head>
 <body>
@@ -57,13 +69,15 @@
   <div>📦 Ritira i pacchi e consegnali in città: scegli tu la strada!</div><div id="schede"></div>
   <button id="cambiaGiocatore" style="padding:8px 16px;border:0;border-radius:12px;background:#2a313c;color:#fff;font:inherit;cursor:pointer"></button>
   <div>Volante o frecce per scegliere, <b>gas</b> per confermare, <b>freccia su</b> per cambiare giocatore · <a href="./">← Scelta gioco</a></div>
-  <div style="font-size:14px;color:#cbd3df">In gara: <b>tondo destro</b> (T) cambia visuale · <b>croce su/giù</b> mappa · <b>tre linee</b> (R) fine partita · <b>freno da fermo</b> retromarcia</div></div>
+  <div style="font-size:14px;color:#cbd3df">In gara: <b>tondo destro</b> (T) cambia visuale · <b>croce su/giù</b> mappa · <b>tre linee</b> (R) fine partita · <b>R3</b> (B) negozio · <b>freno da fermo</b> retromarcia</div></div>
+<div id="negozio"><h1>🛒 Negozio</h1><div id="saldo"></div>
+  <div>Croce per scegliere, <b>tondo in basso</b> (Invio) per comprare, <b>R3</b> (B) per uscire</div><div id="scaffale"></div></div>
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
 
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as Giocatori from "./giocatori.js";
-import { materiale, cubo, caso, scegli, fondi, ombra, matScenario, MODELLI, creaAuto, coloriTraffico } from "./modelli.js";
+import { materiale, cubo, caso, scegli, fondi, ombra, matScenario, MODELLI, creaAuto, creaMoto, coloriTraffico } from "./modelli.js";
 Giocatori.impostaModo("pacchi");
 
 function leggi(chiave, predefinito) {
@@ -745,7 +759,7 @@ function avviso(testo, durata = 1500) {
 // ---------- Salti e clacson ----------
 const SALTO_DURATA = 1.1;
 let salto = 0, alto = 0, atterraggio = 0;
-const saluta = () => clacson();
+const saluta = () => livelloDi("tromba") ? musichetta([523, 523, 523, 784, 659, 784, 1047]) : clacson();
 
 // ---------- Consegne ----------
 const CLIENTI = ["Marco", "Giulia", "Luca", "Sofia", "Paolo", "Anna", "Nonna Rosa", "Il panettiere", "La maestra", "Il dottore"];
@@ -793,16 +807,19 @@ function nuovaMeta() {
 function metaRaggiunta() {
   if (!pacco) {
     pacco = true;
-    premio += 5;
+    premio += 5 + (mia.extra ?? 0);
+    incassa();
     urtiAlRitiro = urti;
     musichetta([523, 784]);
     nuovaMeta();
     avviso("📦 Pacco a bordo! +5", 1500);
   } else {
     const intatto = urti === urtiAlRitiro, prima = livello();
-    const punti = 15 + 5 * prima + (intatto ? 10 : 0);
+    const punti = Math.round((15 + 5 * prima + (intatto ? 10 : 0)) * (1 + 0.25 * livelloDi("mancia"))) + (mia.extra ?? 0);
     premio += punti;
     consegne++;
+    incassa();
+    fuochi();
     pacco = false;
     musichetta([659, 784, 1047, 1319]);
     nuovaMeta();
@@ -853,6 +870,240 @@ function disegnaMappa() {
 }
 
 // ---------- Scelta, giocatore, partenza ----------
+// ---------- Negozio: i punti guadagnati si spendono qui (tasto R3 del volante, B sulla tastiera) ----------
+const ARTICOLI = [
+  { id: "motore", icona: "🚀", nome: "Motore più potente", nota: "Velocità massima +8% a livello", prezzi: [40, 100, 200] },
+  { id: "turbo", icona: "⚡", nome: "Scatto", nota: "Accelerazione +12% a livello", prezzi: [30, 80, 160] },
+  { id: "sterzo", icona: "🛞", nome: "Sterzo preciso", nota: "Gira più stretto", prezzi: [30, 70, 140] },
+  { id: "assicura", icona: "🛡️", nome: "Assicurazione", nota: "Un urto costa 3, poi 2, poi 0 punti", prezzi: [50, 100, 220] },
+  { id: "gomme", icona: "🌿", nome: "Gomme da prato", nota: "Rallenti meno fuori strada", prezzi: [40, 90, 150] },
+  { id: "mancia", icona: "💰", nome: "Clienti generosi", nota: "+25% di punti a consegna per livello", prezzi: [60, 140, 260] },
+  { id: "magnete", icona: "🧲", nome: "Braccio lungo", nota: "Prendi e consegni anche passando più lontano", prezzi: [90] },
+  { id: "molla", icona: "🦘", nome: "Salto a molla", nota: "Leva sinistra (Z): salti quando vuoi", prezzi: [120] },
+  { id: "volo", icona: "🪽", nome: "Auto volante", nota: "Leva destra (A): voli sopra le case per 8 secondi", prezzi: [350] },
+  { id: "arcobaleno", icona: "🌈", nome: "Scia arcobaleno", nota: "Lasci un arcobaleno dietro di te", prezzi: [60] },
+  { id: "fuochi", icona: "🎆", nome: "Fuochi d'artificio", nota: "Festa a ogni consegna", prezzi: [50] },
+  { id: "tromba", icona: "🎺", nome: "Clacson musicale", nota: "Il clacson suona una fanfara", prezzi: [30] },
+  { id: "sorpresa", icona: "🎁", nome: "Pacco sorpresa", nota: "Chissà cosa c'è dentro…", prezzi: [30], sempre: true }
+];
+const AUTO_EXTRA = [
+  { id: "cittadina", icona: "🚙", prezzo: 80, nome: "Cittadina", nota: "Piccola, gira in un fazzoletto", tipo: 4, colore: "#2e9e4f", spinta: 12, massima: 26, sterzo: 2.5, tono: 1.45, barre: [4, 2, 5] },
+  { id: "furgone", icona: "🚚", prezzo: 100, nome: "Furgone", nota: "Il vero furgone delle consegne: +5 punti a pacco", tipo: 5, colore: "#f5f5f5", spinta: 8.5, massima: 28, sterzo: 1.7, tono: 0.7, barre: [2, 3, 4], extra: 5 },
+  { id: "moto", icona: "🏍️", prezzo: 150, nome: "Moto", nota: "Scattante e agilissima", moto: true, colore: "#e91e63", spinta: 15, massima: 34, sterzo: 2.4, tono: 1.8, barre: [5, 5, 3] },
+  { id: "mostro", icona: "👹", prezzo: 300, nome: "Camion mostro", nota: "Gigante: schiaccia il traffico senza perdere punti e va sull'erba", tipo: 2, colore: "#7b1fa2", spinta: 10, massima: 29, sterzo: 1.7, tono: 0.55, barre: [3, 3, 5], mostro: true },
+  { id: "oro", icona: "👑", prezzo: 500, nome: "Supercar d'oro", nota: "La più veloce di tutte", tipo: 3, colore: "#ffc400", spinta: 18, massima: 42, sterzo: 2.1, tono: 1.25, barre: [5, 5, 4] }
+];
+const AUTO_BASE = GARAGE.length;
+let cassa = { saldo: 0, livelli: {}, auto: {} }, incassati = 0, prima = "attesa", indice = 0;
+const livelloDi = id => cassa.livelli[id] ?? 0;
+function caricaCassa() {
+  const tutte = leggi("citta.negozio", {});
+  if (!tutte[giocatore]) {                        // la prima volta valgono i punti delle consegne già fatte
+    const gare = leggi("corsa.archivio", {}).risultati ?? [];
+    tutte[giocatore] = { saldo: gare.filter(r => r.giocatore === giocatore && r.modo === "pacchi").reduce((t, r) => t + (r.punti || 0), 0), livelli: {}, auto: {} };
+    salva("citta.negozio", tutte);
+  }
+  cassa = tutte[giocatore];
+  GARAGE.length = AUTO_BASE;
+  GARAGE.push(...AUTO_EXTRA.filter(a => cassa.auto[a.id]));
+  scelta = Math.min(scelta, GARAGE.length - 1);
+}
+function salvaCassa() {
+  const tutte = leggi("citta.negozio", {});
+  tutte[giocatore] = cassa;
+  salva("citta.negozio", tutte);
+}
+function incassa() {                              // i punti della partita finiscono nel salvadanaio
+  const totale = Giocatori.punteggio(metri, urti, saluti, distrutte, premio);
+  if (totale <= incassati) return;
+  cassa.saldo += totale - incassati;
+  incassati = totale;
+  salvaCassa();
+}
+function creaVeicolo(g) {
+  const modello = g.moto ? creaMoto(g.colore) : creaAuto(g.colore, g.tipo);
+  if (g.mostro) {                                 // carrozzeria alzata su quattro ruotone
+    modello.scale.setScalar(1.35);
+    for (const lx of [-1.15, 1.15]) for (const lz of [-1.35, 1.35]) {
+      const ruota = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.6, 16).rotateZ(Math.PI / 2), materiale("#15171a"));
+      ruota.position.set(lx, 0.62, lz);
+      modello.add(ruota);
+    }
+  }
+  return modello;
+}
+function mettiVeicolo() {
+  if (miaAuto) scena.remove(miaAuto);
+  miaAuto = creaVeicolo(mia);
+  miaAuto.rotation.order = "YXZ";
+  scena.add(miaAuto);
+  document.getElementById("cofano").setAttribute("fill", mia.colore);
+}
+
+const vetrina = document.getElementById("negozio"), scaffale = document.getElementById("scaffale");
+function voci() {
+  const lista = [{ icona: "⬅️", nome: "Torna al gioco", nota: "R3 o tondo tratteggiato", testo: "", fai: chiudiNegozio }];
+  for (const a of ARTICOLI) {
+    const liv = a.sempre ? 0 : livelloDi(a.id), prezzo = a.prezzi[liv];
+    lista.push({ ...a, prezzo, testo: prezzo === undefined ? "✅ Tuo" : `🪙 ${prezzo}` + (a.prezzi.length > 1 ? ` · livello ${liv}/${a.prezzi.length}` : ""), fai: () => compra(a, prezzo) });
+  }
+  for (const a of AUTO_EXTRA) {
+    const mio = cassa.auto[a.id];
+    lista.push({ ...a, prezzo: mio ? undefined : a.prezzo, testo: mio ? (mia === a ? "✅ In uso" : "Usa questa") : `🪙 ${a.prezzo}`, fai: () => compraAuto(a) });
+  }
+  for (const g of GARAGE.slice(0, AUTO_BASE)) lista.push({ icona: "🚗", nome: g.nome, nota: "La tua auto di partenza", testo: mia === g ? "✅ In uso" : "Usa questa", fai: () => usa(g) });
+  return lista;
+}
+let elenco = [];
+function mostraNegozio() {
+  elenco = voci();
+  document.getElementById("saldo").textContent = `${giocatore}: 🪙 ${cassa.saldo} punti da spendere`;
+  scaffale.replaceChildren(...elenco.map((v, i) => {
+    const b = document.createElement("button");
+    b.innerHTML = `<span>${v.icona}</span><b>${v.nome}</b><small>${v.nota}</small><em>${v.testo}</em>`;
+    if (v.prezzo !== undefined && v.prezzo > cassa.saldo) b.className = "caro";
+    b.onclick = () => { indice = i; v.fai(); };
+    return b;
+  }));
+  evidenziaArticolo(indice);
+}
+function evidenziaArticolo(i) {
+  indice = Math.max(0, Math.min(elenco.length - 1, i));
+  [...scaffale.children].forEach((b, n) => b.classList.toggle("scelta", n === indice));
+  scaffale.children[indice]?.scrollIntoView({ block: "nearest" });
+}
+function apriNegozio() {
+  if (stato === "negozio") return chiudiNegozio();
+  if (stato === "giocatore" || stato === "fine") return;
+  if (stato === "corsa") incassa();
+  prima = stato;
+  stato = "negozio";
+  indice = 0;
+  gasMenu = false;
+  document.getElementById("garage").style.display = "none";
+  if (prima === "risultati") Giocatori.chiudi();
+  vetrina.style.display = "flex";
+  avviso("", 0);
+  mostraNegozio();
+}
+function chiudiNegozio() {
+  vetrina.style.display = "none";
+  gasLibero = false;
+  if (prima === "scelta" || prima === "risultati") return apriScelta();
+  stato = prima === "conto" ? "attesa" : prima;
+  if (stato === "attesa") avviso("Premi il gas per partire", 0);
+}
+function paga(prezzo) {
+  if (cassa.saldo < prezzo) { suona(130, 0.3, 0, "square", 0.15); return false; }
+  cassa.saldo -= prezzo;
+  musichetta([660, 880, 1320]);
+  return true;
+}
+function compra(a, prezzo) {
+  if (prezzo === undefined || !paga(prezzo)) return;
+  if (a.sempre) sorpresa();
+  else cassa.livelli[a.id] = livelloDi(a.id) + 1;
+  salvaCassa();
+  mostraNegozio();
+}
+function compraAuto(a) {
+  if (!cassa.auto[a.id]) {
+    if (!paga(a.prezzo)) return;
+    cassa.auto[a.id] = true;
+    salvaCassa();
+    GARAGE.push(a);
+    avviso(`${a.icona} ${a.nome} è tua!`, 1800);
+  }
+  usa(a);
+}
+function usa(g) {
+  mia = g;
+  scelta = GARAGE.indexOf(g);
+  salva("corsa.auto", scelta);
+  mettiVeicolo();
+  scriviGara();
+  mostraNegozio();
+}
+function sorpresa() {
+  const dado = Math.random();
+  const migliorabili = ARTICOLI.filter(a => !a.sempre && livelloDi(a.id) < a.prezzi.length);
+  if (dado < 0.07 && migliorabili.length) {
+    const a = scegli(migliorabili);
+    cassa.livelli[a.id] = livelloDi(a.id) + 1;
+    avviso(`${a.icona} SUPER SORPRESA!\n${a.nome} gratis`, 2500);
+  } else {
+    const punti = dado < 0.1 ? 150 : dado < 0.25 ? 60 : dado < 0.45 ? 30 : dado < 0.7 ? 15 : 5;
+    cassa.saldo += punti;
+    avviso(`🎁 Dentro ci sono ${punti} punti!` + (punti === 150 ? "\nJACKPOT!" : ""), 2200);
+  }
+}
+
+// ---------- Poteri comprati: molla, volo, scia e fuochi ----------
+const DURATA_VOLO = 8, RIPOSO_VOLO = 15;
+let volo = 0, riposo = 0;
+function molla() {
+  if (stato !== "corsa" || !livelloDi("molla") || salto || volo) return;
+  salto = 0.001;
+  suona(300, 0.3, 0, "triangle", 0.3);
+}
+function decolla() {
+  if (stato !== "corsa" || !livelloDi("volo") || volo || salto) return;
+  if (riposo > 0) { avviso(`🪽 Pronta tra ${Math.ceil(riposo)} s`, 800); return; }
+  volo = 0.001;
+  musichetta([392, 523, 659, 784]);
+  avviso("🪽 SI VOLA!", 900);
+}
+const scia = Array.from({ length: 60 }, (_, i) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 1.2), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(i % 12 / 12, 1, 0.55), transparent: true, opacity: 0.85 }));
+  m.visible = false;
+  scena.add(m);
+  return m;
+});
+let prossimaScia = 0, ultimaScia = { x: 0, z: 0 };
+const scintille = (() => {
+  const g = new THREE.BufferGeometry(), n = 360;
+  g.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+  const punti = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.9, vertexColors: true, fog: false }));
+  punti.visible = false;
+  punti.frustumCulled = false;
+  scena.add(punti);
+  return { punti, vel: new Float32Array(n * 3), eta: 9 };
+})();
+function fuochi() {
+  if (!livelloDi("fuochi")) return;
+  const pos = scintille.punti.geometry.attributes.position, col = scintille.punti.geometry.attributes.color, t = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const gruppo = i % 3, a = Math.random() * 6.28, b = Math.acos(Math.random() * 2 - 1), v = 9 + Math.random() * 5;
+    pos.setXYZ(i, x + Math.sin(angolo) * 18 + (gruppo - 1) * 9, quota(x, z) + 12 + gruppo * 2, z - Math.cos(angolo) * 18);
+    scintille.vel.set([Math.sin(b) * Math.cos(a) * v, Math.cos(b) * v, Math.sin(b) * Math.sin(a) * v], i * 3);
+    t.setHSL((gruppo * 0.33 + Math.random() * 0.1) % 1, 1, 0.55);
+    col.setXYZ(i, t.r, t.g, t.b);
+  }
+  col.needsUpdate = true;
+  scintille.eta = 0;
+  for (let k = 0; k < 6; k++) suona(500 + Math.random() * 900, 0.12, k * 0.15, "square", 0.05);
+}
+function animaPoteri(durata) {
+  if (scintille.eta < 1.8) {
+    scintille.eta += durata;
+    const pos = scintille.punti.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      scintille.vel[i * 3 + 1] -= 7 * durata;
+      pos.setXYZ(i, pos.getX(i) + scintille.vel[i * 3] * durata, pos.getY(i) + scintille.vel[i * 3 + 1] * durata, pos.getZ(i) + scintille.vel[i * 3 + 2] * durata);
+    }
+    pos.needsUpdate = true;
+  }
+  scintille.punti.visible = scintille.eta < 1.8;
+  if (livelloDi("arcobaleno") && Math.hypot(x - ultimaScia.x, z - ultimaScia.z) > 1.3) {
+    const m = scia[prossimaScia++ % scia.length];
+    m.position.set(x - Math.sin(angolo) * 2.6, quota(x, z) + 0.25 + alto, z + Math.cos(angolo) * 2.6);
+    m.rotation.y = -angolo;
+    m.visible = true;
+    ultimaScia = { x, z };
+  }
+}
+
 function fotografie() {                           // un ritratto 3D per ogni auto
   const sala = new THREE.Scene();
   sala.background = new THREE.Color("#8ecbff");
@@ -866,7 +1117,7 @@ function fotografie() {                           // un ritratto 3D per ogni aut
   const prima = disegno.getSize(new THREE.Vector2());
   disegno.setSize(480, 270);
   const immagini = GARAGE.map(g => {
-    const modello = creaAuto(g.colore, g.tipo);
+    const modello = creaVeicolo(g);
     modello.rotation.y = 0.95;
     sala.add(modello);
     disegno.render(sala, occhio);
@@ -903,6 +1154,12 @@ function apriGiocatore() {
 document.getElementById("cambiaGiocatore").onclick = apriGiocatore;
 function apriScelta() {
   Giocatori.chiudi();
+  if (stato === "corsa") incassa();
+  caricaCassa();
+  document.getElementById("schede").replaceChildren();
+  schede.length = 0;
+  creaSchede();
+  mia = GARAGE[scelta];
   nuovaGara();
   stato = "scelta";
   avviso("", 0);
@@ -937,7 +1194,7 @@ function gestisciScelta(volante) {
 // Frecce, conferma e cancella nelle schermate di scelta (croce del volante o tastiera)
 const TASTI_MENU = [["su", 12, "arrowup"], ["giu", 13, "arrowdown"], ["sx", 14, "arrowleft"], ["dx", 15, "arrowright"],
                     ["ok", 0, "enter"], ["canc", 1, null]];
-const inMenu = () => stato === "giocatore" || stato === "scelta" || stato === "risultati";
+const inMenu = () => stato === "giocatore" || stato === "scelta" || stato === "risultati" || stato === "negozio";
 let gasMenu = false;                              // il pedale deve essere rilasciato prima di confermare
 function leggiMenu(volante) {
   const premuti = [];
@@ -948,7 +1205,7 @@ function leggiMenu(volante) {
   }
   const pedale = volante?.buttons[7].value ?? 0;
   if (pedale < 0.1) gasMenu = true;
-  else if (pedale > 0.6 && gasMenu) { gasMenu = false; premuti.push("ok"); }
+  else if (pedale > 0.6 && gasMenu && stato !== "negozio") { gasMenu = false; premuti.push("ok"); }   // nel negozio il gas non compra
   if (!inMenu()) return;
   const comando = premuti[0];
   if (stato === "scelta") {
@@ -956,6 +1213,12 @@ function leggiMenu(volante) {
     else if (comando === "su") apriGiocatore();
     else if (comando === "ok") confermaScelta();
     else gestisciScelta(volante);
+  } else if (stato === "negozio") {
+    const colonne = [...scaffale.children].filter(b => b.offsetTop === scaffale.children[0].offsetTop).length;
+    const passo = { sx: -1, dx: 1, su: -colonne, giu: colonne }[comando];
+    if (passo) { evidenziaArticolo(indice + passo); suona(330, 0.06, 0, "triangle", 0.15); }
+    else if (comando === "ok") elenco[indice].fai();
+    else if (comando === "canc") chiudiNegozio();
   } else if (comando) Giocatori.comando(comando);
 }
 
@@ -973,10 +1236,9 @@ function nuovaGara() {
   const via = strade.filter(e => e.nome === "Corso Italia").sort((a, b) => Math.hypot(a.punti[0].x - 270, a.punti[0].z - 180) - Math.hypot(b.punti[0].x - 270, b.punti[0].z - 180))[0];
   const p = punto(via, via.lungo / 2), c = spostato(p, 3.5);
   x = c.x; z = c.z; angolo = angoloCamera = Math.atan2(p.tx, -p.tz);
-  if (miaAuto) scena.remove(miaAuto);
-  miaAuto = creaAuto(mia.colore, mia.tipo);
-  miaAuto.rotation.order = "YXZ";
-  scena.add(miaAuto);
+  mettiVeicolo();
+  volo = riposo = 0;
+  incassati = 0;
   traffico.forEach(nuovaAuto);
   pacco = false;
   segnaleRitiro.visible = true;
@@ -988,7 +1250,7 @@ function nuovaGara() {
 function scriviGara() {
   document.getElementById("gara").innerHTML =
     `<b>${giocatore}</b><br><b>${mia.nome}</b><br><b style="font-size:28px;color:#ffd600">${Giocatori.punteggio(metri, urti, saluti, distrutte, premio)} punti</b>` +
-    `<br>Record: ${Giocatori.record(giocatore, mia.nome)} punti<br>📦 Consegne: ${consegne} · Livello ${livello()}<br>📍 ${vicinaSempre(x, z).e.nome}`;
+    `<br>🪙 ${cassa.saldo} · R3 negozio<br>Record: ${Giocatori.record(giocatore, mia.nome)} punti<br>📦 Consegne: ${consegne} · Livello ${livello()}<br>📍 ${vicinaSempre(x, z).e.nome}`;
 }
 
 const tastiera = {};
@@ -1005,11 +1267,11 @@ function leggiComandi() {
     gas = Math.max(gas, volante.buttons[7].value);
     freno = Math.max(freno, volante.buttons[6].value);
   }
-  for (const [n, tasto, azione] of [[0, "h", saluta], [9, "r", () => stato === "corsa" ? fine() : nuovaGara()], [8, "v", apriScelta], [3, "t", visuale],
+  for (const [n, tasto, azione] of [[0, "h", saluta], [9, "r", () => stato === "corsa" ? fine() : nuovaGara()], [8, "v", apriScelta], [3, "t", visuale], [11, "b", apriNegozio], [4, "z", molla], [5, "a", decolla],
                                     [12, "m1", () => grande = true], [13, "m2", () => grande = false]]) {
     const premuto = !!volante?.buttons[n]?.pressed || !!tastiera[tasto] || (n === 12 && !!tastiera["+"]) || (n === 13 && !!tastiera["-"]);
     if (premuto && !premutiPrima[n]) {
-      if (!inMenu()) azione();
+      if (!inMenu() || n === 11) azione();
       else if (stato === "scelta" && (n === 5 || n === 4)) evidenzia(scelta + (n === 5 ? 1 : -1));
     }
     premutiPrima[n] = premuto;
@@ -1043,9 +1305,10 @@ function aggiorna(istante) {
   const gas = corre ? comandi.gas : 0, freno = corre ? comandi.freno : 0;
 
   // acceleratore, freno e retromarcia (tenendo il freno da fermi)
-  const massima = mia.massima * (terreno(x, z) === "autostrada" ? 1.5 : 1);
+  const massima = mia.massima * (1 + 0.08 * livelloDi("motore")) * (terreno(x, z) === "autostrada" ? 1.5 : 1);
+  const spinta = mia.spinta * (1 + 0.12 * livelloDi("turbo")), agile = mia.sterzo * (1 + 0.07 * livelloDi("sterzo"));
   if (velocita >= 0) {
-    velocita += (gas * mia.spinta * (1 - velocita / (massima * 1.25)) - freno * 30 - (gas ? 0.5 : 5)) * durata;
+    velocita += (gas * spinta * (1 - velocita / (massima * 1.25)) - freno * 30 - (gas ? 0.5 : 5)) * durata;
     if (velocita < 0) velocita = freno > 0.3 && !gas ? velocita : 0;
     if (velocita > massima) velocita -= Math.min(velocita - massima, 14 * durata);
   } else {
@@ -1056,11 +1319,11 @@ function aggiorna(istante) {
   // in salita si fatica un po', in discesa si prende velocità
   const pendenza = (quota(x + Math.sin(angolo) * 4, z - Math.cos(angolo) * 4) - quota(x, z)) / 4;
   if (corre && !salto && Math.abs(velocita) > 1) velocita -= pendenza * 6 * durata;
-  if (!corre && stato !== "conto") velocita -= Math.sign(velocita) * Math.min(Math.abs(velocita), 25 * durata);
+  if (!corre && stato !== "conto" && stato !== "negozio") velocita -= Math.sign(velocita) * Math.min(Math.abs(velocita), 25 * durata);
 
   // sterzo; a volante dritto l'auto si raddrizza da sola lungo la via
   if (!salto) {
-    angolo += comandi.sterzo * mia.sterzo * Math.sign(velocita) * Math.min(1, Math.abs(velocita) / 7) / (1 + Math.abs(velocita) / 45) * durata;
+    angolo += comandi.sterzo * agile * Math.sign(velocita) * Math.min(1, Math.abs(velocita) / 7) / (1 + Math.abs(velocita) / 45) * durata;
     // a volante quasi dritto l'auto segue da sola la curva della strada
     const v = vicina(x, z);
     if (Math.abs(comandi.sterzo) < 0.12 && Math.abs(velocita) > 2 && v && v.margine < 0) {
@@ -1071,14 +1334,15 @@ function aggiorna(istante) {
   }
   // spostamento: fuori strada si va ma si rallenta; contro case e alberi si scivola
   const nx = x + Math.sin(angolo) * velocita * durata, nz = z - Math.cos(angolo) * velocita * durata;
-  if (percorribile(nx, nz)) { x = nx; z = nz; }
+  if (stato === "negozio") {}                       // in pausa
+  else if (volo || percorribile(nx, nz)) { x = Math.max(-300, Math.min(930, nx)); z = Math.max(-640, Math.min(880, nz)); }
   else {
     if (percorribile(nx, z)) x = nx;
     else if (percorribile(x, nz)) z = nz;
     else velocita *= -0.2;
     velocita *= 1 - 0.9 * durata;
   }
-  const suolo = terreno(x, z), limite = salto ? Infinity : LIMITI[suolo] ?? Infinity;
+  const suolo = terreno(x, z), limite = salto || volo || mia.mostro ? Infinity : (LIMITI[suolo] ?? Infinity) * (1 + 0.3 * livelloDi("gomme"));
   if (Math.abs(velocita) > limite) velocita -= Math.sign(velocita) * Math.min(Math.abs(velocita) - limite, 40 * durata);
   const bordo = suolo === "erba" || suolo === "marciapiede";
   metri += Math.abs(velocita) * durata;
@@ -1097,6 +1361,18 @@ function aggiorna(istante) {
     if (k >= 1) { salto = alto = 0; atterraggio = 0.2; suona(90, 0.2, 0, "sine", 0.5); }
   }
 
+  if (volo && stato !== "negozio") {
+    volo += durata;
+    alto = 16 * Math.min(1, volo, Math.max(0, DURATA_VOLO - volo) + 0.15);
+    // si atterra solo dove c'è posto: altrimenti si resta in aria ancora un po'
+    if (volo >= DURATA_VOLO) {
+      if (percorribile(x, z)) { volo = alto = 0; riposo = RIPOSO_VOLO; atterraggio = 0.2; suona(90, 0.2, 0, "sine", 0.5); }
+      else alto = 14;
+    }
+  }
+  riposo = Math.max(0, riposo - durata);
+  animaPoteri(durata);
+
   // traffico e urti
   muoviTraffico(durata, stato === "attesa" || stato === "conto" || inMenu());
   urtato = Math.max(0, urtato - durata);
@@ -1109,18 +1385,20 @@ function aggiorna(istante) {
       distrutte++;
       schianto();
       avviso("💥 DISTRUTTA! +" + Giocatori.PUNTI_DISTRUTTA + " punti", 1100);
-    } else if (!salto && !atterraggio && d < 3.3 && !urtato) {
+    } else if (!salto && !volo && !atterraggio && d < (mia.mostro ? 4.2 : 3.3) && !urtato) {
       lancia(c, dx, dz);
       schianto();
+      if (mia.mostro) continue;                    // il camion mostro non si fa niente
       urtato = 1.2;
       urti++;
+      premio += [0, 2, 3, 5][livelloDi("assicura")];
       velocita *= 0.3;
-      avviso("CRASH!  −" + Giocatori.PUNTI_URTO + " punti", 900);
+      avviso("CRASH!  −" + (Giocatori.PUNTI_URTO - [0, 2, 3, 5][livelloDi("assicura")]) + " punti", 900);
     }
   }
 
   // meta
-  if (corre && alto < 2 && Math.hypot(meta.x - x, meta.z - z) < 7) metaRaggiunta();
+  if (corre && alto < 2 && Math.hypot(meta.x - x, meta.z - z) < 7 + 7 * livelloDi("magnete")) metaRaggiunta();
   scatola.position.y = 2.2 + Math.sin(istante / 300) * 0.3;
   scatola.rotation.y = istante / 600;
   cliente.position.y = Math.abs(Math.sin(istante / 200)) * 0.4;
@@ -1133,7 +1411,7 @@ function aggiorna(istante) {
   const base = quota(x, z);
   miaAuto.position.set(x, base + alto, z);
   miaAuto.rotation.set(salto ? (0.5 - salto / SALTO_DURATA) * 0.4 : Math.atan(pendenza), -angolo, 0);
-  miaAuto.visible = !dentro;
+  miaAuto.visible = !dentro || !!mia.moto;
   angoloCamera += girato(angoloCamera, angolo) * Math.min(1, durata * 6);
   const sx = Math.sin(angoloCamera), cz = -Math.cos(angoloCamera);
   const scossa = urtato > 0.8 ? (Math.random() - 0.5) * 0.3 : 0;
@@ -1162,6 +1440,7 @@ function aggiorna(istante) {
   document.getElementById("cambio").textContent = velocita < -0.1 ? "Retromarcia" : "";
   const pannello = document.getElementById("consegna");
   pannello.style.display = inMenu() ? "none" : "block";
+  if (volo) document.getElementById("cambio").textContent = `🪽 ${Math.max(0, Math.ceil(DURATA_VOLO - volo))} s`;
   pannello.className = pacco ? "consegna" : "ritiro";
   document.getElementById("cosa").textContent = pacco ? `Consegna a ${meta.nome}` : "Ritira il pacco";
   document.getElementById("dove").textContent = `${meta.e.nome} · ${Math.round(Math.hypot(meta.x - x, meta.z - z) / 10) * 10} m in linea d'aria`;
@@ -1202,6 +1481,8 @@ scena.add(cielo);
 let ultimoRisultato, nuovoRecord;
 function fine() {
   stato = "fine";
+  incassa();
+  volo = 0;
   nuovoRecord = Giocatori.punteggio(metri, urti, saluti, distrutte, premio) > Giocatori.record(giocatore, mia.nome);
   ultimoRisultato = Giocatori.registra({ giocatore, auto: mia.nome, metri: Math.round(metri), traguardi: 0, urti, saluti, distrutte, consegne, premio });
   musichetta(nuovoRecord ? [523, 659, 784, 1047] : [392, 330, 262]);
@@ -1214,6 +1495,7 @@ function mostraRisultati() {
   Giocatori.risultati(giocatore, ultimoRisultato, [
     ["🔁 Gioca ancora", () => { Giocatori.chiudi(); nuovaGara(); }],
     ["🚗 Cambia auto", apriScelta],
+    ["🛒 Negozio", apriNegozio],
     ["👤 Cambia giocatore", apriGiocatore]], nuovoRecord);
 }
 
@@ -1224,8 +1506,9 @@ window.vai = (nx, nz, a) => { x = nx; z = nz; if (a !== undefined) angolo = ango
 window.allaMeta = () => { x = meta.x; z = meta.z; };
 window.suolo = () => ({ tipo: terreno(x, z), libero: percorribile(x, z), quota: quota(x, z) });
 window.scadi = () => fine();
+window.regala = n => { cassa.saldo += n; salvaCassa(); };
+window.cassa = () => ({ stato, saldo: cassa.saldo, livelli: cassa.livelli, auto: Object.keys(cassa.auto), mia: mia.nome, volo, alto });
 
-creaSchede();
 apriGiocatore();
 requestAnimationFrame(aggiorna);
 </script>

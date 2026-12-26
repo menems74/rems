@@ -312,4 +312,4 @@ function creaMoto(colore) {
   return moto;
 }
 const coloriTraffico = ["#1f6fd9", "#b8bec6", "#c62828", "#f2f2f2", "#23262b", "#2e7d5b", "#f0a000", "#5e6b7a", "#6a3d9a"];
-export { cubo, caso, scegli, fondi, ombra, matScenario, MODELLI, creaAuto, coloriTraffico };
+export { cubo, caso, scegli, fondi, ombra, matScenario, MODELLI, creaAuto, creaMoto, coloriTraffico };
