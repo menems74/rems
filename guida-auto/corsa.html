@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corsa — REMS</title>
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;font-family:system-ui,sans-serif;background:#8ecbff}
+  canvas{display:block}
+  .riquadro{position:fixed;z-index:10;background:#14181fdd;color:#fff;border-radius:14px;padding:10px 18px}
+  #gara{top:12px;left:12px}
+  #tempo{top:12px;left:50%;transform:translateX(-50%);text-align:center;min-width:260px}
+  #cronometro{font-size:34px;font-weight:800}
+  #barra{height:8px;background:#444;border-radius:4px;overflow:hidden}
+  #avanzamento{height:100%;width:0;background:#ffb000}
+  #cruscotto{right:12px;bottom:12px;text-align:right}
+  #velocita{font-size:56px;font-weight:800}
+  #avviso{position:fixed;top:30%;left:0;right:0;z-index:20;text-align:center;font-size:56px;font-weight:800;color:#fff;text-shadow:0 3px 8px #000;pointer-events:none;white-space:pre-line}
+  #abitacolo{position:fixed;left:0;bottom:0;width:100%;height:30vh;z-index:4;pointer-events:none}
+  #volantino{position:fixed;z-index:6;left:50%;bottom:-17vh;width:36vh;margin-left:-18vh;pointer-events:none}
+  a{color:#9cd1ff}
+</style>
+</head>
+<body>
+<svg id="abitacolo" viewBox="0 0 1000 300" preserveAspectRatio="none">
+  <path id="cofano" d="M140 215 Q260 95 500 85 Q740 95 860 215 Z" fill="#d92b2b"/>
+  <path d="M330 200 Q390 120 450 98 M670 200 Q610 120 550 98" stroke="#0003" stroke-width="5" fill="none"/>
+  <path d="M0 160 Q200 205 500 195 Q800 205 1000 160 L1000 300 L0 300 Z" fill="#1b1e24"/>
+  <path d="M0 160 Q200 205 500 195 Q800 205 1000 160" stroke="#3a404b" stroke-width="8" fill="none"/>
+</svg>
+<svg id="volantino" viewBox="0 0 200 200">
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#0d0f12" stroke-width="20"/>
+  <path d="M100 12 V34" stroke="#d92b2b" stroke-width="20"/>
+  <path d="M16 100 H184 M100 100 V186" stroke="#0d0f12" stroke-width="18"/>
+  <circle cx="100" cy="100" r="30" fill="#2a2f38"/>
+  <text x="100" y="105" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">REMS</text>
+</svg>
+<div id="gara" class="riquadro"></div>
+<div id="tempo" class="riquadro"><div id="cronometro">0.0</div><div id="barra"><div id="avanzamento"></div></div></div>
+<div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<br><a href="./">← Scelta</a></div>
+<div id="avviso"></div>
+<div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
+
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
+
+// ---------- Salvataggio di livello e record ----------
+function leggi(chiave, predefinito) {
+  try { return JSON.parse(localStorage.getItem(chiave)) ?? predefinito; } catch { return predefinito; }
+}
+function salva(chiave, valore) {
+  try { localStorage.setItem(chiave, JSON.stringify(valore)); } catch {}
+}
+let livello = leggi("corsa.livello", 1);
+
+// ---------- Percorso: posizione, direzione e altezza ogni 4 metri ----------
+const PASSO = 4;
+const LUNGHEZZA = 4000;            // metri fino al traguardo
+const MEZZA = 8;                   // mezza larghezza della carreggiata
+const punti = [];
+{
+  let x = 0, z = 0;
+  for (let s = -100; s <= LUNGHEZZA + 800; s += PASSO) {
+    const attacco = Math.min(1, Math.max(0, (s - 120) / 300));   // partenza dritta e in piano
+    const angolo = attacco * (0.6 * Math.sin(s / 240) + 0.35 * Math.sin(s / 95));
+    const y = attacco * (16 * Math.sin(s / 200) + 6 * Math.sin(s / 77));
+    punti.push({ x, y, z, angolo });
+    x += Math.sin(angolo) * PASSO;
+    z -= Math.cos(angolo) * PASSO;
+  }
+}
+// Posizione nel mondo a distanza s, spostata di d metri a destra del centro
+function inPista(s, d = 0) {
+  const i = Math.max(0, Math.min(punti.length - 2, Math.floor((s + 100) / PASSO)));
+  const a = punti[i], b = punti[i + 1], q = (s + 100) / PASSO - i;
+  const angolo = a.angolo + (b.angolo - a.angolo) * q;
+  return {
+    x: a.x + (b.x - a.x) * q + Math.cos(angolo) * d,
+    y: a.y + (b.y - a.y) * q,
+    z: a.z + (b.z - a.z) * q + Math.sin(angolo) * d,
+    angolo
+  };
+}
+
+// ---------- Scena ----------
+const disegno = new THREE.WebGLRenderer({ antialias: true });
+disegno.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+disegno.setSize(innerWidth, innerHeight);
+document.body.prepend(disegno.domElement);
+const scena = new THREE.Scene();
+scena.background = new THREE.Color("#8ecbff");
+scena.fog = new THREE.Fog("#b9dcff", 250, 900);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.3, 2500);
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  disegno.setSize(innerWidth, innerHeight);
+});
+scena.add(new THREE.HemisphereLight("#ffffff", "#5a6a4a", 2));
+const sole = new THREE.DirectionalLight("#fff2d0", 1.5);
+sole.position.set(100, 200, 80);
+scena.add(sole);
+
+const materiale = (colore, altro = {}) => new THREE.MeshLambertMaterial({ color: colore, side: THREE.DoubleSide, ...altro });
+
+// Nastro che segue la strada, tra due scostamenti dal centro
+function nastro(sinistra, destra, alzata, colore, tratto = null) {
+  const v = [];
+  for (let s = -100; s < LUNGHEZZA + 780; s += PASSO) {
+    if (tratto && (s + 100) % tratto >= tratto / 2) continue;       // linea tratteggiata
+    const a = inPista(s, sinistra), b = inPista(s, destra), c = inPista(s + PASSO, sinistra), d = inPista(s + PASSO, destra);
+    for (const p of [a, b, c, b, d, c]) v.push(p.x, p.y + alzata, p.z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  scena.add(new THREE.Mesh(g, materiale(colore)));
+}
+nastro(-70, 70, -0.15, "#6fae4f");                 // prato
+nastro(-MEZZA - 1.5, MEZZA + 1.5, -0.05, "#b9b9b0");   // banchina
+nastro(-MEZZA, MEZZA, 0, "#4a4f59");               // asfalto
+for (const d of [-MEZZA + 0.4, MEZZA - 0.4]) nastro(d - 0.12, d + 0.12, 0.02, "#ffffff");
+for (const d of [-MEZZA / 3, MEZZA / 3]) nastro(d - 0.1, d + 0.1, 0.02, "#ffffff", 12);
+// Cordoli rossi e bianchi e guardrail
+for (const lato of [-1, 1]) {
+  nastro(lato * (MEZZA + 0.1), lato * (MEZZA + 0.8), 0.03, "#ffffff");
+  nastro(lato * (MEZZA + 0.1), lato * (MEZZA + 0.8), 0.04, "#d92b2b", 8);
+  nastro(lato * (MEZZA + 1.6), lato * (MEZZA + 1.6), 0, "#888888");
+  const v = [];
+  for (let s = -100; s < LUNGHEZZA + 780; s += PASSO) {
+    const a = inPista(s, lato * (MEZZA + 1.7)), b = inPista(s + PASSO, lato * (MEZZA + 1.7));
+    v.push(a.x, a.y + 0.5, a.z, a.x, a.y + 0.9, a.z, b.x, b.y + 0.5, b.z,
+           a.x, a.y + 0.9, a.z, b.x, b.y + 0.9, b.z, b.x, b.y + 0.5, b.z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  scena.add(new THREE.Mesh(g, materiale("#cfd5db")));
+}
+
+// ---------- Palazzi, alberi e montagne ----------
+function facciata(muro, persiana, piani, finestre) {
+  const tela = document.createElement("canvas");
+  tela.width = 64 * finestre; tela.height = 64 * piani;
+  const c = tela.getContext("2d");
+  const r = (colore, x, y, l, a) => { c.fillStyle = colore; c.fillRect(x, y, l, a); };
+  r(muro, 0, 0, tela.width, tela.height);
+  for (let p = 0; p < piani; p++) for (let f = 0; f < finestre; f++) {
+    const x = f * 64, y = p * 64;
+    r("#f7f3ea", x + 19, y + 11, 26, 40);
+    r(Math.random() < 0.2 ? "#ffe08a" : "#4f7795", x + 22, y + 14, 20, 34);
+    r("#f7f3ea", x + 31, y + 14, 2, 34);
+    r(persiana, x + 8, y + 11, 10, 40);
+    r(persiana, x + 46, y + 11, 10, 40);
+    r("#8d8478", x + 15, y + 50, 34, 4);
+    r("#00000022", x, y + 61, 64, 3);
+  }
+  const t = new THREE.CanvasTexture(tela);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return materiale("#ffffff", { map: t });
+}
+const tetto = materiale("#a9503f");
+const stili = [["#e8b04b", "#3f6b45"], ["#c8674a", "#4a5b3c"], ["#e9a9a0", "#7a4a3a"], ["#f1e6cf", "#8a5a36"], ["#a9c4d8", "#35506b"]]
+  .map(([muro, persiana]) => facciata(muro, persiana, 4, 4));
+const cubo = new THREE.BoxGeometry(1, 1, 1);
+const cono = new THREE.ConeGeometry(1, 1, 4);
+const piramide = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4);   // base quadrata di lato 1
+for (let s = 0; s < LUNGHEZZA + 600; s += 26) for (const lato of [-1, 1]) {
+  const centro = Math.floor(s / 600) % 2 === 0;        // tratti di paese alternati a campagna
+  if (centro) {
+    const p = inPista(s, lato * (MEZZA + 14 + Math.random() * 6));
+    const alto = 9 + Math.random() * 12, m = stili[Math.floor(Math.random() * stili.length)];
+    const casa = new THREE.Mesh(cubo, [m, m, tetto, tetto, m, m]);
+    casa.scale.set(10, alto, 18);
+    casa.position.set(p.x, p.y + alto / 2 - 0.5, p.z);
+    casa.rotation.y = -p.angolo;
+    const cima = new THREE.Mesh(piramide, tetto);
+    cima.scale.set(10.8, 4, 18.8);
+    cima.rotation.y = -p.angolo;
+    cima.position.set(p.x, p.y + alto + 1.5, p.z);
+    scena.add(casa, cima);
+  } else for (let n = 0; n < 2; n++) {
+    const p = inPista(s + n * 11, lato * (MEZZA + 6 + Math.random() * 35));
+    const tronco = new THREE.Mesh(cubo, materiale("#6b4a2f"));
+    tronco.scale.set(0.6, 2, 0.6);
+    tronco.position.set(p.x, p.y + 1, p.z);
+    const chioma = new THREE.Mesh(cono, materiale(n ? "#2f7d3c" : "#3f9447"));
+    const h = 5 + Math.random() * 4;
+    chioma.scale.set(2.5, h, 2.5);
+    chioma.position.set(p.x, p.y + 2 + h / 2, p.z);
+    scena.add(tronco, chioma);
+  }
+}
+const montagne = new THREE.Group();
+const pianura = new THREE.Mesh(new THREE.CircleGeometry(1700, 48).rotateX(-Math.PI / 2), materiale("#5f9a45"));
+pianura.position.y = -55;
+montagne.add(pianura);
+for (let i = 0; i < 40; i++) {
+  const a = i / 40 * Math.PI * 2, h = 130 + Math.random() * 170, r = 1300 + Math.random() * 250;
+  const monte = new THREE.Mesh(cono, materiale(i % 2 ? "#6f87a8" : "#57708f", { fog: false }));
+  monte.scale.set(h * 1.5, h, h * 1.5);
+  monte.position.set(Math.sin(a) * r, h / 2 - 60, Math.cos(a) * r);
+  const neve = new THREE.Mesh(cono, materiale("#ffffff", { fog: false }));
+  neve.scale.set(h * 0.4, h * 0.27, h * 0.4);
+  neve.position.set(monte.position.x, h * 0.87 - 59, monte.position.z);
+  montagne.add(monte);
+  if (h > 210) montagne.add(neve);
+}
+scena.add(montagne);
+
+// Traguardo a scacchi
+{
+  const tela = document.createElement("canvas");
+  tela.width = 256; tela.height = 32;
+  const c = tela.getContext("2d");
+  for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) {
+    c.fillStyle = (x + y) % 2 ? "#111" : "#fff";
+    c.fillRect(x * 16, y * 16, 16, 16);
+  }
+  const p = inPista(LUNGHEZZA);
+  const arco = new THREE.Mesh(new THREE.PlaneGeometry(MEZZA * 2 + 2, 2.4), materiale("#ffffff", { map: new THREE.CanvasTexture(tela) }));
+  arco.position.set(p.x, p.y + 6.5, p.z);
+  arco.rotation.y = -p.angolo;
+  scena.add(arco);
+  for (const lato of [-1, 1]) {
+    const q = inPista(LUNGHEZZA, lato * (MEZZA + 1)), palo = new THREE.Mesh(cubo, materiale("#dddddd"));
+    palo.scale.set(0.5, 8, 0.5);
+    palo.position.set(q.x, q.y + 4, q.z);
+    scena.add(palo);
+  }
+}
+
+// ---------- Traffico ----------
+function creaAuto(colore) {
+  const auto = new THREE.Group();
+  const pezzo = (c, l, a, p, x, y, z) => {
+    const m = new THREE.Mesh(cubo, materiale(c));
+    m.scale.set(l, a, p);
+    m.position.set(x, y, z);
+    auto.add(m);
+  };
+  pezzo(colore, 2.1, 0.7, 4.4, 0, 0.75, 0);
+  pezzo(colore, 1.8, 0.65, 2.2, 0, 1.4, 0.2);
+  pezzo("#23425c", 1.82, 0.45, 1.9, 0, 1.45, 0.2);
+  for (const x of [-1, 1]) for (const z of [-1.4, 1.4]) pezzo("#111111", 0.4, 0.75, 0.8, x, 0.38, z);
+  for (const x of [-0.7, 0.7]) pezzo("#ff2a2a", 0.5, 0.2, 0.1, x, 0.85, 2.22);
+  return auto;
+}
+const CORSIE = [-MEZZA * 2 / 3, 0, MEZZA * 2 / 3];
+const coloriTraffico = ["#1f6fd9", "#f0a000", "#2e9e4f", "#f2f2f2", "#8e44ad", "#222222"];
+let traffico = [];
+function creaTraffico() {
+  traffico.forEach(t => scena.remove(t.modello));
+  traffico = [];
+  const distanzaTra = Math.max(35, 100 - livello * 12);
+  let n = 0;
+  for (let s = 140; s < LUNGHEZZA + 300; s += distanzaTra * (0.7 + Math.random() * 0.6)) {
+    const modello = creaAuto(coloriTraffico[n++ % coloriTraffico.length]);
+    scena.add(modello);
+    traffico.push({ inizio: s, s, d: CORSIE[Math.floor(Math.random() * 3)], v: 17 + Math.random() * 10 + livello, modello });
+  }
+}
+function posaTraffico() {
+  for (const t of traffico) {
+    const p = inPista(t.s, t.d), q = inPista(t.s + 4, t.d);
+    t.modello.position.set(p.x, p.y, p.z);
+    t.modello.rotation.set(Math.atan2(q.y - p.y, 4), -p.angolo, 0, "YXZ");
+  }
+}
+
+// ---------- Suoni (creati dal browser, senza file) ----------
+let audio, motore, stridio, sterrato, muto = false;
+
+function preparaAudio() {
+  if (!audio) {
+    audio = new AudioContext();
+    // Motore: due onde a dente di sega passate da un filtro che toglie gli acuti
+    const filtro = audio.createBiquadFilter();
+    filtro.type = "lowpass";
+    const volume = audio.createGain();
+    volume.gain.value = 0;
+    const toni = [1, 0.5].map(rapporto => {
+      const o = audio.createOscillator();
+      o.type = "sawtooth";
+      o.connect(filtro);
+      o.start();
+      return { o, rapporto };
+    });
+    filtro.connect(volume).connect(audio.destination);
+    motore = { toni, filtro, volume };
+    // Rumore di fondo, filtrato per fare la frenata e il bordo strada
+    const campioni = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+    campioni.getChannelData(0).forEach((_, i, dati) => dati[i] = Math.random() * 2 - 1);
+    const rumore = (tipo, frequenza, risonanza) => {
+      const sorgente = audio.createBufferSource();
+      sorgente.buffer = campioni;
+      sorgente.loop = true;
+      const f = audio.createBiquadFilter();
+      f.type = tipo;
+      f.frequency.value = frequenza;
+      f.Q.value = risonanza;
+      const v = audio.createGain();
+      v.gain.value = 0;
+      sorgente.connect(f).connect(v).connect(audio.destination);
+      sorgente.start();
+      return v;
+    };
+    stridio = rumore("bandpass", 2300, 18);
+    sterrato = rumore("lowpass", 250, 1);
+  }
+  audio.resume();
+}
+// Il browser attiva l'audio solo dopo un clic o un tasto della tastiera
+for (const evento of ["pointerdown", "keydown"])
+  addEventListener(evento, () => document.getElementById("audioOff").style.display = "none");
+addEventListener("pointerdown", preparaAudio);
+addEventListener("keydown", e => {
+  preparaAudio();
+  if (e.key.toLowerCase() === "m") muto = !muto;
+});
+document.addEventListener("visibilitychange", () => document.hidden ? audio?.suspend() : audio?.resume());
+
+// Aggiorna motore, frenata e bordo strada a ogni fotogramma
+function suoniGuida(andatura, gas, freno, bordo) {
+  if (!audio) return;
+  const t = audio.currentTime;
+  const kmh = andatura * 3.6;
+  // Finte marce: i giri salgono e ricadono ogni 45 km/h
+  const marciaSuono = Math.min(5, Math.floor(kmh / 45));
+  const giri = Math.min(1.3, (kmh - marciaSuono * 45) / 45);
+  const tono = 45 + giri * 75 + marciaSuono * 9 + gas * 12;
+  for (const { o, rapporto } of motore.toni) o.frequency.setTargetAtTime(tono * rapporto, t, 0.05);
+  motore.filtro.frequency.setTargetAtTime(250 + gas * 900 + giri * 400, t, 0.08);
+  motore.volume.gain.setTargetAtTime(muto ? 0 : 0.05 + gas * 0.07, t, 0.08);
+  stridio.gain.setTargetAtTime(!muto && freno > 0.3 && kmh > 25 ? freno * 0.12 : 0, t, 0.04);
+  sterrato.gain.setTargetAtTime(!muto && bordo && kmh > 5 ? 0.5 : 0, t, 0.04);
+}
+
+// Una nota breve, con inizio e fine morbidi
+function suona(frequenza, durata, ritardo = 0, forma = "square", forza = 0.1) {
+  preparaAudio();
+  if (muto) return;
+  const inizio = audio.currentTime + ritardo;
+  const o = audio.createOscillator();
+  const v = audio.createGain();
+  o.type = forma;
+  o.frequency.value = frequenza;
+  v.gain.setValueAtTime(0, inizio);
+  v.gain.linearRampToValueAtTime(forza, inizio + 0.02);
+  v.gain.setValueAtTime(forza, inizio + durata - 0.05);
+  v.gain.linearRampToValueAtTime(0, inizio + durata);
+  o.connect(v).connect(audio.destination);
+  o.start(inizio);
+  o.stop(inizio + durata);
+}
+
+// Clacson a due toni, "pe-peee"
+function clacson() {
+  for (const [ritardo, durata] of [[0, 0.14], [0.2, 0.45]])
+    for (const f of [415, 523]) suona(f, durata, ritardo, "sawtooth", 0.09);
+}
+const musichetta = note => note.forEach((f, i) => suona(f, 0.16, i * 0.12, "triangle", 0.2));
+
+
+let timerAvviso;
+function avviso(testo, durata = 1500) {
+  document.getElementById("avviso").textContent = testo;
+  clearTimeout(timerAvviso);
+  if (durata) timerAvviso = setTimeout(() => document.getElementById("avviso").textContent = "", durata);
+}
+
+// ---------- Stato della gara ----------
+let s, scarto, velocita, tempo, stato, conto, urtato, urti, premutiPrima = {}, ultimoNumero;
+function nuovaGara() {
+  s = 0; scarto = 0; velocita = 0; tempo = 0; urtato = 0; urti = 0;
+  stato = "attesa";
+  creaTraffico();
+  avviso("Premi il gas per partire", 0);
+  const record = leggi("corsa.record" + livello, null);
+  document.getElementById("gara").innerHTML =
+    `<b>Livello ${livello}</b><br>Tempo da battere: ${limite()} s<br>Record: ${record ? record.toFixed(1) + " s" : "—"}`;
+}
+const limite = () => Math.max(70, 105 - (livello - 1) * 6);      // secondi per passare di livello
+
+const tastiera = {};
+addEventListener("keydown", e => { tastiera[e.key.toLowerCase()] = true; });
+addEventListener("keyup", e => { tastiera[e.key.toLowerCase()] = false; });
+
+function leggiComandi() {
+  const volante = Array.from(navigator.getGamepads()).find(d => d);
+  let sterzo = (tastiera.arrowright ? 1 : 0) - (tastiera.arrowleft ? 1 : 0);
+  let gas = tastiera.arrowup ? 1 : 0;
+  let freno = tastiera.arrowdown ? 1 : 0;
+  if (volante) {
+    if (Math.abs(volante.axes[0]) > 0.05) sterzo = volante.axes[0];
+    gas = Math.max(gas, volante.buttons[7].value);
+    freno = Math.max(freno, volante.buttons[6].value);
+  }
+  for (const [n, azione] of [[0, clacson], [9, nuovaGara]]) {
+    const premuto = !!volante?.buttons[n]?.pressed || (n === 9 && !!tastiera.r);
+    if (premuto && !premutiPrima[n]) azione();
+    premutiPrima[n] = premuto;
+  }
+  return { sterzo, gas, freno };
+}
+
+// ---------- Ciclo di gioco ----------
+let istantePrima = performance.now();
+function aggiorna(istante) {
+  const durata = Math.min((istante - istantePrima) / 1000, 0.05);
+  istantePrima = istante;
+  const comandi = leggiComandi();
+
+  if (stato === "attesa" && comandi.gas > 0.3) { stato = "conto"; conto = 3; ultimoNumero = 0; }
+  if (stato === "conto") {
+    conto -= durata;
+    const numero = Math.ceil(conto);
+    if (numero !== ultimoNumero) {
+      ultimoNumero = numero;
+      if (numero > 0) { avviso(String(numero), 0); suona(440, 0.2); }
+      else { stato = "corsa"; avviso("VIA!", 800); suona(880, 0.5); }
+    }
+  }
+
+  const corre = stato === "corsa";
+  const fuori = Math.abs(scarto) > MEZZA - 1;
+  const salita = (inPista(s + 8).y - inPista(s).y) / 8;
+  const gas = corre ? comandi.gas : 0;
+  const massima = fuori ? 25 : 67;                   // metri al secondo (circa 240 km/h)
+  velocita += (gas * 17 * (1 - velocita / 80) - comandi.freno * 35 - (gas ? 1 : 6) - salita * 9) * durata;
+  if (fuori && velocita > massima) velocita -= 30 * durata;
+  velocita = Math.max(0, Math.min(72, velocita));
+  if (stato === "arrivo") velocita = Math.max(0, velocita - 25 * durata);
+
+  // Sterzo, più la spinta verso l'esterno in curva
+  const curva = (inPista(s + 10).angolo - inPista(s).angolo) / 10;
+  scarto += (comandi.sterzo * 13 * Math.min(1, velocita / 15) - curva * velocita * velocita * 0.35) * durata;
+  if (Math.abs(scarto) > MEZZA + 0.6) {              // contro il guardrail
+    scarto = Math.sign(scarto) * (MEZZA + 0.6);
+    velocita *= 1 - 0.9 * durata;
+  }
+  s = Math.min(LUNGHEZZA + 500, s + velocita * durata);
+
+  // Traffico e urti
+  urtato = Math.max(0, urtato - durata);
+  for (const t of traffico) {
+    if (stato !== "attesa" && stato !== "conto") t.s = Math.min(LUNGHEZZA + 700, t.s + t.v * durata);
+    const lungo = t.s - s, largo = t.d - scarto;
+    if (corre && !urtato && Math.abs(lungo) < 4.3 && Math.abs(largo) < 2.1) {
+      urtato = 1.2;
+      urti++;
+      velocita = Math.min(velocita, t.v * 0.5);
+      scarto -= Math.sign(largo || 1) * 1.5;
+      suona(90, 0.35, 0, "sawtooth", 0.35);
+      avviso("BOOM!", 700);
+    }
+  }
+  posaTraffico();
+
+  if (corre) {
+    tempo += durata;
+    if (s >= LUNGHEZZA) arrivo();
+  }
+
+  // Telecamera al posto di guida
+  const qui = inPista(s, scarto), avanti = inPista(s + 18, scarto);
+  const scossa = urtato > 0.8 || (fuori && velocita > 5) ? (Math.random() - 0.5) * 0.15 : 0;
+  camera.position.set(qui.x, qui.y + 2.2 + scossa, qui.z);
+  camera.lookAt(avanti.x, avanti.y + 1.3, avanti.z);
+  camera.fov = 68 + velocita * 0.22;                 // più veloce, più effetto velocità
+  camera.updateProjectionMatrix();
+  montagne.position.set(qui.x, 0, qui.z);
+  disegno.render(scena, camera);
+
+  document.getElementById("volantino").style.transform = `rotate(${comandi.sterzo * 100}deg)`;
+  document.getElementById("velocita").textContent = Math.round(velocita * 3.6);
+  document.getElementById("cronometro").textContent = tempo.toFixed(1) + " s";
+  document.getElementById("avanzamento").style.width = Math.min(100, s / LUNGHEZZA * 100) + "%";
+  suoniGuida(velocita, gas, comandi.freno, fuori);
+  requestAnimationFrame(aggiorna);
+}
+
+function arrivo() {
+  stato = "arrivo";
+  const record = leggi("corsa.record" + livello, null);
+  if (!record || tempo < record) salva("corsa.record" + livello, tempo);
+  const passato = tempo <= limite();
+  musichetta(passato ? [523, 659, 784, 1047] : [392, 330, 262]);
+  avviso(`TRAGUARDO!\n${tempo.toFixed(1)} secondi, urti: ${urti}\n` +
+    (passato ? "Livello superato!" : "Riprova!"), 0);
+  if (passato) { livello++; salva("corsa.livello", livello); }
+  setTimeout(() => { if (stato === "arrivo") nuovaGara(); }, 6000);
+}
+
+nuovaGara();
+requestAnimationFrame(aggiorna);
+// Appigli per le prove automatiche
+window.prova = () => ({ s, scarto, velocita, stato, urti, traffico: traffico.length });
+window.salta = metri => { s = metri; };
+</script>
+</body>
+</html>
