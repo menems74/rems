@@ -113,6 +113,15 @@ for (const e of archi) {
   Object.assign(e, { x0: p.x - W, z0: p.z - W, x1: q.x + W, z1: q.z + W, p, q });
 }
 const suStrada = (x, z, margine = 1.2) => archi.some(e => x >= e.x0 + margine && x <= e.x1 - margine && z >= e.z0 + margine && z <= e.z1 - margine);
+const sulPonte = x => PONTI.some(i => Math.abs(x - i * L) < W);
+function percorribile(x, z, r = 1.1) {
+  if (x < -80 || z < -80 || x > META + 80 || z > META + 80) return false;   // limiti della mappa
+  if (Math.abs(z - FIUME) < 16 + r && !sulPonte(x)) return false;           // fiume
+  return !ostacoli.some(o => x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r);
+}
+const terreno = (x, z) => suStrada(x, z, 0) ? "strada" :
+  archi.some(e => !e.ponte && x >= e.x0 - 4 && x <= e.x1 + 4 && z >= e.z0 - 4 && z <= e.z1 + 4) ? "marciapiede" : "erba";
+const LIMITI = { marciapiede: 11, erba: 7 };      // velocità massima fuori strada (m/s)
 const puntoArco = (e, t, lato = 0) => e.orizzontale ? { x: e.p.x + t, z: e.p.z + lato } : { x: e.p.x + lato, z: e.p.z + t };
 function arcoVicino(x, z) {
   let migliore, minima = Infinity, lungo = 0;
@@ -193,6 +202,19 @@ for (const [colore, v] of Object.entries(piani)) {
   scena.add(new THREE.Mesh(g, materiale(colore)));
 }
 
+// Case, alberi e lampioni non si possono attraversare: per ognuno si tiene l'ingombro a terra
+const ostacoli = [];
+const CASE = ["villa", "cascina", "palazzo", "chiesa"], RAGGI = { albero: 0.6, abete: 0.6, cipresso: 0.6, lampione: 0.3 };
+const impronte = new Map();
+function impronta(forma) {                      // solo i muri: l'ombra a terra non conta
+  if (!impronte.has(forma)) {
+    const box = new THREE.Box3(), punto = new THREE.Vector3(), v = forma.getAttribute("position");
+    for (let i = 0; i < v.count; i++) if (v.getY(i) > 0.6 && v.getY(i) < 2.5) box.expandByPoint(punto.fromBufferAttribute(v, i));
+    impronte.set(forma, box);
+  }
+  return impronte.get(forma);
+}
+
 // Palazzi, alberi e arredo: una copia per modello, ripetuta tante volte
 {
   const deposito = new Map(), posa = new THREE.Object3D();
@@ -202,6 +224,13 @@ for (const [colore, v] of Object.entries(piani)) {
     posa.rotation.set(0, giro, 0);
     posa.scale.set(scala, alto, scala);
     posa.updateMatrix();
+    if (CASE.includes(nome) && !impronta(forma).isEmpty()) {
+      const b = impronta(forma).clone().applyMatrix4(posa.matrix);
+      ostacoli.push({ x0: b.min.x, z0: b.min.z, x1: b.max.x, z1: b.max.z });
+    } else if (RAGGI[nome]) {
+      const r = RAGGI[nome] * scala;
+      ostacoli.push({ x0: x - r, z0: z - r, x1: x + r, z1: z + r });
+    }
     const zona = Math.abs(x - META / 2) > 500 || Math.abs(z - META / 2) > 500 ? "lontano" : Math.floor(x / 180) + "," + Math.floor(z / 180);
     const chiave = forma.uuid + zona;
     if (!deposito.has(chiave)) deposito.set(chiave, { forma, matrici: [] });
@@ -791,24 +820,23 @@ function aggiorna(istante) {
   // sterzo; a volante dritto l'auto si raddrizza da sola lungo la via
   if (!salto) {
     angolo += comandi.sterzo * mia.sterzo * Math.sign(velocita) * Math.min(1, Math.abs(velocita) / 7) / (1 + Math.abs(velocita) / 45) * durata;
-    if (Math.abs(comandi.sterzo) < 0.08 && Math.abs(velocita) > 2) {
+    if (Math.abs(comandi.sterzo) < 0.08 && Math.abs(velocita) > 2 && suStrada(x, z, 0)) {
       const storto = girato(angolo, Math.round(angolo / (Math.PI / 2)) * Math.PI / 2);
       if (Math.abs(storto) < 0.6) angolo += storto * Math.min(1, 1.8 * durata);
     }
   }
-  // spostamento: contro il bordo si scivola lungo la strada
+  // spostamento: fuori strada si va ma si rallenta; contro case e alberi si scivola
   const nx = x + Math.sin(angolo) * velocita * durata, nz = z - Math.cos(angolo) * velocita * durata;
-  let bordo = false;
-  if (suStrada(nx, nz)) { x = nx; z = nz; }
+  if (percorribile(nx, nz)) { x = nx; z = nz; }
   else {
-    bordo = true;
-    if (suStrada(nx, z)) x = nx;
-    else if (suStrada(x, nz)) z = nz;
+    if (percorribile(nx, z)) x = nx;
+    else if (percorribile(x, nz)) z = nz;
     else velocita *= -0.2;
     velocita *= 1 - 0.9 * durata;
-    const lungoX = x === nx, asse = lungoX ? (Math.sin(angolo) >= 0 ? Math.PI / 2 : -Math.PI / 2) : (Math.cos(angolo) >= 0 ? 0 : Math.PI);
-    angolo += girato(angolo, asse) * Math.min(1, 2.5 * durata);
   }
+  const suolo = terreno(x, z), limite = salto ? Infinity : LIMITI[suolo] ?? Infinity;
+  if (Math.abs(velocita) > limite) velocita -= Math.sign(velocita) * Math.min(Math.abs(velocita) - limite, 40 * durata);
+  const bordo = suolo !== "strada";
   metri += Math.abs(velocita) * durata;
 
   // salti
@@ -942,6 +970,7 @@ function mostraRisultati() {
 window.prova = () => ({ stato, x, z, angolo, velocita, pacco, consegne, premio, urti, meta: { x: meta.x, z: meta.z }, chiamate: disegno.info.render.calls, triangoli: disegno.info.render.triangles });
 window.vai = (nx, nz, a) => { x = nx; z = nz; if (a !== undefined) angolo = angoloCamera = a; };
 window.allaMeta = () => { x = meta.x; z = meta.z; };
+window.suolo = () => ({ tipo: terreno(x, z), libero: percorribile(x, z), ostacoli: ostacoli.length });
 window.scadi = () => fine();
 
 creaSchede();
