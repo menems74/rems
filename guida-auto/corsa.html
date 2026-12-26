@@ -19,6 +19,11 @@
   #abitacolo{position:fixed;left:0;bottom:0;width:100%;height:30vh;z-index:4;pointer-events:none}
   #volantino{position:fixed;z-index:6;left:50%;bottom:-17vh;width:36vh;margin-left:-18vh;pointer-events:none}
   a{color:#9cd1ff}
+  #sceltaBivio{position:fixed;top:100px;left:0;right:0;z-index:15;display:none;justify-content:center;gap:14px;color:#fff;font-size:30px;font-weight:800;pointer-events:none}
+  #sceltaBivio span{padding:10px 22px;border-radius:14px;background:#14181fbb;border:4px solid transparent}
+  #sceltaBivio span.scelto{border-color:#fff}
+  #sceltaBivio .scelto#latoMonte{background:#14703a}
+  #sceltaBivio .scelto#latoMare{background:#1565c0}
 </style>
 </head>
 <body>
@@ -39,6 +44,7 @@
 <div id="tempo" class="riquadro"><div id="cronometro">0.0</div><div id="barra"><div id="avanzamento"></div></div></div>
 <div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<br><a href="./">← Scelta</a></div>
 <div id="avviso"></div>
+<div id="sceltaBivio"><span id="latoMonte">⬅ ⛰️ MONTAGNA</span><span id="metriBivio"></span><span id="latoMare">MARE 🌊 ➡</span></div>
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
 
 <script type="module">
@@ -52,31 +58,72 @@ function salva(chiave, valore) {
   try { localStorage.setItem(chiave, JSON.stringify(valore)); } catch {}
 }
 
-// ---------- Percorso senza fine: posizione, direzione e altezza ogni 4 metri ----------
+// ---------- Percorso senza fine a tratti: città, poi bivio tra montagna e mare ----------
 const PASSO = 4;
-const MEZZA = 8;                   // mezza larghezza della carreggiata
-const punti = [];
-let ultimoX = 0, ultimoZ = 0;
+const AMBIENTI = {
+  citta:    { nome: "Città",    mezza: 8,    corsie: [-5.33, 0, 5.33],         distacco: 65,  prato: "#6fae4f",
+              angolo: q => 0.6 * Math.sin(q / 240) + 0.35 * Math.sin(q / 95), quota: q => 16 * Math.sin(q / 200) + 6 * Math.sin(q / 77) },
+  montagna: { nome: "Montagna", mezza: 5.5,  corsie: [-2.75, 2.75],            distacco: 150, prato: "#557f42",
+              angolo: q => 0.5 * Math.sin(q / 130) + 0.3 * Math.sin(q / 60),  quota: q => 34 + 10 * Math.sin(q / 110) },
+  mare:     { nome: "Mare",     mezza: 10.5, corsie: [-7.9, -2.6, 2.6, 7.9],   distacco: 34,  prato: "#8fb558",
+              angolo: q => 0.45 * Math.sin(q / 280),                          quota: q => -8 + 2 * Math.sin(q / 150) }
+};
+const PRIMO_BIVIO = 1100, LUNGO_CITTA = 1000, LUNGO_DEVIAZIONE = 2000, ANTEPRIMA = 600;   // metri (multipli di 200)
+const morbido = v => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); };
+
+let punti, tratti, bivio;          // bivio = distanza a cui si sceglie la strada (null = già scelta)
+function azzeraPista() {
+  punti = [{ x: 0, y: 0, z: 100, angolo: 0, mezza: 8, amb: "citta" }];
+  tratti = [{ da: -100, amb: "citta", angolo0: 0, quota0: 0, mezza0: 8, lato: 0 }];
+  bivio = PRIMO_BIVIO;
+}
+// Il punto successivo dipende solo dal punto precedente e dal tratto in cui si trova
+function prossimoPunto(prima, q, t) {
+  const a = AMBIENTI[t.amb], d = q - t.da;
+  const attacco = morbido((q - 120) / 300);                    // partenza dritta e in piano
+  // dopo un bivio le strade restano simmetriche per un tratto, poi iniziano le loro curve
+  const w = t.lato ? morbido((d - 350) / 300) : morbido(d / 200);
+  let angolo = t.angolo0 * (1 - w) + a.angolo(q) * attacco * w;
+  if (t.lato && d < 500) angolo += t.lato * 0.42 * Math.sin(Math.PI * d / 500);   // le due strade si allontanano
+  const v = t.lato > 0 ? morbido((d - 400) / 500) : morbido(d / 500);   // il mare scende dopo
+  return {
+    x: prima.x + Math.sin(prima.angolo) * PASSO,
+    z: prima.z - Math.cos(prima.angolo) * PASSO,
+    y: t.quota0 * (1 - v) + a.quota(q) * attacco * v,
+    angolo, mezza: t.mezza0 + (a.mezza - t.mezza0) * morbido(d / 120), amb: t.amb
+  };
+}
+const distanzaDi = i => i * PASSO - 100;
+function nuovoTratto(amb, da, lato = 0) {
+  const u = punti[punti.length - 1];
+  return { da, amb, angolo0: u.angolo, quota0: u.y, mezza0: u.mezza, lato };
+}
 function allungaPista(finoA) {
-  while ((punti.length - 1) * PASSO - 100 < finoA) {
-    const q = punti.length * PASSO - 100;
-    const attacco = Math.min(1, Math.max(0, (q - 120) / 300));   // partenza dritta e in piano
-    const angolo = attacco * (0.6 * Math.sin(q / 240) + 0.35 * Math.sin(q / 95));
-    const y = attacco * (16 * Math.sin(q / 200) + 6 * Math.sin(q / 77));
-    punti.push({ x: ultimoX, y, z: ultimoZ, angolo });
-    ultimoX += Math.sin(angolo) * PASSO;
-    ultimoZ -= Math.cos(angolo) * PASSO;
+  if (bivio !== null) finoA = Math.min(finoA, bivio);          // oltre il bivio non si sa ancora
+  while (distanzaDi(punti.length - 1) < finoA) {
+    const q = distanzaDi(punti.length);
+    let t = tratti[tratti.length - 1];
+    if (t.amb !== "citta" && q > t.da + LUNGO_DEVIAZIONE) {      // le strade si riuniscono in città
+      t = nuovoTratto("citta", t.da + LUNGO_DEVIAZIONE);
+      tratti.push(t);
+      bivio = t.da + LUNGO_CITTA;
+      finoA = Math.min(finoA, bivio);
+    }
+    punti.push(prossimoPunto(punti[punti.length - 1], q, t));
   }
 }
-allungaPista(2000);
+const puntoA = q => punti[Math.max(0, Math.min(punti.length - 1, Math.round((q + 100) / PASSO)))];
+azzeraPista();
+allungaPista(1000);
 // Posizione nel mondo a distanza s, spostata di d metri a destra del centro
-function inPista(s, d = 0) {
-  const i = Math.max(0, Math.min(punti.length - 2, Math.floor((s + 100) / PASSO)));
-  const a = punti[i], b = punti[i + 1], q = (s + 100) / PASSO - i;
-  const angolo = a.angolo + (b.angolo - a.angolo) * q;
+function inPista(s, d = 0, elenco = punti, inizio = -100) {
+  const n = (s - inizio) / PASSO;
+  const i = Math.max(0, Math.min(elenco.length - 2, Math.floor(n)));
+  const a = elenco[i], b = elenco[i + 1], q = n - i;
+  const angolo = a.angolo + (b.angolo - a.angolo) * Math.min(1, q);
   return {
     x: a.x + (b.x - a.x) * q + Math.cos(angolo) * d,
-    y: a.y + (b.y - a.y) * q,
+    y: a.y + (b.y - a.y) * Math.min(1, q),
     z: a.z + (b.z - a.z) * q + Math.sin(angolo) * d,
     angolo
   };
@@ -109,32 +156,58 @@ const materiale = (colore, altro) => altro ? nuovoMateriale(colore, altro) : (ma
 const BLOCCO = 200;
 const blocchi = new Map();
 
-// Striscia che segue la strada tra due scostamenti dal centro, alta da "basso" a "alto"
-function striscia(gruppo, da, sinistra, destra, basso, colore, tratto = null, alto = basso) {
-  const v = [];
-  for (let s = da; s < da + BLOCCO; s += PASSO) {
-    if (tratto && (s + 100) % tratto >= tratto / 2) continue;       // linea tratteggiata
-    const a = inPista(s, sinistra), b = inPista(s, destra), c = inPista(s + PASSO, sinistra), d = inPista(s + PASSO, destra);
-    for (const [p, h] of [[a, basso], [b, alto], [c, basso], [b, alto], [d, alto], [c, basso]]) v.push(p.x, p.y + h, p.z);
+// Raccoglie i rettangoli dello stesso colore in un'unica forma
+function pennello() {
+  const colori = {};
+  return {
+    // rettangolo tra i punti i e i+1 di un elenco: da sinistra (l) a destra (r), alto h
+    quad(colore, elenco, i, l, r, h, h2 = h) {
+      const inizio = 0;
+      const a = inPista(i * PASSO, l(elenco[i]), elenco, inizio), b = inPista(i * PASSO, r(elenco[i]), elenco, inizio);
+      const c = inPista((i + 1) * PASSO, l(elenco[i + 1]), elenco, inizio), d = inPista((i + 1) * PASSO, r(elenco[i + 1]), elenco, inizio);
+      const v = colori[colore] ??= [];
+      for (const [p, alto] of [[a, h], [b, h2], [c, h], [b, h2], [d, h2], [c, h]]) v.push(p.x, p.y + alto, p.z);
+    },
+    chiudi(gruppo) {
+      for (const colore in colori) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(colori[colore], 3));
+        g.computeVertexNormals();
+        const m = new THREE.Mesh(g, materiale(colore));
+        m.userData.daLiberare = true;
+        gruppo.add(m);
+      }
+    }
+  };
+}
+// Disegna un pezzo di strada (dal punto i): terreno facoltativo, asfalto, righe, cordoli e guardrail
+function pezzoStrada(p, elenco, i, conTerreno, abbasso = 0) {
+  const amb = elenco[i].amb, n = AMBIENTI[amb].corsie.length;
+  const bordo = (segno, extra) => q => segno * (q.mezza + extra);
+  const fisso = d => () => d;
+  if (conTerreno) {
+    if (amb === "mare") {
+      p.quad(AMBIENTI.mare.prato, elenco, i, fisso(-70), bordo(1, 1.5), -0.15 - abbasso);
+      p.quad("#ead9a0", elenco, i, bordo(1, 1.5), bordo(1, 16), -0.3 - abbasso);       // spiaggia
+      p.quad("#2f7fc4", elenco, i, bordo(1, 16), fisso(600), -0.8 - abbasso);          // mare
+    } else p.quad(AMBIENTI[amb].prato, elenco, i, fisso(-70), fisso(70), -0.15 - abbasso);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
-  g.computeVertexNormals();
-  const m = new THREE.Mesh(g, materiale(colore));
-  m.userData.daLiberare = true;
-  gruppo.add(m);
+  p.quad("#b9b9b0", elenco, i, bordo(-1, 1.5), bordo(1, 1.5), -0.05);
+  p.quad("#4a4f59", elenco, i, bordo(-1, 0), bordo(1, 0), 0);
+  for (const lato of [-1, 1]) {
+    p.quad("#ffffff", elenco, i, q => lato * (q.mezza - 0.4) - 0.12, q => lato * (q.mezza - 0.4) + 0.12, 0.02);
+    p.quad(i % 2 ? "#d92b2b" : "#ffffff", elenco, i, bordo(lato, 0.1), bordo(lato, 0.8), 0.03);
+    p.quad("#cfd5db", elenco, i, bordo(lato, 1.7), bordo(lato, 1.7), 0.5, 0.9);
+  }
+  if (i % 3 === 0) for (let k = 1; k < n; k++) {          // tratteggio tra le corsie
+    const d = q => -q.mezza + 2 * q.mezza * k / n;
+    p.quad("#ffffff", elenco, i, q => d(q) - 0.1, q => d(q) + 0.1, 0.025);
+  }
 }
 function strada(gruppo, da) {
-  striscia(gruppo, da, -70, 70, -0.15, "#6fae4f");                        // prato
-  striscia(gruppo, da, -MEZZA - 1.5, MEZZA + 1.5, -0.05, "#b9b9b0");      // banchina
-  striscia(gruppo, da, -MEZZA, MEZZA, 0, "#4a4f59");                      // asfalto
-  for (const d of [-MEZZA + 0.4, MEZZA - 0.4]) striscia(gruppo, da, d - 0.12, d + 0.12, 0.02, "#ffffff");
-  for (const d of [-MEZZA / 3, MEZZA / 3]) striscia(gruppo, da, d - 0.1, d + 0.1, 0.02, "#ffffff", 12);
-  for (const lato of [-1, 1]) {                                           // cordoli e guardrail
-    striscia(gruppo, da, lato * (MEZZA + 0.1), lato * (MEZZA + 0.8), 0.03, "#ffffff");
-    striscia(gruppo, da, lato * (MEZZA + 0.1), lato * (MEZZA + 0.8), 0.04, "#d92b2b", 8);
-    striscia(gruppo, da, lato * (MEZZA + 1.7), lato * (MEZZA + 1.7), 0.5, "#cfd5db", null, 0.9);
-  }
+  const p = pennello(), primo = (da + 100) / PASSO;
+  for (let i = primo; i < primo + BLOCCO / PASSO && i < punti.length - 1; i++) pezzoStrada(p, punti, i, true);
+  p.chiudi(gruppo);
 }
 
 // ---------- Palazzi, alberi e montagne ----------
@@ -164,50 +237,165 @@ const stili = [["#e8b04b", "#3f6b45"], ["#c8674a", "#4a5b3c"], ["#e9a9a0", "#7a4
 const cubo = new THREE.BoxGeometry(1, 1, 1);
 const cono = new THREE.ConeGeometry(1, 1, 4);
 const piramide = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4);   // base quadrata di lato 1
+const chioma = new THREE.ConeGeometry(1, 1, 7);
+const sasso = new THREE.IcosahedronGeometry(1, 0);
+function oggetto(gruppo, forma, colore, x, y, z, l, a, p, giro = 0) {
+  const m = new THREE.Mesh(forma, materiale(colore));
+  m.scale.set(l, a, p);
+  m.position.set(x, y, z);
+  m.rotation.y = giro;
+  gruppo.add(m);
+}
+function albero(gruppo, p, verde) {
+  const h = 5 + Math.random() * 4;
+  oggetto(gruppo, cubo, "#6b4a2f", p.x, p.y + 1, p.z, 0.6, 2, 0.6);
+  oggetto(gruppo, cono, verde, p.x, p.y + 2 + h / 2, p.z, 2.5, h, 2.5);
+}
+function casa(gruppo, p) {
+  const alto = 9 + Math.random() * 12, m = stili[Math.floor(Math.random() * stili.length)];
+  const muri = new THREE.Mesh(cubo, [m, m, tetto, tetto, m, m]);
+  muri.scale.set(10, alto, 18);
+  muri.position.set(p.x, p.y + alto / 2 - 0.5, p.z);
+  muri.rotation.y = -p.angolo;
+  const cima = new THREE.Mesh(piramide, tetto);
+  cima.scale.set(10.8, 4, 18.8);
+  cima.rotation.y = -p.angolo;
+  cima.position.set(p.x, p.y + alto + 1.5, p.z);
+  gruppo.add(muri, cima);
+}
 function scenario(gruppo, da) {
- for (let s = Math.ceil(da / 26) * 26; s < da + BLOCCO; s += 26) for (const lato of [-1, 1]) {
-  const centro = Math.floor(s / 600) % 2 === 0;        // tratti di paese alternati a campagna
-  if (centro) {
-    const p = inPista(s, lato * (MEZZA + 14 + Math.random() * 6));
-    const alto = 9 + Math.random() * 12, m = stili[Math.floor(Math.random() * stili.length)];
-    const casa = new THREE.Mesh(cubo, [m, m, tetto, tetto, m, m]);
-    casa.scale.set(10, alto, 18);
-    casa.position.set(p.x, p.y + alto / 2 - 0.5, p.z);
-    casa.rotation.y = -p.angolo;
-    const cima = new THREE.Mesh(piramide, tetto);
-    cima.scale.set(10.8, 4, 18.8);
-    cima.rotation.y = -p.angolo;
-    cima.position.set(p.x, p.y + alto + 1.5, p.z);
-    gruppo.add(casa, cima);
-  } else for (let n = 0; n < 2; n++) {
-    const p = inPista(s + n * 11, lato * (MEZZA + 6 + Math.random() * 35));
-    const tronco = new THREE.Mesh(cubo, materiale("#6b4a2f"));
-    tronco.scale.set(0.6, 2, 0.6);
-    tronco.position.set(p.x, p.y + 1, p.z);
-    const chioma = new THREE.Mesh(cono, materiale(n ? "#2f7d3c" : "#3f9447"));
-    const h = 5 + Math.random() * 4;
-    chioma.scale.set(2.5, h, 2.5);
-    chioma.position.set(p.x, p.y + 2 + h / 2, p.z);
-    gruppo.add(tronco, chioma);
+  for (let s = Math.ceil(da / 26) * 26; s < da + BLOCCO && s < distanzaDi(punti.length - 1); s += 26) {
+    const amb = puntoA(s).amb, mezza = puntoA(s).mezza;
+    for (const lato of [-1, 1]) {
+      const a = (q, distanza) => inPista(q, lato * (mezza + distanza));
+      if (amb === "citta") {
+        if (Math.floor(s / 600) % 2 === 0) casa(gruppo, a(s, 14 + Math.random() * 6));
+        else for (let n = 0; n < 2; n++) albero(gruppo, a(s + n * 11, 6 + Math.random() * 35), n ? "#2f7d3c" : "#3f9447");
+      } else if (amb === "montagna") {
+        for (let n = 0; n < 2; n++) albero(gruppo, a(s + n * 13, 4 + Math.random() * 30), n ? "#1f5c33" : "#2b6b3a");
+        const r = a(s + 7, 5 + Math.random() * 4), g = 1 + Math.random() * 2.5;
+        oggetto(gruppo, sasso, "#8b8f96", r.x, r.y + g * 0.4, r.z, g, g, g, s);
+        if (s % 104 === 0) {                                   // cime vicine alla strada
+          const m = a(s, 65 + Math.random() * 30), h = 35 + Math.random() * 35;
+          oggetto(gruppo, chioma, "#77808c", m.x, m.y + h / 2 - 8, m.z, h * 0.7, h, h * 0.7);
+          oggetto(gruppo, chioma, "#ffffff", m.x, m.y + h * 0.85 - 8, m.z, h * 0.21, h * 0.3, h * 0.21);
+        }
+      } else if (lato < 0) {                                   // mare: a sinistra palme e case
+        const p = a(s, 6 + Math.random() * 6), h = 5 + Math.random() * 2;
+        oggetto(gruppo, cubo, "#8a6a42", p.x, p.y + h / 2, p.z, 0.5, h, 0.5);
+        oggetto(gruppo, chioma, "#2f9e55", p.x, p.y + h + 0.4, p.z, 3.2, 1.2, 3.2);
+        if (s % 78 === 0) casa(gruppo, a(s + 13, 24));
+      } else {                                                 // a destra ombrelloni e barche
+        const p = a(s + Math.random() * 20, 5 + Math.random() * 9);
+        oggetto(gruppo, cubo, "#dddddd", p.x, p.y + 0.9, p.z, 0.15, 2.2, 0.15);
+        oggetto(gruppo, chioma, ["#e53935", "#fbc02d", "#1e88e5"][s / 26 % 3], p.x, p.y + 2.2, p.z, 1.8, 0.8, 1.8);
+        if (s % 130 === 0) {
+          const b = a(s, 45 + Math.random() * 90);
+          oggetto(gruppo, cubo, "#ffffff", b.x, b.y, b.z, 3, 1.2, 8, -b.angolo);
+          oggetto(gruppo, cono, "#f4f4f4", b.x, b.y + 4, b.z, 2, 6, 0.3);
+        }
+      }
+    }
   }
- }
+}
+
+// ---------- Bivio: anteprima delle due strade e cartello ----------
+let anteprima = null;              // { sinistra, destra, cartello, distanza }
+function ramo(amb, lato) {
+  const t = nuovoTratto(amb, bivio, lato);
+  const elenco = [punti[punti.length - 1]];
+  for (let q = bivio + PASSO; q <= bivio + ANTEPRIMA; q += PASSO) elenco.push(prossimoPunto(elenco[elenco.length - 1], q, t));
+  const gruppo = new THREE.Group(), terreno = new THREE.Group();
+  const p = pennello(), pt = pennello();
+  for (let i = 0; i < elenco.length - 1; i++) {
+    pezzoStrada(p, elenco, i, false);
+    if (amb === "mare") {                            // spiaggia e mare già visibili dal bivio
+      pt.quad(AMBIENTI.mare.prato, elenco, i, () => -55, q => q.mezza + 1.5, -0.3);
+      pt.quad("#ead9a0", elenco, i, q => q.mezza + 1.5, q => q.mezza + 16, -0.4);
+      pt.quad("#2f7fc4", elenco, i, q => q.mezza + 16, () => 400, -0.9);
+    } else pt.quad(AMBIENTI[amb].prato, elenco, i, () => -55, () => 55, -0.2);
+  }
+  p.chiudi(gruppo);
+  pt.chiudi(terreno);
+  gruppo.add(terreno);
+  scena.add(gruppo);
+  return { gruppo, terreno };
+}
+function cartello() {
+  const tela = document.createElement("canvas");
+  tela.width = 1024; tela.height = 192;
+  const c = tela.getContext("2d");
+  c.fillStyle = "#14703a"; c.fillRect(0, 0, 500, 192);
+  c.fillStyle = "#1565c0"; c.fillRect(524, 0, 500, 192);
+  c.fillStyle = "#fff"; c.font = "bold 70px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText("← MONTAGNA", 250, 96);
+  c.fillText("MARE →", 774, 96);
+  const t = new THREE.CanvasTexture(tela);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const gruppo = new THREE.Group();
+  const tavola = new THREE.Mesh(new THREE.PlaneGeometry(19, 3.6), nuovoMateriale("#ffffff", { map: t }));
+  tavola.position.y = 8;
+  gruppo.add(tavola);
+  for (const x of [-9.7, 9.7]) oggetto(gruppo, cubo, "#999999", x, 5, 0, 0.4, 10, 0.4);
+  const p = inPista(bivio - 50);
+  gruppo.position.set(p.x, p.y, p.z);
+  gruppo.rotation.y = -p.angolo;
+  scena.add(gruppo);
+  return gruppo;
+}
+function togli(gruppo) {
+  gruppo.traverse(o => { if (o.userData.daLiberare) o.geometry.dispose(); });
+  scena.remove(gruppo);
+}
+function preparaBivio() {
+  anteprima = { distanza: bivio, sinistra: ramo("montagna", -1), destra: ramo("mare", 1), cartello: cartello() };
+}
+function scegliStrada(amb) {
+  const lato = amb === "montagna" ? -1 : 1;
+  tratti.push(nuovoTratto(amb, bivio, lato));
+  bivio = null;
+  // la strada scelta viene ridisegnata a blocchi; l'altra resta visibile finché non è lontana
+  const scelta = lato < 0 ? "sinistra" : "destra", altra = lato < 0 ? "destra" : "sinistra";
+  togli(anteprima[scelta].gruppo);
+  anteprima[altra].gruppo.remove(anteprima[altra].terreno);
+  anteprima.rimasta = anteprima[altra].gruppo;
 }
 function aggiornaPista(posizione) {
   allungaPista(posizione + 1600);
-  const primo = Math.floor((posizione - 100) / BLOCCO), ultimo = Math.floor((posizione + 1000) / BLOCCO);
-  for (const [i, g] of blocchi) if (i < primo || i > ultimo) {
-    g.traverse(o => { if (o.userData.daLiberare) o.geometry.dispose(); });
-    scena.remove(g);
-    blocchi.delete(i);
+  if (bivio !== null && !anteprima && bivio < posizione + 900) {
+    allungaPista(bivio);
+    preparaBivio();
   }
-  for (let i = primo; i <= ultimo; i++) if (!blocchi.has(i)) {
+  if (anteprima?.rimasta && posizione > anteprima.distanza + 450) {
+    togli(anteprima.rimasta);
+    togli(anteprima.cartello);
+    anteprima = null;
+  }
+  // il blocco i va da i*BLOCCO-100 a (i+1)*BLOCCO-100: i bivi cadono sempre sul bordo di un blocco
+  const primo = Math.max(0, Math.floor((posizione + 100) / BLOCCO) - 1), ultimo = Math.floor((posizione + 1100) / BLOCCO);
+  for (const [i, g] of blocchi) if (i < primo || i > ultimo) { togli(g); blocchi.delete(i); }
+  for (let i = primo; i <= ultimo; i++) {
+    if (blocchi.has(i) || (i + 1) * BLOCCO - 100 > distanzaDi(punti.length - 1)) continue;
     const g = new THREE.Group();
-    strada(g, i * BLOCCO);
-    scenario(g, i * BLOCCO);
+    strada(g, i * BLOCCO - 100);
+    scenario(g, i * BLOCCO - 100);
     scena.add(g);
     blocchi.set(i, g);
   }
 }
+function svuotaPista() {
+  for (const g of blocchi.values()) togli(g);
+  blocchi.clear();
+  if (anteprima) {
+    togli(anteprima.sinistra.gruppo);
+    togli(anteprima.destra.gruppo);
+    togli(anteprima.cartello);
+    anteprima = null;
+  }
+  azzeraPista();
+  aggiornaPista(0);
+}
+
 const montagne = new THREE.Group();
 const pianura = new THREE.Mesh(new THREE.CircleGeometry(1700, 48).rotateX(-Math.PI / 2), materiale("#5f9a45"));
 pianura.position.y = -55;
@@ -235,19 +423,21 @@ const arco = new THREE.Group();
     c.fillStyle = (x + y) % 2 ? "#111" : "#fff";
     c.fillRect(x * 16, y * 16, 16, 16);
   }
-  const barra = new THREE.Mesh(new THREE.PlaneGeometry(MEZZA * 2 + 2, 2.4), nuovoMateriale("#ffffff", { map: new THREE.CanvasTexture(tela) }));
+  const barra = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.4), nuovoMateriale("#ffffff", { map: new THREE.CanvasTexture(tela) }));
   barra.position.y = 6.5;
   arco.add(barra);
   for (const lato of [-1, 1]) {
     const palo = new THREE.Mesh(cubo, materiale("#dddddd"));
     palo.scale.set(0.5, 8, 0.5);
-    palo.position.set(lato * (MEZZA + 1), 4, 0);
+    palo.position.set(lato * 9, 4, 0);
     arco.add(palo);
   }
   scena.add(arco);
 }
 function posaTraguardo(a) {
   allungaPista(a + 20);
+  arco.visible = a <= distanzaDi(punti.length - 1) - 8;       // oltre il bivio compare dopo la scelta
+  arco.scale.x = (puntoA(a).mezza + 1) / 9;
   const p = inPista(a);
   arco.position.set(p.x, p.y, p.z);
   arco.rotation.y = -p.angolo;
@@ -269,23 +459,30 @@ function creaAuto(colore) {
   for (const x of [-0.7, 0.7]) pezzo("#ff2a2a", 0.5, 0.2, 0.1, x, 0.85, 2.22);
   return auto;
 }
-const CORSIE = [-MEZZA * 2 / 3, 0, MEZZA * 2 / 3];
 const coloriTraffico = ["#1f6fd9", "#f0a000", "#2e9e4f", "#f2f2f2", "#8e44ad", "#222222"];
 let traffico = [];
-const QUANTE = 22;                 // auto sempre presenti attorno al giocatore
+const QUANTE = 22;                 // auto a disposizione attorno al giocatore
 let ultimaAuto;                    // posizione dell'auto più lontana
-const distanzaTra = () => Math.max(32, 70 - passati * 4) * (0.7 + Math.random() * 0.6);
+const limiteTraffico = () => bivio !== null ? bivio - 150 : Infinity;
 function piazza(t) {
-  if (s > 0) ultimaAuto = Math.max(ultimaAuto, s + 350);       // mai davanti al muso all'improvviso
-  ultimaAuto += distanzaTra();
-  t.s = ultimaAuto;
-  t.d = CORSIE[Math.floor(Math.random() * 3)];
+  if (stato !== "attesa") ultimaAuto = Math.max(ultimaAuto, s + 300);   // mai davanti al muso all'improvviso
+  const amb = puntoA(Math.min(ultimaAuto, distanzaDi(punti.length - 1))).amb;
+  const dove = ultimaAuto + Math.max(30, AMBIENTI[amb].distacco - passati * 3) * (0.7 + Math.random() * 0.6);
+  if (dove > limiteTraffico() || dove > s + 1100) { t.s = null; return; }   // parcheggiata, si riprova dopo
+  ultimaAuto = dove;
+  t.s = dove;
+  t.corsia = Math.floor(Math.random() * 12);
   t.v = 17 + Math.random() * 10 + Math.min(passati, 12);
+  t.d = corsiaDi(t);
+}
+function corsiaDi(t) {
+  const c = AMBIENTI[puntoA(t.s).amb].corsie;
+  return c[t.corsia % c.length];
 }
 function creaTraffico() {
   traffico.forEach(t => scena.remove(t.modello));
   traffico = [];
-  ultimaAuto = 90;
+  ultimaAuto = s + 90;
   for (let n = 0; n < QUANTE; n++) {
     const modello = creaAuto(coloriTraffico[n % coloriTraffico.length]);
     scena.add(modello);
@@ -296,7 +493,8 @@ function creaTraffico() {
 }
 function posaTraffico() {
   for (const t of traffico) {
-    allungaPista(t.s + 20);
+    t.modello.visible = t.s !== null;
+    if (t.s === null) continue;
     const p = inPista(t.s, t.d), q = inPista(t.s + 4, t.d);
     t.modello.position.set(p.x, p.y, p.z);
     t.modello.rotation.set(Math.atan2(q.y - p.y, 4), -p.angolo, 0, "YXZ");
@@ -405,20 +603,22 @@ function avviso(testo, durata = 1500) {
 }
 
 // ---------- Stato della gara ----------
-const TEMPO_INIZIALE = 30, BONUS = 15;   // secondi
+const TEMPO_INIZIALE = 30, BONUS = 15, PENALITA = 5;   // secondi
 let s, scarto, velocita, residuo, prossimo, precedente, passati, stato, conto, urtato, urti, finita, premutiPrima = {}, ultimoNumero;
+let ambiente = "citta";
 const tratto = () => Math.min(850, 650 + passati * 25);   // metri tra due traguardi
 function scriviGara() {
   const record = leggi("corsa.primato", 0);
   document.getElementById("gara").innerHTML =
-    `<b>Traguardi: ${passati}</b><br>Distanza: ${(s / 1000).toFixed(1)} km<br>Record: ${(record / 1000).toFixed(1)} km`;
+    `<b>${AMBIENTI[puntoA(s).amb].nome}</b><br>Traguardi: ${passati}<br>Distanza: ${(s / 1000).toFixed(1)} km<br>Record: ${(record / 1000).toFixed(1)} km`;
 }
 function nuovaGara() {
+  stato = "attesa";
   s = 0; scarto = 0; velocita = 0; urtato = 0; urti = 0; passati = 0; finita = 0;
   residuo = TEMPO_INIZIALE;
   precedente = 0;
   prossimo = tratto();
-  stato = "attesa";
+  svuotaPista();
   creaTraffico();
   posaTraguardo(prossimo);
   scriviGara();
@@ -470,7 +670,8 @@ function aggiorna(istante) {
   }
 
   const corre = stato === "corsa";
-  const fuori = Math.abs(scarto) > MEZZA - 1;
+  const mezza = puntoA(s).mezza;
+  const fuori = Math.abs(scarto) > mezza - 1;
   const salita = (inPista(s + 8).y - inPista(s).y) / 8;
   const gas = corre ? comandi.gas : 0;
   const massima = fuori ? 25 : 67;                   // metri al secondo (circa 240 km/h)
@@ -482,18 +683,44 @@ function aggiorna(istante) {
   // Sterzo, più la spinta verso l'esterno in curva
   const curva = (inPista(s + 10).angolo - inPista(s).angolo) / 10;
   scarto += (comandi.sterzo * 13 * Math.min(1, velocita / 15) - curva * velocita * velocita * 0.35) * durata;
-  if (Math.abs(scarto) > MEZZA + 0.6) {              // contro il guardrail
-    scarto = Math.sign(scarto) * (MEZZA + 0.6);
+  if (Math.abs(scarto) > mezza + 0.6) {              // contro il guardrail
+    scarto = Math.sign(scarto) * (mezza + 0.6);
     velocita *= 1 - 0.9 * durata;
   }
   s += velocita * durata;
+  if (bivio !== null) {
+    if (s >= bivio) {                               // si sceglie con la posizione in carreggiata
+      const amb = scarto < 0 ? "montagna" : "mare";
+      scarto -= (scarto < 0 ? -1 : 1) * 1.5;
+      scegliStrada(amb);
+      aggiornaPista(s);
+      posaTraguardo(prossimo);
+      ultimaAuto = s;
+      traffico.forEach(t => { if (t.s === null || t.s > s) t.s = null; });
+      avviso(amb === "montagna" ? "⛰️ Montagna" : "🌊 Mare", 1500);
+    }
+  }
   aggiornaPista(s);
+  // avvicinandosi al bivio si vede quale strada si sta prendendo
+  const vicino = stato === "corsa" && bivio !== null && bivio - s < 450;
+  document.getElementById("sceltaBivio").style.display = vicino ? "flex" : "none";
+  if (vicino) {
+    document.getElementById("latoMonte").classList.toggle("scelto", scarto < 0);
+    document.getElementById("latoMare").classList.toggle("scelto", scarto >= 0);
+    document.getElementById("metriBivio").textContent = Math.max(0, Math.round((bivio - s) / 10) * 10) + " m";
+  }
+  if (puntoA(s).amb !== ambiente) {
+    ambiente = puntoA(s).amb;
+    if (ambiente === "citta" && s > 100) avviso("Si torna in città", 1500);
+  }
 
   // Traffico e urti
   urtato = Math.max(0, urtato - durata);
   for (const t of traffico) {
+    if (t.s === null) { piazza(t); if (t.s === null) continue; }
     if (stato !== "attesa" && stato !== "conto") t.s += t.v * durata;
-    if (t.s < s - 30) piazza(t);                   // superata: ricompare più avanti
+    if (t.s < s - 30 || t.s > limiteTraffico() + 100) { piazza(t); if (t.s === null) continue; }
+    t.d += (corsiaDi(t) - t.d) * Math.min(1, durata * 2);
     const lungo = t.s - s, largo = t.d - scarto;
     if (corre && !urtato && Math.abs(lungo) < 4.3 && Math.abs(largo) < 2.1) {
       urtato = 1.2;
@@ -501,7 +728,8 @@ function aggiorna(istante) {
       velocita = Math.min(velocita, t.v * 0.5);
       scarto -= Math.sign(largo || 1) * 1.5;
       suona(1000, 0.45, 0, "square", 0.3);        // BEEP dell'incidente
-      avviso("BEEP!", 700);
+      residuo -= PENALITA;
+      avviso("BEEP!  −" + PENALITA + " secondi", 900);
     }
   }
   posaTraffico();
@@ -554,8 +782,9 @@ function fine() {
 nuovaGara();
 requestAnimationFrame(aggiorna);
 // Appigli per le prove automatiche
-window.prova = () => ({ s, residuo, passati, stato, urti, blocchi: blocchi.size, traffico: traffico.length, geometrie: disegno.info.memory.geometries, chiamate: disegno.info.render.calls });
+window.prova = () => ({ amb: puntoA(s).amb, bivio, s, residuo, passati, stato, urti, blocchi: blocchi.size, traffico: traffico.length, geometrie: disegno.info.memory.geometries, chiamate: disegno.info.render.calls });
 window.salta = metri => { s = metri; };
+window.sposta = d => { scarto = d; };
 window.scadi = () => { residuo = 0.2; };
 </script>
 </body>
