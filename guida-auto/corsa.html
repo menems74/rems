@@ -20,6 +20,12 @@
   #abitacolo{position:fixed;left:0;bottom:0;width:100%;height:30vh;z-index:4;pointer-events:none}
   #volantino{position:fixed;z-index:6;left:50%;bottom:-17vh;width:36vh;margin-left:-18vh;pointer-events:none}
   a{color:#9cd1ff}
+  #nitroBarra{height:14px;margin:4px 0;border-radius:7px;background:#444;overflow:hidden}
+  #nitroCarica{height:100%;width:0;background:#29b6f6}
+  #nitroScritta{font-size:14px;font-weight:800;color:#9fe0ff}
+  #nitroBarra.pronta #nitroCarica{background:#7ef9ff;animation:lampo .5s infinite alternate}
+  @keyframes lampo{to{opacity:.35}}
+  #scia{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at 50% 45%,transparent 45%,#29b6f6aa 100%)}
   #garage{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#14181fee;color:#fff;overflow:auto}
   #garage h1{margin:0;font-size:36px}
   #schede{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
@@ -57,8 +63,9 @@
 </svg>
 <div id="gara" class="riquadro"></div>
 <div id="tempo" class="riquadro"><div id="cronometro">0.0</div><div id="barra"><div id="avanzamento"></div></div></div>
-<div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<div id="cambio"></div><a href="./">← Scelta</a></div>
+<div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<div id="cambio"></div><div id="nitroBarra"><div id="nitroCarica"></div></div><div id="nitroScritta"></div><a href="./">← Scelta</a></div>
 <div id="avviso"></div>
+<div id="scia"></div>
 <div id="garage"><h1>Scegli la tua auto</h1><div id="schede"></div>
   <div>Gira il volante per scegliere, premi il <b>gas</b> per confermare · <a href="./">← Scelta gioco</a></div></div>
 <div id="consiglio" class="riquadro"></div>
@@ -911,6 +918,25 @@ function schianto() {
   }
 }
 
+// Nitro: un soffio che sale
+function soffio() {
+  preparaAudio();
+  if (muto) return;
+  const t = audio.currentTime;
+  const buffer = audio.createBuffer(1, audio.sampleRate * 1.5, audio.sampleRate);
+  buffer.getChannelData(0).forEach((_, i, d) => d[i] = Math.random() * 2 - 1);
+  const rumore = audio.createBufferSource(), filtro = audio.createBiquadFilter(), volume = audio.createGain();
+  rumore.buffer = buffer;
+  filtro.type = "bandpass";
+  filtro.Q.value = 1.5;
+  filtro.frequency.setValueAtTime(300, t);
+  filtro.frequency.exponentialRampToValueAtTime(3500, t + 1.2);
+  volume.gain.setValueAtTime(0.6, t);
+  volume.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+  rumore.connect(filtro).connect(volume).connect(audio.destination);
+  rumore.start(t);
+}
+
 // Clacson a due toni, "pe-peee"
 function clacson() {
   for (const [ritardo, durata] of [[0, 0.14], [0.2, 0.45]])
@@ -930,6 +956,29 @@ function avviso(testo, durata = 1500) {
 const TEMPO_INIZIALE = 30, BONUS = 15, PENALITA = 5;   // secondi
 let s, scarto, velocita, residuo, prossimo, precedente, passati, stato, conto, urtato, urti, finita, premutiPrima = {}, ultimoNumero;
 let ambiente = "citta";
+const NITRO_CARICA = 15, NITRO_DURATA = 4, NITRO_EXTRA = 1.25;   // secondi, secondi, velocità in più
+let carica = 0, nitro = 0;                        // carica da 0 a 1; nitro = secondi di spinta rimasti
+function usaNitro() {
+  if (stato !== "corsa" || nitro > 0 || carica < 1) return;
+  nitro = NITRO_DURATA;
+  carica = 0;
+  soffio();
+  avviso("🔥 NITRO!", 900);
+}
+// Si ricarica guidando senza incidenti, si consuma quando è accesa
+function aggiornaNitro(durata) {
+  if (stato !== "corsa") nitro = 0;
+  else if (nitro > 0) nitro = Math.max(0, nitro - durata);
+  else if (velocita > 8 && carica < 1) {
+    carica = Math.min(1, carica + durata / NITRO_CARICA);
+    if (carica === 1) musichetta([880, 1175]);
+  }
+  const piena = nitro > 0 ? nitro / NITRO_DURATA : carica;
+  document.getElementById("nitroCarica").style.width = piena * 100 + "%";
+  document.getElementById("nitroBarra").classList.toggle("pronta", carica === 1);
+  document.getElementById("nitroScritta").textContent = nitro > 0 ? "NITRO ACCESA" : carica === 1 ? "NITRO PRONTA: tondo destro" : "Nitro in carica";
+  document.getElementById("scia").style.opacity = nitro > 0 ? 1 : 0;
+}
 const GARAGE = [
   { nome: "Sportiva", nota: "Scatta e vola, ma va domata", tipo: 3, colore: "#c62828",
     spinta: 21, massima: 78, sterzo: 17, sbandata: 0.46, occhio: 2.0, tono: 1.15, barre: [5, 5, 2] },
@@ -1037,6 +1086,8 @@ function gestisciScelta(comandi, volante) {
 
 function nuovaGara() {
   stato = "attesa";
+  carica = 0;
+  nitro = 0;
   gasLibero = false;
   calcolaMarce();
   marcia = 1;
@@ -1067,7 +1118,7 @@ function leggiComandi() {
   }
   // tasto del volante, tasto della tastiera, azione
   for (const [n, tasto, azione] of [[0, null, clacson], [9, "r", nuovaGara], [11, "c", cambiaCambio],
-                                    [5, "a", () => cambiaMarcia(1)], [4, "z", () => cambiaMarcia(-1)], [8, "v", apriScelta]]) {
+                                    [5, "a", () => cambiaMarcia(1)], [4, "z", () => cambiaMarcia(-1)], [8, "v", apriScelta], [1, "n", usaNitro]]) {
     const premuto = !!volante?.buttons[n]?.pressed || !!tastiera[tasto];
     if (premuto && !premutiPrima[n]) {
       if (stato !== "scelta") azione();
@@ -1114,11 +1165,13 @@ function aggiorna(istante) {
     const limiteMarcia = MARCE[marcia - 1], minimo = marcia > 1 ? MARCE[marcia - 2] * 0.6 : 0;
     if (velocita >= limiteMarcia) spinta = 0;                 // fuori giri: bisogna cambiare
     else spinta *= velocita < minimo ? 0.3 : 1.2;             // marcia troppo alta: fiacca; giusta: più sprint
-    if (velocita > limiteMarcia + 0.5) velocita -= 12 * durata;   // freno motore scalando
+    if (velocita > limiteMarcia + 0.5 && !nitro) velocita -= 12 * durata;   // freno motore scalando
   }
+  if (nitro > 0) spinta += 16;
   velocita += (spinta - comandi.freno * 35 - (gas ? 1 : 6) - salita * 9) * durata;
   if (fuori && velocita > limiteFuori) velocita -= 30 * durata;
-  velocita = Math.max(0, Math.min(mia.massima, velocita));
+  if (!nitro && velocita > mia.massima) velocita -= 14 * durata;      // finita la nitro si rallenta piano
+  velocita = Math.max(0, Math.min(mia.massima * NITRO_EXTRA, velocita));
   if (stato === "fine" || stato === "pronto") velocita = Math.max(0, velocita - 25 * durata);
 
   // Sterzo, più la spinta verso l'esterno in curva
@@ -1178,6 +1231,8 @@ function aggiorna(istante) {
       velocita = Math.min(velocita, t.v * 0.5);
       scarto -= Math.sign(largo || 1) * 1.5;
       schianto();
+      carica = 0;                                  // un incidente azzera la nitro
+      nitro = 0;
       residuo -= PENALITA;
       avviso("CRASH!  −" + PENALITA + " secondi", 900);
     }
@@ -1205,7 +1260,7 @@ function aggiorna(istante) {
   const rialzo = anteprima ? 2.6 * morbido(1 - Math.abs(s - anteprima.distanza + 60) / 280) : 0;   // si guarda lo svincolo dall'alto
   camera.position.set(qui.x, qui.y + mia.occhio + rialzo + scossa, qui.z);
   camera.lookAt(avanti.x, avanti.y + 1.3, avanti.z);
-  camera.fov = 68 + velocita * 0.22;                 // più veloce, più effetto velocità
+  camera.fov = 68 + velocita * 0.22 + (nitro > 0 ? 8 : 0);                 // più veloce, più effetto velocità
   camera.updateProjectionMatrix();
   montagne.position.set(qui.x, 0, qui.z);
   disegno.render(scena, camera);
@@ -1220,6 +1275,7 @@ function aggiorna(istante) {
     `Manuale · ${marcia}ª`;
   suoniGuida(velocita, gas, comandi.freno, fuori);
   consigliaMarcia();
+  aggiornaNitro(durata);
   requestAnimationFrame(aggiorna);
 }
 
@@ -1253,6 +1309,8 @@ apriScelta();
 requestAnimationFrame(aggiorna);
 // Appigli per le prove automatiche
 window.lati = () => ({ latoMonte, bivio });
+window.nitroStato = () => ({ carica, nitro, velocita });
+window.carica = () => { carica = 1; };
 window.mia = () => ({ nome: mia.nome, stato, velocita, galleria: [...Array(30).keys()].filter(i => conGalleria(i * 200 - 100)) });
 window.marce = () => ({ manuale, marcia, velocita });
 window.prova = () => ({ ponte: puntoA(s).ponte, moto: traffico.filter(t => t.moto).length, amb: puntoA(s).amb, bivio, s, residuo, passati, stato, urti, blocchi: blocchi.size, traffico: traffico.length, geometrie: disegno.info.memory.geometries, chiamate: disegno.info.render.calls });
