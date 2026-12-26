@@ -82,6 +82,8 @@
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as Giocatori from "./giocatori.js";
+// le consegne ora sono in città: i vecchi collegamenti vengono portati lì
+if (new URLSearchParams(location.search).get("modo") === "pacchi") location.replace("citta.html");
 
 // ---------- Salvataggio del record ----------
 function leggi(chiave, predefinito) {
