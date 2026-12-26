@@ -23,6 +23,8 @@
   .segno{font-size:44px;line-height:1;filter:drop-shadow(0 3px 3px #0008)}
   .io{width:14px;height:14px;background:#d92b2b;border:3px solid #fff;border-radius:50%}
   a{color:#9cd1ff}
+  #abitacolo{position:fixed;left:0;bottom:0;width:100%;height:34vh;z-index:4;pointer-events:none}
+  #volantino{position:fixed;z-index:6;left:50%;bottom:-17vh;width:38vh;margin-left:-19vh;pointer-events:none}
 </style>
 </head>
 <body>
@@ -38,6 +40,21 @@
   <rect x="78" y="78" width="44" height="17" rx="3" fill="#fff"/>
   <text x="100" y="91" text-anchor="middle" font-size="12" font-weight="700" fill="#14181f">REMS</text>
   <g id="extra"></g>
+</svg>
+
+<!-- Vista dal posto di guida: cofano, cruscotto e volante -->
+<svg id="abitacolo" viewBox="0 0 1000 300" preserveAspectRatio="none">
+  <path id="cofano" d="M140 215 Q260 95 500 85 Q740 95 860 215 Z" fill="#f2f2f2"/>
+  <path d="M330 200 Q390 120 450 98 M670 200 Q610 120 550 98" stroke="#0003" stroke-width="5" fill="none"/>
+  <path d="M0 160 Q200 205 500 195 Q800 205 1000 160 L1000 300 L0 300 Z" fill="#1b1e24"/>
+  <path d="M0 160 Q200 205 500 195 Q800 205 1000 160" stroke="#3a404b" stroke-width="8" fill="none"/>
+</svg>
+<svg id="volantino" viewBox="0 0 200 200">
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#0d0f12" stroke-width="20"/>
+  <path d="M100 12 V34" stroke="#d92b2b" stroke-width="20"/>
+  <path d="M16 100 H184 M100 100 V186" stroke="#0d0f12" stroke-width="18"/>
+  <circle cx="100" cy="100" r="30" fill="#2a2f38"/>
+  <text x="100" y="105" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">REMS</text>
 </svg>
 
 <div id="livello" class="riquadro"></div>
@@ -80,13 +97,14 @@ let istantePrima = performance.now();
 let prossimaRicerca = 0;
 let premutiPrima = {};
 let zoomExtra = 0;
+let dentro = leggi("guida.dentro", true);   // vero = vista dal posto di guida
 
 const livelloAttuale = () => Math.min(livelli.length - 1, Math.floor(consegne / CONSEGNE_PER_LIVELLO));
 
 // ---------- Mappe ----------
 const STILE = "https://tiles.openfreemap.org/styles/liberty";
 const mappa = new maplibregl.Map({
-  container: "mappa", style: STILE, center: posizione, zoom: 18, pitch: 70, maxPitch: 75,
+  container: "mappa", style: STILE, center: posizione, zoom: 18, pitch: 70, maxPitch: 85, maxZoom: 24,
   dragPan: false, dragRotate: false, scrollZoom: false, keyboard: false,
   doubleClickZoom: false, touchZoomRotate: false, attributionControl: { compact: true }
 });
@@ -182,18 +200,51 @@ function fuoriStrada(p) {
   return { angolo: migliore.angolo, punto: [p[0] + (migliore.punto[0] - p[0]) * quota, p[1] + (migliore.punto[1] - p[1]) * quota] };
 }
 
-// Disegna l'asfalto ben visibile e rende i palazzi trasparenti
+// Disegna asfalto e mezzeria, toglie le scritte e prepara il faro della destinazione
 function preparaStrade() {
-  if (mappa.getLayer("building-3d")) mappa.setPaintProperty("building-3d", "fill-extrusion-opacity", 0.55);
-  const larghezza = fattore => ["interpolate", ["exponential", 2], ["zoom"],
-    14, ["*", ["match", ["get", "class"], ["motorway", "trunk", "primary"], 1.6, ["secondary", "tertiary"], 1.3, 1], fattore],
-    19, ["*", ["match", ["get", "class"], ["motorway", "trunk", "primary"], 1.6, ["secondary", "tertiary"], 1.3, 1], fattore * 32]];
+  const tipo = fattore => ["*", ["match", ["get", "class"], ["motorway", "trunk", "primary"], 1.6, ["secondary", "tertiary"], 1.3, 1], fattore];
+  const larghezza = fattore => ["interpolate", ["exponential", 2], ["zoom"], 14, tipo(fattore), 22, tipo(fattore * 256)];
   const filtro = ["match", ["get", "class"], Object.keys(larghezze), true, false];
   const prima = mappa.getLayer("building-3d") ? "building-3d" : undefined;
-  for (const [id, colore, fattore] of [["bordo", "#ffffff", 4.2], ["asfalto", "#555b66", 3.6]])
+  for (const [id, colore, fattore] of [["bordo", "#ffffff", 3.9], ["asfalto", "#555b66", 3.6]])
     mappa.addLayer({ id, type: "line", source: "openmaptiles", "source-layer": "transportation", filter: filtro,
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": colore, "line-width": larghezza(fattore) } }, prima);
+  mappa.addLayer({ id: "mezzeria", type: "line", source: "openmaptiles", "source-layer": "transportation", filter: filtro,
+    paint: { "line-color": "#ffffff", "line-width": larghezza(0.08), "line-dasharray": [14, 14] } }, prima);
+  for (const strato of mappa.getStyle().layers)
+    if (strato.type === "symbol") mappa.setLayoutProperty(strato.id, "visibility", "none");
+
+  mappa.addSource("faro", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  mappa.addLayer({ id: "faro", type: "fill-extrusion", source: "faro",
+    paint: { "fill-extrusion-color": "#ffcc00", "fill-extrusion-height": 45, "fill-extrusion-opacity": 0.7 } });
+  if (obiettivo) accendiFaro(obiettivo.punto);
+  cambiaVista(dentro);
+}
+
+// Colonna gialla visibile da lontano sul punto da raggiungere
+function accendiFaro(punto) {
+  const dx = 2 / (111320 * Math.cos(punto[1] * RAD)), dy = 2 / 111320;
+  const [x, y] = punto;
+  mappa.getSource("faro")?.setData({ type: "Feature", geometry: { type: "Polygon",
+    coordinates: [[[x - dx, y - dy], [x + dx, y - dy], [x + dx, y + dy], [x - dx, y + dy], [x - dx, y - dy]]] } });
+}
+
+// Passa dal posto di guida alla vista da dietro e viceversa
+function cambiaVista(interna) {
+  dentro = interna;
+  salva("guida.dentro", dentro);
+  document.getElementById("auto").style.display = dentro ? "none" : "";
+  document.getElementById("abitacolo").style.display = dentro ? "" : "none";
+  document.getElementById("volantino").style.display = dentro ? "" : "none";
+  mappa.setVerticalFieldOfView(dentro ? 55 : 36.87);
+  if (mappa.getLayer("building-3d")) mappa.setPaintProperty("building-3d", "fill-extrusion-opacity", dentro ? 0.95 : 0.55);
+}
+
+// Punto a una certa distanza (metri) nella direzione data
+function metriDa(p, gradi, metri) {
+  return [p[0] + metri * Math.sin(gradi * RAD) / (111320 * Math.cos(p[1] * RAD)),
+          p[1] + metri * Math.cos(gradi * RAD) / 111320];
 }
 
 // ---------- Missioni ----------
@@ -236,6 +287,7 @@ function creaSegno(simbolo, punto, m) {
 function togliObiettivo() {
   segnoObiettivo?.remove();
   segnoMini?.remove();
+  mappa.getSource("faro")?.setData({ type: "FeatureCollection", features: [] });
   obiettivo = null;
 }
 
@@ -246,6 +298,7 @@ function impostaObiettivo(punto, tipo) {
   segnoObiettivo = creaSegno(simbolo, punto, mappa);
   segnoMini = creaSegno(simbolo, punto, mini);
   centraMini();
+  accendiFaro(punto);
 }
 
 function obiettivoRaggiunto() {
@@ -274,6 +327,7 @@ let pacco = false;          // vero quando il pacco è a bordo
 // ---------- Aspetto dell'auto ----------
 function disegnaAuto() {
   const l = livelloAttuale();
+  document.getElementById("cofano").setAttribute("fill", livelli[l].colore);
   document.querySelector(".carrozzeria").setAttribute("fill", livelli[l].colore);
   // Il furgoncino ha il cassone alto, le altre auto il lunotto
   document.getElementById("tetto").innerHTML = l === 0
@@ -319,6 +373,7 @@ function avviso(testo) {
 // ---------- Comandi ----------
 const tastiera = {};
 addEventListener("keydown", e => { tastiera[e.key.toLowerCase()] = true; });
+addEventListener("keydown", e => { if (e.key.toLowerCase() === "v") cambiaVista(!dentro); });
 addEventListener("keyup", e => { tastiera[e.key.toLowerCase()] = false; });
 
 function tornaPartenza() {
@@ -352,6 +407,7 @@ function leggiComandi() {
     0: () => suona(370, 0.4),                       // clacson
     8: () => { togliObiettivo(); pacco = false; avviso("Nuova consegna"); },
     9: tornaPartenza,
+    2: () => cambiaVista(!dentro),                  // posto di guida / da dietro
     12: () => zoomExtra = Math.min(1, zoomExtra + 0.3),
     13: () => zoomExtra = Math.max(-1.5, zoomExtra - 0.3)
   };
@@ -400,14 +456,23 @@ function aggiorna(istante) {
     velocita = andatura * marcia;
   }
 
-  // Telecamera dietro l'auto: più veloce si va, più si allontana
-  mappa.jumpTo({ center: posizione, bearing: direzione, pitch: 70,
-    zoom: 18.6 - Math.min(1.1, andatura / 60) + zoomExtra, padding: { top: innerHeight * 0.45 } });
-  const schermo = mappa.project(posizione);
-  const sagoma = document.getElementById("auto");
-  sagoma.style.left = schermo.x + "px";
-  sagoma.style.top = schermo.y + "px";
-  sagoma.style.transform = `rotate(${comandi.sterzo * 7}deg)`;
+  if (dentro) {
+    // Telecamera all'altezza degli occhi, che guarda la strada davanti
+    const davanti = metriDa(posizione, direzione, 30);
+    const camera = mappa.calculateCameraOptionsFromTo(
+      new maplibregl.LngLat(...posizione), 4.5 - zoomExtra, new maplibregl.LngLat(...davanti), 0);
+    mappa.jumpTo({ ...camera, padding: { top: 0 } });
+    document.getElementById("volantino").style.transform = `rotate(${comandi.sterzo * 100}deg)`;
+  } else {
+    // Telecamera dietro l'auto: più veloce si va, più si allontana
+    mappa.jumpTo({ center: posizione, bearing: direzione, pitch: 70,
+      zoom: 18.6 - Math.min(1.1, andatura / 60) + zoomExtra, padding: { top: innerHeight * 0.45 } });
+    const schermo = mappa.project(posizione);
+    const sagoma = document.getElementById("auto");
+    sagoma.style.left = schermo.x + "px";
+    sagoma.style.top = schermo.y + "px";
+    sagoma.style.transform = `rotate(${comandi.sterzo * 7}deg)`;
+  }
   const stop = comandi.freno > 0.05 ? "#ff2a2a" : "#8b1111";
   document.getElementById("fanaleSx").setAttribute("fill", stop);
   document.getElementById("fanaleDx").setAttribute("fill", stop);
