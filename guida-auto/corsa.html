@@ -20,6 +20,10 @@
   #abitacolo{position:fixed;left:0;bottom:0;width:100%;height:30vh;z-index:4;pointer-events:none}
   #volantino{position:fixed;z-index:6;left:50%;bottom:-17vh;width:36vh;margin-left:-18vh;pointer-events:none}
   a{color:#9cd1ff}
+  #consiglio{top:12px;left:calc(50% + 160px);display:none;min-width:200px;text-align:center;font-size:24px;font-weight:800;border:4px solid #555}
+  #consiglio b{display:block;font-size:40px;line-height:1}
+  #consiglio.su{background:#14803a;border-color:#fff}
+  #consiglio.giu{background:#c62828;border-color:#fff}
   #sceltaBivio{position:fixed;top:100px;left:0;right:0;z-index:15;display:none;justify-content:center;gap:14px;color:#fff;font-size:30px;font-weight:800;pointer-events:none}
   #sceltaBivio span{padding:10px 22px;border-radius:14px;background:#14181fbb;border:4px solid transparent}
   #sceltaBivio span.scelto{border-color:#fff}
@@ -45,6 +49,7 @@
 <div id="tempo" class="riquadro"><div id="cronometro">0.0</div><div id="barra"><div id="avanzamento"></div></div></div>
 <div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<div id="cambio"></div><a href="./">← Scelta</a></div>
 <div id="avviso"></div>
+<div id="consiglio" class="riquadro"></div>
 <div id="sceltaBivio"><span id="latoSx"></span><span id="metriBivio"></span><span id="latoDx"></span></div>
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
 
@@ -97,7 +102,7 @@ function prossimoPunto(prima, q, t) {
   return {
     isola: t.biforca ? 1.3 * morbido((q - (t.biforca - 160)) / 150) : 0,
     verso: t.lato || 1,              // da che parte sta il mare
-    lampioni: t.lato && d < 600 ? (t.amb === "mare" ? "#1565c0" : "#14703a") : null,
+    svincolo: !!t.lato && d < 170,
     x: prima.x + Math.sin(prima.angolo) * PASSO,
     z: prima.z - Math.cos(prima.angolo) * PASSO,
     y: t.quota0 * (1 - v) + a.quota(q) * attacco * v,
@@ -233,12 +238,9 @@ function pezzoStrada(p, elenco, i, conTerreno, abbasso = 0) {
     p.quad("#cfd5db", elenco, i, bordo(lato, 1.7), bordo(lato, 1.7), 0.5, 0.9);
   }
   const isola = elenco[i].isola;
-  if (isola > 0.05) {                                     // spartitraffico
-    p.quad("#6fae4f", elenco, i, q => -q.isola, q => q.isola, 0.07);
-    for (const lato of [-1, 1]) {
-      p.quad("#ffd400", elenco, i, q => lato * q.isola, q => lato * (q.isola + 0.35), 0.08);
-      p.quad("#cfd5db", elenco, i, q => lato * q.isola * 0.8, q => lato * q.isola * 0.8, 0.45, 0.85);
-    }
+  if (isola > 0.05) {                                     // zebratura che separa le due strade
+    if (i % 2) p.quad("#ffffff", elenco, i, q => -q.isola, q => q.isola, 0.03);
+    for (const lato of [-1, 1]) p.quad("#ffffff", elenco, i, q => lato * q.isola - 0.15, q => lato * q.isola + 0.15, 0.035);
   }
   if (i % 3 === 0) for (let k = 1; k < n; k++) {          // tratteggio tra le corsie
     const d = q => -q.mezza + 2 * q.mezza * k / n;
@@ -257,19 +259,10 @@ function arcata(p, i) {
   if (i % 6 === 0 && altezza(q) > 7)                       // traverse sopra la testa
     p.filo("#c0392b", inPista(q, -a.mezza - 2), altezza(q), inPista(q, a.mezza + 2), altezza(q), 0.6);
 }
-// Lampioni colorati: rendono ben visibile dove va ciascuna strada
-function lampioni(gruppo, elenco, i) {
-  for (const lato of [-1, 1]) {
-    const q = inPista(i * PASSO, lato * (elenco[i].mezza + 2.4), elenco, 0);
-    oggetto(gruppo, cubo, "#d5d9de", q.x, q.y + 3.5, q.z, 0.3, 7, 0.3);
-    oggetto(gruppo, cubo, elenco[i].lampioni, q.x, q.y + 7.2, q.z, 1.1, 0.9, 1.1);
-  }
-}
 function strada(gruppo, da) {
   const p = pennello(), primo = (da + 100) / PASSO;
   for (let i = primo; i < primo + BLOCCO / PASSO && i < punti.length - 1; i++) {
     pezzoStrada(p, punti, i, true);
-    if (punti[i].lampioni && i % 5 === 0) lampioni(gruppo, punti, i);
     if (punti[i].ponte) arcata(p, i);
     if (i > 0 && !!punti[i].ponte !== !!punti[i - 1].ponte) {      // sponde del fiume
       const q = distanzaDi(i);
@@ -335,6 +328,7 @@ function casa(gruppo, p) {
 function scenario(gruppo, da) {
   for (let s = Math.ceil(da / 26) * 26; s < da + BLOCCO && s < distanzaDi(punti.length - 1); s += 26) {
     const amb = puntoA(s).amb, mezza = puntoA(s).mezza;
+    if (puntoA(s).svincolo) continue;                              // lì c'è la scenografia dello svincolo
     if (puntoA(s - 12).ponte || puntoA(s + 24).ponte) continue;   // niente case o alberi nel fiume
     for (const lato of [-1, 1]) {
       const a = (q, distanza) => inPista(q, lato * (mezza + distanza));
@@ -380,18 +374,17 @@ function ramo(amb, lato) {
   const p = pennello(), pt = pennello();
   for (let i = 0; i < elenco.length - 1; i++) {
     pezzoStrada(p, elenco, i, false);
-    if (i % 5 === 0 && elenco[i + 1].lampioni) lampioni(gruppo, elenco.map(e => ({ ...e, lampioni: elenco[i + 1].lampioni })), i);
     if (amb === "mare") {                            // spiaggia e mare già visibili dal bivio
-      pt.quad(AMBIENTI.mare.prato, elenco, i, () => -55 * lato, q => lato * (q.mezza + 1.5), -0.3);
+      pt.quad(AMBIENTI.mare.prato, elenco, i, () => -14 * lato, q => lato * (q.mezza + 1.5), -0.3);
       pt.quad("#ead9a0", elenco, i, q => lato * (q.mezza + 1.5), q => lato * (q.mezza + 16), -0.4);
       pt.quad("#2f7fc4", elenco, i, q => lato * (q.mezza + 16), () => 400 * lato, -0.9);
-    } else pt.quad(AMBIENTI[amb].prato, elenco, i, () => -55, () => 55, -0.2);
+    } else pt.quad(AMBIENTI[amb].prato, elenco, i, () => -14 * lato, () => 60 * lato, -0.2);
   }
   p.chiudi(gruppo);
   pt.chiudi(terreno);
   gruppo.add(terreno);
   scena.add(gruppo);
-  return { gruppo, terreno };
+  return { gruppo, terreno, elenco };
 }
 function disegnoTela(larga, alta, disegna) {
   const tela = document.createElement("canvas");
@@ -402,40 +395,144 @@ function disegnoTela(larga, alta, disegna) {
   return nuovoMateriale("#ffffff", { map: t });
 }
 function cartello() {
-  const scritte = { montagna: ["MONTAGNA", "#14703a"], mare: ["MARE", "#1565c0"] };
-  const sinistra = latoMonte < 0 ? "montagna" : "mare", destra = latoMonte < 0 ? "mare" : "montagna";
   const gruppo = new THREE.Group();
-  for (const [amb, lato, freccia] of [[sinistra, -1, "⬉"], [destra, 1, "⬈"]]) {
-    const m = disegnoTela(512, 192, c => {
-      c.fillStyle = scritte[amb][1]; c.fillRect(0, 0, 512, 192);
-      c.strokeStyle = "#fff"; c.lineWidth = 12; c.strokeRect(12, 12, 488, 168);
-      c.fillStyle = "#fff"; c.font = "bold 68px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-      c.fillText(lato < 0 ? `${freccia} ${scritte[amb][0]}` : `${scritte[amb][0]} ${freccia}`, 256, 100);
+  for (const lato of [-1, 1]) {
+    const monte = lato === latoMonte;
+    const m = disegnoTela(640, 320, c => {
+      const sfumatura = c.createLinearGradient(0, 0, 0, 320);
+      sfumatura.addColorStop(0, monte ? "#1d8a4b" : "#1b76d2");
+      sfumatura.addColorStop(1, monte ? "#0f5a30" : "#0d4a8f");
+      c.fillStyle = sfumatura; c.fillRect(0, 0, 640, 320);
+      c.strokeStyle = "#fff"; c.lineWidth = 14; c.strokeRect(14, 14, 612, 292);
+      const poli = (colore, ...v) => { c.fillStyle = colore; c.beginPath(); for (let k = 0; k < v.length; k += 2) c.lineTo(v[k], v[k + 1]); c.fill(); };
+      if (monte) {                                   // due cime innevate
+        poli("#cfd8dc", 150, 185, 265, 45, 380, 185);
+        poli("#fff", 230, 88, 265, 45, 300, 88, 282, 80, 265, 98, 248, 80);
+        poli("#90a4ae", 290, 185, 390, 75, 490, 185);
+        poli("#fff", 362, 106, 390, 75, 418, 106, 390, 100);
+      } else {                                       // sole e onde
+        c.fillStyle = "#ffd54f"; c.beginPath(); c.arc(320, 100, 55, 0, 7); c.fill();
+        c.strokeStyle = "#fff"; c.lineWidth = 12;
+        for (const y of [145, 178]) {
+          c.beginPath(); c.moveTo(150, y);
+          for (let x = 150; x < 480; x += 55) c.quadraticCurveTo(x + 27, y - 28, x + 55, y);
+          c.stroke();
+        }
+      }
+      c.fillStyle = "#fff"; c.font = "bold 70px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      const nome = monte ? "MONTAGNA" : "MARE";
+      c.fillText(lato < 0 ? "⬉  " + nome : nome + "  ⬈", 320, 250);
     });
-    const tavola = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 3.9), m);
-    tavola.position.set(lato * 7.2, 8.6, 0);
+    const tavola = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.5), m);
+    tavola.position.set(lato * 7.2, 9.6, 0);
     gruppo.add(tavola);
   }
-  for (const x of [-15.5, 15.5]) oggetto(gruppo, cubo, "#999999", x, 5.5, 0, 0.5, 11, 0.5);
-  oggetto(gruppo, cubo, "#999999", 0, 11, 0, 31.5, 0.4, 0.4);
-  const p = inPista(bivio - 60);
+  for (const x of [-15.3, 15.3]) oggetto(gruppo, cubo, "#7d848d", x, 6.4, 0, 0.45, 12.8, 0.45);
+  oggetto(gruppo, cubo, "#7d848d", 0, 12.7, 0, 31, 0.35, 0.35);
+  const p = inPista(bivio - 70);
   gruppo.position.set(p.x, p.y, p.z);
   gruppo.rotation.y = -p.angolo;
-  // punta dello spartitraffico: pannello giallo e nero con le frecce
-  const punta = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.9), disegnoTela(256, 180, c => {
-    c.fillStyle = "#ffd400"; c.fillRect(0, 0, 256, 180);
-    c.strokeStyle = "#111"; c.lineWidth = 26;
-    for (const [x, v] of [[70, -1], [186, 1]]) for (const dx of [-24, 30]) {
-      c.beginPath(); c.moveTo(x + dx * v - 20 * v, 25); c.lineTo(x + dx * v + 20 * v, 90); c.lineTo(x + dx * v - 20 * v, 155); c.stroke();
-    }
-  }));
-  const q = inPista(bivio - 3);
-  punta.position.set(q.x, q.y + 1.1, q.z);
-  punta.rotation.y = -q.angolo;
+  // barili gialli e rossi sulla punta
   const tutto = new THREE.Group();
-  tutto.add(gruppo, punta);
+  for (const [avanti, lato] of [[-5, 0], [-2.5, -0.7], [-2.5, 0.7], [0, -1.4], [0, 0], [0, 1.4]]) {
+    const q = inPista(bivio + avanti, lato);
+    oggetto(tutto, tubo, "#ffc400", q.x, q.y + 0.55, q.z, 1.1, 1.1, 1.1);
+    oggetto(tutto, tubo, "#d32f2f", q.x, q.y + 0.75, q.z, 1.15, 0.3, 1.15);
+  }
+  tutto.add(gruppo);
   scena.add(tutto);
   return tutto;
+}
+
+// ---------- Scenografia dello svincolo: galleria in montagna, lungomare verso il mare ----------
+const tubo = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
+const luce = new THREE.MeshBasicMaterial({ color: "#ffe9a3" });
+function maglia(gruppo, colore, vertici) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(vertici, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, materiale(colore));
+  m.userData.daLiberare = true;
+  gruppo.add(m);
+}
+function galleria(gruppo, elenco, dal, al) {
+  const RAGGIO = 8.6, ROCCIA = 12, SPICCHI = 14;
+  const punto = (i, k, raggio) => {
+    const a = k / SPICCHI * Math.PI, q = inPista(i * PASSO, Math.cos(a) * raggio, elenco, 0);
+    return [q.x, q.y + Math.sin(a) * raggio * 0.85 - 0.1, q.z];
+  };
+  const volta = [], fuori = [], portali = [], archi = [];
+  const rettangolo = (v, a, b, c, d) => v.push(...a, ...b, ...c, ...b, ...d, ...c);
+  for (let k = 0; k < SPICCHI; k++) {
+    for (let i = dal; i < al; i++) {
+      rettangolo(volta, punto(i, k, RAGGIO), punto(i, k + 1, RAGGIO), punto(i + 1, k, RAGGIO), punto(i + 1, k + 1, RAGGIO));
+      rettangolo(fuori, punto(i, k, ROCCIA), punto(i, k + 1, ROCCIA), punto(i + 1, k, ROCCIA), punto(i + 1, k + 1, ROCCIA));
+    }
+    for (const i of [dal, al]) {                        // facciate in pietra, a conci alternati
+      rettangolo(k % 2 ? portali : archi, punto(i, k, RAGGIO), punto(i, k + 1, RAGGIO), punto(i, k, ROCCIA), punto(i, k + 1, ROCCIA));
+    }
+  }
+  maglia(gruppo, "#5d544a", volta);
+  maglia(gruppo, "#6e7a63", fuori);
+  maglia(gruppo, "#d6c9ae", portali);
+  maglia(gruppo, "#b3a389", archi);
+  for (let i = dal + 1; i < al; i += 2) for (const k of [4, 10]) {      // luci sulla volta
+    const [x, y, z] = punto(i, k, RAGGIO - 0.15);
+    const m = new THREE.Mesh(cubo, luce);
+    m.position.set(x, y, z);
+    m.scale.set(0.5, 0.3, 1.4);
+    gruppo.add(m);
+  }
+}
+function palma(gruppo, q) {
+  const alto = 6 + Math.random() * 2;
+  oggetto(gruppo, tubo, "#8d6a43", q.x, q.y + alto / 2, q.z, 0.5, alto, 0.5);
+  for (let k = 0; k < 7; k++) {
+    const foglia = new THREE.Group(), giro = k / 7 * Math.PI * 2;
+    const lama = new THREE.Mesh(sasso, materiale(k % 2 ? "#2e9e55" : "#248a48"));
+    lama.scale.set(2.1, 0.14, 0.55);
+    lama.position.x = 1.8;
+    lama.rotation.z = -0.3;
+    foglia.add(lama);
+    foglia.position.set(q.x, q.y + alto + 0.4, q.z);
+    foglia.rotation.y = giro;
+    gruppo.add(foglia);
+  }
+}
+function vetta(gruppo, q, alto) {
+  oggetto(gruppo, chioma, "#6f7885", q.x, q.y + alto / 2 - 6, q.z, alto * 0.62, alto, alto * 0.62);
+  oggetto(gruppo, chioma, "#ffffff", q.x, q.y + alto * 0.85 - 6, q.z, alto * 0.19, alto * 0.3, alto * 0.19);
+}
+function scenografia(gruppo, monte, mare) {
+  const M = latoMonte, A = -latoMonte;                      // da che parte stanno montagna e mare
+  const su = (elenco, d, scostamento) => inPista(d, scostamento, elenco, 0);
+  // montagna: galleria in pietra, cime innevate e abeti
+  galleria(gruppo, monte, 16, 34);
+  // il piede di ogni cima (0,62 volte l'altezza) deve restare fuori dalla galleria
+  for (const [d, alto] of [[90, 48], [135, 36], [210, 70], [330, 55]]) vetta(gruppo, su(monte, d, M * (alto * 0.62 + 22)), alto);
+  for (let d = 30; d < 440; d += 11) if (d < 58 || d > 144) {
+    albero(gruppo, su(monte, d, M * (10 + Math.random() * 3)), "#1f5c33");
+    albero(gruppo, su(monte, d + 5, M * (16 + Math.random() * 14)), "#2b6b3a");
+  }
+  // mare: arco azzurro, viale di palme e faro
+  for (const [raggio, colore, d] of [[9.2, "#ffffff", 70], [8.5, "#1e88e5", 70.6], [9.9, "#1e88e5", 69.4]]) {
+    const arco = new THREE.Mesh(new THREE.TorusGeometry(raggio, 0.4, 8, 32, Math.PI), materiale(colore));
+    const q = su(mare, d, 0);
+    arco.position.set(q.x, q.y, q.z);
+    arco.rotation.y = -q.angolo;
+    arco.userData.daLiberare = true;
+    gruppo.add(arco);
+  }
+  for (let d = 36; d < 420; d += 18) for (const lato of [-1, 1]) palma(gruppo, su(mare, d, lato * 10.5));
+  const f = su(mare, 150, A * 24);
+  for (let k = 0; k < 6; k++) oggetto(gruppo, tubo, k % 2 ? "#ffffff" : "#d32f2f", f.x, f.y + 2 + k * 3.4, f.z, 6 - k * 0.55, 3.4, 6 - k * 0.55);
+  oggetto(gruppo, tubo, "#ffe082", f.x, f.y + 23, f.z, 2.4, 2, 2.4);
+  oggetto(gruppo, chioma, "#b71c1c", f.x, f.y + 25, f.z, 1.9, 2, 1.9);
+  for (const [d, lontano] of [[110, 60], [240, 90], [330, 55]]) {          // barche a vela
+    const b = su(mare, d, A * lontano);
+    oggetto(gruppo, cubo, "#ffffff", b.x, b.y, b.z, 3, 1.4, 9, -b.angolo);
+    oggetto(gruppo, chioma, "#fff8e1", b.x, b.y + 6, b.z, 2.6, 10, 0.3, -b.angolo);
+  }
 }
 function togli(gruppo) {
   gruppo.traverse(o => { if (o.userData.daLiberare) o.geometry.dispose(); });
@@ -443,6 +540,7 @@ function togli(gruppo) {
 }
 function preparaBivio() {
   anteprima = { distanza: bivio, montagna: ramo("montagna", latoMonte), mare: ramo("mare", -latoMonte), cartello: cartello() };
+  scenografia(anteprima.cartello, anteprima.montagna.elenco, anteprima.mare.elenco);
 }
 function scegliStrada(amb) {
   const lato = amb === "montagna" ? latoMonte : -latoMonte;
@@ -454,7 +552,6 @@ function scegliStrada(amb) {
   // la strada scelta viene ridisegnata a blocchi; l'altra resta visibile finché non è lontana
   const altra = amb === "montagna" ? "mare" : "montagna";
   togli(anteprima[amb].gruppo);
-  anteprima[altra].gruppo.remove(anteprima[altra].terreno);
   anteprima.rimasta = anteprima[altra].gruppo;
 }
 function aggiornaPista(posizione) {
@@ -1003,9 +1100,25 @@ function aggiorna(istante) {
   crono.style.color = residuo < 10 ? "#ff5a5a" : "#fff";
   document.getElementById("avanzamento").style.width = Math.min(100, (s - precedente) / (prossimo - precedente) * 100) + "%";
   document.getElementById("cambio").textContent = !manuale ? "Automatico (R3)" :
-    `Manuale · ${marcia}ª` + (marcia < MARCE.length && velocita > MARCE[marcia - 1] * 0.93 ? "  ▲ CAMBIA" : "");
+    `Manuale · ${marcia}ª`;
   suoniGuida(velocita, gas, comandi.freno, fuori);
+  consigliaMarcia();
   requestAnimationFrame(aggiorna);
+}
+
+// Cambio manuale: dice se salire, scalare o tenere la marcia
+function consigliaMarcia() {
+  const riquadro = document.getElementById("consiglio");
+  riquadro.style.display = manuale ? "block" : "none";
+  if (!manuale) return;
+  let giusta = marcia;
+  if (marcia < MARCE.length && velocita > MARCE[marcia - 1] * 0.9) giusta = marcia + 1;
+  while (giusta > 1 && velocita < MARCE[giusta - 2] * 0.72) giusta--;
+  const [classe, testo] = giusta > marcia ? ["su", `<b>▲▲</b>Metti la ${giusta}ª`]
+    : giusta < marcia ? ["giu", `<b>▼▼</b>Scala in ${giusta}ª`]
+    : ["", `<b>✔</b>Tieni la ${marcia}ª`];
+  riquadro.className = "riquadro " + classe;
+  if (riquadro.innerHTML !== testo) riquadro.innerHTML = testo;
 }
 
 function fine() {
