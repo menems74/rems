@@ -4,167 +4,364 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guida auto — REMS</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
 <style>
-  html,body,#mappa{height:100%;margin:0;font-family:system-ui,sans-serif}
-  #cruscotto{position:fixed;left:12px;bottom:12px;z-index:1000;background:#14181fee;color:#fff;padding:12px 18px;border-radius:12px}
-  #velocita{font-size:44px;font-weight:700}
-  #marcia{font-size:28px;margin-left:18px;color:#ffb000}
-  #aiuto{position:fixed;top:12px;left:60px;right:12px;z-index:1000;background:#fff;padding:8px 12px;border-radius:8px}
-  .auto{width:20px;height:36px;background:#d92b2b;border:2px solid #fff;border-radius:7px;box-sizing:border-box;position:relative}
-  .auto::after{content:"";position:absolute;left:2px;right:2px;top:7px;height:8px;background:#bfe3ff;border-radius:2px}
+  html,body{height:100%;margin:0;overflow:hidden;font-family:system-ui,sans-serif;background:#8ecbff}
+  #mappa{position:fixed;inset:0}
+  .riquadro{position:fixed;z-index:10;background:#14181fdd;color:#fff;border-radius:14px;padding:10px 18px}
+  #missione{top:12px;left:50%;transform:translateX(-50%);text-align:center;min-width:300px}
+  #testo{font-size:22px;font-weight:700}
+  #freccia{display:inline-block;font-size:34px;line-height:1}
+  #livello{top:12px;left:12px}
+  #cruscotto{right:12px;bottom:12px;text-align:right}
+  #velocita{font-size:56px;font-weight:800}
+  #marcia{font-size:26px;color:#ffb000;margin-left:12px}
+  #minimappa{position:fixed;left:12px;bottom:12px;width:280px;height:230px;z-index:10;border:4px solid #fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 14px #0006}
+  #avviso{position:fixed;top:40%;left:0;right:0;z-index:20;text-align:center;font-size:46px;font-weight:800;color:#fff;text-shadow:0 3px 8px #000;pointer-events:none}
+  #auto{position:fixed;z-index:5;width:190px;margin:-95px 0 0 -95px;pointer-events:none}
+  .segno{font-size:44px;line-height:1;filter:drop-shadow(0 3px 3px #0008)}
+  .io{width:14px;height:14px;background:#d92b2b;border:3px solid #fff;border-radius:50%}
+  a{color:#9cd1ff}
 </style>
 </head>
 <body>
 <div id="mappa"></div>
-<div id="aiuto"><a href="../app.html">← App</a> · Clicca sulla mappa per scegliere da dove partire, poi premi il gas. Leve: marce. A velocità zero, scala sotto la prima per la retromarcia.</div>
-<div id="cruscotto"><span id="velocita">0</span> km/h <span id="marcia">1</span></div>
+<svg id="auto" viewBox="0 0 200 140">
+  <ellipse cx="100" cy="122" rx="86" ry="12" fill="#0005"/>
+  <rect x="18" y="84" width="34" height="40" rx="9" fill="#151515"/>
+  <rect x="148" y="84" width="34" height="40" rx="9" fill="#151515"/>
+  <g id="tetto"></g>
+  <path class="carrozzeria" d="M20 66 Q22 56 36 54 L164 54 Q178 56 180 66 L184 100 Q184 110 172 110 L28 110 Q16 110 16 100 Z"/>
+  <rect id="fanaleSx" x="26" y="68" width="38" height="14" rx="6" fill="#8b1111"/>
+  <rect id="fanaleDx" x="136" y="68" width="38" height="14" rx="6" fill="#8b1111"/>
+  <rect x="78" y="78" width="44" height="17" rx="3" fill="#fff"/>
+  <text x="100" y="91" text-anchor="middle" font-size="12" font-weight="700" fill="#14181f">REMS</text>
+  <g id="extra"></g>
+</svg>
+
+<div id="livello" class="riquadro"></div>
+<div id="missione" class="riquadro">
+  <div id="testo">Carico la città…</div>
+  <span id="freccia">⬆</span> <span id="distanza"></span>
+</div>
+<div id="minimappa"></div>
+<div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h <span id="marcia">D</span><br><a href="../app.html">← App</a></div>
+<div id="avviso"></div>
+
 <script>
-// Velocità massima di ogni marcia, in km/h
-const velocitaMassima = { "-1": 20, 1: 30, 2: 50, 3: 70, 4: 100, 5: 130 };
+// ---------- Livelli: ogni 3 consegne l'auto diventa più veloce e più bella ----------
+const CONSEGNE_PER_LIVELLO = 3;
+const livelli = [
+  { nome: "Furgoncino",  massima: 90,  spinta: 7,  colore: "#f2f2f2" },
+  { nome: "Utilitaria",  massima: 130, spinta: 9,  colore: "#1f6fd9" },
+  { nome: "Sportiva",    massima: 170, spinta: 12, colore: "#d92b2b" },
+  { nome: "Rally",       massima: 220, spinta: 15, colore: "#2e9e4f" },
+  { nome: "Supercar",    massima: 280, spinta: 19, colore: "#f0a000" }
+];
 
-// Stato dell'auto: posizione, direzione (0 = nord), velocità in metri al secondo
-let posizione = L.latLng(45.8176, 8.8264); // Varese centro
-let direzione = 0;
-let velocita = 0;
-let marcia = 1;
-let tastiPrima = { su: false, giu: false };
+// ---------- Salvataggio sul PC (consegne fatte e punto di partenza) ----------
+function leggi(chiave, predefinito) {
+  try { return JSON.parse(localStorage.getItem(chiave)) ?? predefinito; } catch { return predefinito; }
+}
+function salva(chiave, valore) {
+  try { localStorage.setItem(chiave, JSON.stringify(valore)); } catch {}
+}
+
+let consegne = leggi("guida.consegne", 0);
+let partenza = leggi("guida.partenza", [8.8264, 45.8176]);   // [longitudine, latitudine]
+let posizione = [...partenza];
+let direzione = 0;         // gradi, 0 = nord
+let velocita = 0;          // metri al secondo
+let marcia = 1;            // 1 = avanti, -1 = retromarcia
+let obiettivo = null;      // { punto, tipo: "ritiro" oppure "consegna" }
+let segnoObiettivo = null;
 let istantePrima = performance.now();
+let prossimaRicerca = 0;
+let premutiPrima = {};
+let zoomExtra = 0;
 
-// Mappa OpenStreetMap
-const mappa = L.map("mappa", { keyboard: false }).setView(posizione, 18);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19,
-  referrerPolicy: "strict-origin-when-cross-origin",
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-}).addTo(mappa);
+const livelloAttuale = () => Math.min(livelli.length - 1, Math.floor(consegne / CONSEGNE_PER_LIVELLO));
 
-const automobile = L.marker(posizione, {
-  icon: L.divIcon({ className: "", html: '<div class="auto" id="sagoma"></div>', iconSize: [20, 36] })
-}).addTo(mappa);
+// ---------- Mappe ----------
+const STILE = "https://tiles.openfreemap.org/styles/liberty";
+const mappa = new maplibregl.Map({
+  container: "mappa", style: STILE, center: posizione, zoom: 18, pitch: 70, maxPitch: 75,
+  dragPan: false, dragRotate: false, scrollZoom: false, keyboard: false,
+  doubleClickZoom: false, touchZoomRotate: false, attributionControl: { compact: true }
+});
+const mini = new maplibregl.Map({
+  container: "minimappa", style: STILE, center: posizione, zoom: 14.5,
+  keyboard: false, dragRotate: false, attributionControl: false
+});
+const puntino = document.createElement("div");
+puntino.className = "io";
+const io = new maplibregl.Marker({ element: puntino }).setLngLat(posizione).addTo(mini);
+let segnoMini = null;
 
-// Clic sulla mappa: sposta l'auto nel punto scelto, ferma
-mappa.on("click", evento => {
-  posizione = evento.latlng;
-  partenza = evento.latlng;
-  velocita = 0;
-  marcia = 1;
+mini.on("load", () => {
+  mini.addSource("rotta", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  mini.addLayer({ id: "rotta", type: "line", source: "rotta",
+    paint: { "line-color": "#d92b2b", "line-width": 3, "line-dasharray": [2, 1.5] } });
 });
 
-// Tastiera, per provare anche senza volante (frecce, A = marcia su, Z = marcia giù)
-const tastiera = {};
-addEventListener("keydown", e => { tastiera[e.key.toLowerCase()] = true; });
-addEventListener("keyup", e => { tastiera[e.key.toLowerCase()] = false; });
+// Clic sulla minimappa ad auto ferma: cambia il punto di partenza
+mini.on("click", e => {
+  if (Math.abs(velocita) > 0.5) return;
+  partenza = [e.lngLat.lng, e.lngLat.lat];
+  salva("guida.partenza", partenza);
+  tornaPartenza();
+  avviso("Nuova partenza!");
+});
 
-// Tasti extra: 0 clacson, 1 colore auto, 9 torna alla partenza, 12 e 13 zoom
-const colori = ["#d92b2b", "#1f6fd9", "#2e9e4f", "#f0a000", "#222222"];
-let coloreAttuale = 0;
-let partenza = posizione;
-let extraPrima = {};
+// ---------- Geometria ----------
+const RAD = Math.PI / 180;
+function distanza(a, b) {   // metri
+  const x = (b[0] - a[0]) * 111320 * Math.cos(a[1] * RAD);
+  const y = (b[1] - a[1]) * 111320;
+  return Math.hypot(x, y);
+}
+function rotta(a, b) {      // gradi rispetto al nord
+  return Math.atan2((b[0] - a[0]) * Math.cos(a[1] * RAD), b[1] - a[1]) / RAD;
+}
+
+// Centra la minimappa sull'auto e la allarga quanto serve per vedere la destinazione
+function centraMini() {
+  let zoom = 14.5;
+  if (obiettivo) {
+    const metriPerPixel = Math.max(1, distanza(posizione, obiettivo.punto) / 90);
+    zoom = Math.min(15.5, Math.log2(78271 * Math.cos(posizione[1] * RAD) / metriPerPixel));
+  }
+  mini.jumpTo({ center: posizione, zoom });
+}
+
+// ---------- Missioni ----------
+// Raccoglie i punti che stanno su strade percorribili tra quelle già caricate
+function puntiStrada() {
+  const strade = ["primary", "secondary", "tertiary", "minor"];
+  const punti = [];
+  for (const m of [mappa, mini]) {
+    if (!m.getSource("openmaptiles")) continue;
+    for (const elemento of m.querySourceFeatures("openmaptiles", { sourceLayer: "transportation" })) {
+      if (!strade.includes(elemento.properties.class)) continue;
+      const g = elemento.geometry;
+      if (g.type === "LineString") punti.push(...g.coordinates);
+      if (g.type === "MultiLineString") punti.push(...g.coordinates.flat());
+    }
+  }
+  return punti;
+}
+
+// Sceglie una destinazione su strada; più si sale di livello, più è lontana
+function nuovoObiettivo(tipo) {
+  const minima = 150 + livelloAttuale() * 80;
+  const massima = minima + 300;
+  const buoni = puntiStrada().filter(p => {
+    const d = distanza(posizione, p);
+    return d > minima && d < massima;
+  });
+  if (!buoni.length) return false;
+  impostaObiettivo(buoni[Math.floor(Math.random() * buoni.length)], tipo);
+  return true;
+}
+
+function creaSegno(simbolo, punto, m) {
+  const elemento = document.createElement("div");
+  elemento.className = "segno";
+  elemento.textContent = simbolo;
+  return new maplibregl.Marker({ element: elemento, anchor: "bottom" }).setLngLat(punto).addTo(m);
+}
+
+function togliObiettivo() {
+  segnoObiettivo?.remove();
+  segnoMini?.remove();
+  obiettivo = null;
+}
+
+function impostaObiettivo(punto, tipo) {
+  togliObiettivo();
+  obiettivo = { punto, tipo };
+  const simbolo = tipo === "ritiro" ? "📦" : "🏁";
+  segnoObiettivo = creaSegno(simbolo, punto, mappa);
+  segnoMini = creaSegno(simbolo, punto, mini);
+  centraMini();
+}
+
+function obiettivoRaggiunto() {
+  if (obiettivo.tipo === "ritiro") {
+    togliObiettivo();
+    avviso("Pacco caricato!");
+    suona(660, 0.2);
+    nuovoObiettivo("consegna") || (obiettivo = null);
+    pacco = true;
+    return;
+  }
+  const livelloPrima = livelloAttuale();
+  consegne++;
+  pacco = false;
+  salva("guida.consegne", consegne);
+  togliObiettivo();
+  suona(880, 0.4);
+  if (livelloAttuale() > livelloPrima) {
+    avviso("LIVELLO " + (livelloAttuale() + 1) + ": " + livelli[livelloAttuale()].nome + "!");
+    disegnaAuto();
+  } else avviso("Consegnato! 🎉");
+  disegnaLivello();
+}
+let pacco = false;          // vero quando il pacco è a bordo
+
+// ---------- Aspetto dell'auto ----------
+function disegnaAuto() {
+  const l = livelloAttuale();
+  document.querySelector(".carrozzeria").setAttribute("fill", livelli[l].colore);
+  // Il furgoncino ha il cassone alto, le altre auto il lunotto
+  document.getElementById("tetto").innerHTML = l === 0
+    ? '<rect x="34" y="6" width="132" height="56" rx="8" fill="#f2f2f2" stroke="#999"/><path d="M100 8V60" stroke="#999"/>'
+    : `<path d="M50 58 L66 24 Q70 18 80 18 L120 18 Q130 18 134 24 L150 58 Z" fill="${livelli[l].colore}"/>
+       <path d="M62 54 L73 28 L127 28 L138 54 Z" fill="#23425c"/>`;
+  let extra = "";
+  if (l >= 2) extra += '<rect x="26" y="44" width="148" height="10" rx="4" fill="#111"/>';          // alettone
+  if (l >= 3) extra += '<rect x="92" y="96" width="6" height="14" fill="#fff"/><rect x="102" y="96" width="6" height="14" fill="#fff"/>';
+  if (l >= 4) extra += '<circle cx="50" cy="102" r="6" fill="#444"/><circle cx="150" cy="102" r="6" fill="#444"/>';
+  document.getElementById("extra").innerHTML = extra;
+}
+
+function disegnaLivello() {
+  const l = livelloAttuale();
+  const resto = l === livelli.length - 1 ? "livello massimo"
+    : (CONSEGNE_PER_LIVELLO - consegne % CONSEGNE_PER_LIVELLO) + " al prossimo livello";
+  document.getElementById("livello").innerHTML =
+    `<b>Livello ${l + 1}: ${livelli[l].nome}</b><br>Consegne: ${consegne} · ${resto}<br>Massima: ${livelli[l].massima} km/h`;
+}
+
+// ---------- Suoni e messaggi ----------
 let audio;
-
-function suonaClacson() {
+function suona(frequenza, durata) {
   audio = audio || new AudioContext();
   audio.resume();
   const oscillatore = audio.createOscillator();
   const volume = audio.createGain();
   oscillatore.type = "square";
-  oscillatore.frequency.value = 370;
-  volume.gain.value = 0.15;
+  oscillatore.frequency.value = frequenza;
+  volume.gain.value = 0.1;
   oscillatore.connect(volume).connect(audio.destination);
   oscillatore.start();
-  oscillatore.stop(audio.currentTime + 0.4);
+  oscillatore.stop(audio.currentTime + durata);
+}
+let timerAvviso;
+function avviso(testo) {
+  document.getElementById("avviso").textContent = testo;
+  clearTimeout(timerAvviso);
+  timerAvviso = setTimeout(() => document.getElementById("avviso").textContent = "", 2000);
 }
 
-// Esegue l'azione una sola volta per ogni pressione
-function gestisciExtra() {
-  const volante = Array.from(navigator.getGamepads()).find(d => d);
-  const azioni = {
-    0: suonaClacson,
-    1: () => {
-      coloreAttuale = (coloreAttuale + 1) % colori.length;
-      document.getElementById("sagoma").style.background = colori[coloreAttuale];
-    },
-    9: () => { posizione = partenza; velocita = 0; marcia = 1; mappa.setView(posizione); },
-    12: () => mappa.zoomIn(),
-    13: () => mappa.zoomOut()
-  };
-  for (const numero in azioni) {
-    const premuto = !!volante?.buttons[numero]?.pressed;
-    if (premuto && !extraPrima[numero]) azioni[numero]();
-    extraPrima[numero] = premuto;
-  }
+// ---------- Comandi ----------
+const tastiera = {};
+addEventListener("keydown", e => { tastiera[e.key.toLowerCase()] = true; });
+addEventListener("keyup", e => { tastiera[e.key.toLowerCase()] = false; });
+
+function tornaPartenza() {
+  posizione = [...partenza];
+  velocita = 0;
+  marcia = 1;
+  togliObiettivo();
+  pacco = false;
+  mini.jumpTo({ center: posizione });
 }
 
-// Legge volante e tastiera
 function leggiComandi() {
   const volante = Array.from(navigator.getGamepads()).find(d => d);
+  const premuto = n => !!volante?.buttons[n]?.pressed;
   let sterzo = (tastiera.arrowright ? 1 : 0) - (tastiera.arrowleft ? 1 : 0);
   let gas = tastiera.arrowup ? 1 : 0;
   let freno = tastiera.arrowdown ? 1 : 0;
-  let su = !!tastiera.a;
-  let giu = !!tastiera.z;
-
   if (volante) {
-    const asse = volante.axes[0];
-    if (Math.abs(asse) > 0.05) sterzo = asse;           // zona morta al centro
+    if (Math.abs(volante.axes[0]) > 0.05) sterzo = volante.axes[0];
     gas = Math.max(gas, volante.buttons[7].value);
     freno = Math.max(freno, volante.buttons[6].value);
-    su = su || volante.buttons[5].pressed;              // leva destra o cambio indietro
-    giu = giu || volante.buttons[4].pressed;            // leva sinistra o cambio avanti
   }
-  return { sterzo, gas, freno, su, giu };
+  // Cambio automatico: le leve servono solo per avanti e retromarcia, da fermi
+  if (Math.abs(velocita) < 0.5) {
+    if (premuto(4) || tastiera.z) marcia = -1;
+    if (premuto(5) || tastiera.a) marcia = 1;
+  }
+  const azioni = {
+    0: () => suona(370, 0.4),                       // clacson
+    8: () => { togliObiettivo(); pacco = false; avviso("Nuova consegna"); },
+    9: tornaPartenza,
+    12: () => zoomExtra = Math.min(1, zoomExtra + 0.3),
+    13: () => zoomExtra = Math.max(-1.5, zoomExtra - 0.3)
+  };
+  for (const n in azioni) {
+    if (premuto(n) && !premutiPrima[n]) azioni[n]();
+    premutiPrima[n] = premuto(n);
+  }
+  return { sterzo, gas, freno };
 }
 
-// Cambia marcia una sola volta per ogni pressione
-function gestisciCambio(comandi) {
-  if (comandi.su && !tastiPrima.su && marcia < 5) marcia = marcia === -1 ? 1 : marcia + 1;
-  if (comandi.giu && !tastiPrima.giu) {
-    if (marcia > 1) marcia--;
-    else if (marcia === 1 && Math.abs(velocita) < 0.5) marcia = -1;
-  }
-  tastiPrima = { su: comandi.su, giu: comandi.giu };
-}
-
-// Ciclo di gioco
+// ---------- Ciclo di gioco ----------
 function aggiorna(istante) {
-  const durata = Math.min((istante - istantePrima) / 1000, 0.1); // secondi trascorsi
+  const durata = Math.min((istante - istantePrima) / 1000, 0.1);
   istantePrima = istante;
-
   const comandi = leggiComandi();
-  gestisciCambio(comandi);
-  gestisciExtra();
+  const livello = livelli[livelloAttuale()];
 
-  const verso = marcia === -1 ? -1 : 1;
-  const limite = velocitaMassima[marcia] / 3.6;
-  let andatura = Math.abs(velocita);
+  const limite = (marcia === 1 ? livello.massima : 30) / 3.6;
+  let andatura = Math.min(limite, Math.abs(velocita) + comandi.gas * livello.spinta * durata);
+  andatura = Math.max(0, andatura - (comandi.freno * 30 + (comandi.gas ? 0 : 3)) * durata);
+  velocita = andatura * marcia;
 
-  if (andatura < limite) andatura = Math.min(limite, andatura + comandi.gas * (9 / Math.abs(marcia) + 1) * durata);
-  else andatura = Math.max(limite, andatura - 4 * durata);   // freno motore dopo una scalata
-  andatura = Math.max(0, andatura - (comandi.freno * 10 + 0.8) * durata);
-  velocita = andatura * verso;
+  // Sterzo: agile in città, più dolce quando si va forte
+  const curva = comandi.sterzo * Math.min(1, andatura / 6) * 95 / (1 + andatura / 45);
+  direzione += curva * marcia * durata;
 
-  // Si sterza solo in movimento, con curve più larghe ad alta velocità
-  direzione += comandi.sterzo * Math.max(-12, Math.min(12, velocita)) * 6 / (1 + andatura / 20) * durata;
-
-  // Spostamento in metri convertito in gradi di latitudine e longitudine
-  const radianti = direzione * Math.PI / 180;
   const metri = velocita * durata;
-  posizione = L.latLng(
-    posizione.lat + metri * Math.cos(radianti) / 111320,
-    posizione.lng + metri * Math.sin(radianti) / (111320 * Math.cos(posizione.lat * Math.PI / 180))
-  );
+  posizione = [
+    posizione[0] + metri * Math.sin(direzione * RAD) / (111320 * Math.cos(posizione[1] * RAD)),
+    posizione[1] + metri * Math.cos(direzione * RAD) / 111320
+  ];
 
-  automobile.setLatLng(posizione);
-  if (andatura > 0) mappa.setView(posizione, mappa.getZoom(), { animate: false });
-  document.getElementById("sagoma").style.transform = `rotate(${direzione}deg)`;
+  // Telecamera dietro l'auto: più veloce si va, più si allontana
+  mappa.jumpTo({ center: posizione, bearing: direzione, pitch: 70,
+    zoom: 18.6 - Math.min(1.1, andatura / 60) + zoomExtra, padding: { top: innerHeight * 0.45 } });
+  const schermo = mappa.project(posizione);
+  const sagoma = document.getElementById("auto");
+  sagoma.style.left = schermo.x + "px";
+  sagoma.style.top = schermo.y + "px";
+  sagoma.style.transform = `rotate(${comandi.sterzo * 7}deg)`;
+  const stop = comandi.freno > 0.05 ? "#ff2a2a" : "#8b1111";
+  document.getElementById("fanaleSx").setAttribute("fill", stop);
+  document.getElementById("fanaleDx").setAttribute("fill", stop);
+
+  io.setLngLat(posizione);
+  if (andatura > 0.5) centraMini();
+
+  if (!obiettivo && istante > prossimaRicerca) {
+    prossimaRicerca = istante + 1000;
+    nuovoObiettivo(pacco ? "consegna" : "ritiro");
+  }
+  const testo = document.getElementById("testo");
+  if (obiettivo) {
+    const metriMancanti = distanza(posizione, obiettivo.punto);
+    testo.textContent = obiettivo.tipo === "ritiro" ? "📦 Vai a ritirare il pacco" : "🏁 Consegna il pacco";
+    document.getElementById("distanza").textContent = Math.round(metriMancanti) + " m";
+    document.getElementById("freccia").style.transform = `rotate(${rotta(posizione, obiettivo.punto) - direzione}deg)`;
+    if (metriMancanti < 25) obiettivoRaggiunto();
+  } else {
+    testo.textContent = "Cerco una strada…";
+    document.getElementById("distanza").textContent = "";
+  }
+  mini.getSource("rotta")?.setData({ type: "Feature", geometry: { type: "LineString",
+    coordinates: obiettivo ? [posizione, obiettivo.punto] : [posizione, posizione] } });
+
   document.getElementById("velocita").textContent = Math.round(andatura * 3.6);
-  document.getElementById("marcia").textContent = marcia === -1 ? "R" : marcia;
-
+  document.getElementById("marcia").textContent = marcia === 1 ? "D" : "R";
   requestAnimationFrame(aggiorna);
 }
-requestAnimationFrame(aggiorna);
+
+disegnaAuto();
+disegnaLivello();
+mappa.on("load", () => requestAnimationFrame(aggiorna));
 </script>
 </body>
 </html>
