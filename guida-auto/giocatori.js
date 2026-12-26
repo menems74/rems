@@ -174,18 +174,18 @@ const giorno = quando => new Date(quando).toLocaleDateString("it-IT", { day: "2-
 // Fine gara (o sola classifica): risultato, record del giocatore e classifica di tutti
 export function risultati(giocatore, ultimo, azioni, nuovoRecord = false) {
   mostra("risultati");
-  menu.append(crea("h1", ultimo ? (nuovoRecord ? "🎉 Nuovo record, " : "Tempo scaduto, ") + giocatore + "!" : "🏆 Classifica"));
+  menu.append(crea("h1", ultimo ? (nuovoRecord ? "🎉 Nuovo record, " : (modo === "pacchi" ? "Partita finita, " : "Tempo scaduto, ")) + giocatore + "!" : "🏆 Classifica"));
   if (ultimo) menu.append(crea("h1", ultimo.punti + " punti"),
     crea("div", modo === "pacchi" ? `📦 Consegne: ${ultimo.consegne} (+${ultimo.premio} punti)` : ""),
-    crea("div", `${ultimo.auto} · ${km(ultimo.metri)} · urti ${ultimo.urti} (−${ultimo.urti * PUNTI_URTO}) · saluti ${ultimo.saluti} (+${ultimo.saluti * PUNTI_SALUTO}) · distrutte ${ultimo.distrutte} (+${ultimo.distrutte * PUNTI_DISTRUTTA})`));
+    crea("div", `${ultimo.auto} · ${km(ultimo.metri)} · urti ${ultimo.urti} (−${ultimo.urti * PUNTI_URTO}) ${modo === "pacchi" ? "" : `· saluti ${ultimo.saluti} (+${ultimo.saluti * PUNTI_SALUTO}) `}· distrutte ${ultimo.distrutte} (+${ultimo.distrutte * PUNTI_DISTRUTTA})`));
   const pulsanti = crea("div", "", "riga");
   azioni.forEach(([testo, azione]) => pulsanti.append(voce(testo, azione)));
   menu.append(pulsanti);
 
   const tabelle = crea("div", "", "tabelle");
   const ordinati = delModo().sort((a, b) => b.punti - a.punti || b.metri - a.metri);
-  tabelle.append(tabella(modo === "pacchi" ? "Classifica consegne" : "Classifica corsa", ["#", "Nome", "Auto", "Punti", ...(modo === "pacchi" ? ["Pacchi"] : []), "Distanza", "Urti", "Saluti", "Distrutte", "Data"],
-    ordinati.slice(0, 10).map((r, i) => ({ quando: r.quando, celle: [["🥇", "🥈", "🥉"][i] ?? i + 1, r.giocatore, r.auto, r.punti, ...(modo === "pacchi" ? [r.consegne] : []), km(r.metri), r.urti, r.saluti, r.distrutte, giorno(r.quando)] })), ultimo?.quando));
+  tabelle.append(tabella(modo === "pacchi" ? "Classifica consegne" : "Classifica corsa", ["#", "Nome", "Auto", "Punti", ...(modo === "pacchi" ? ["Pacchi"] : []), "Distanza", "Urti", ...(modo === "pacchi" ? [] : ["Saluti"]), "Distrutte", "Data"],
+    ordinati.slice(0, 10).map((r, i) => ({ quando: r.quando, celle: [["🥇", "🥈", "🥉"][i] ?? i + 1, r.giocatore, r.auto, r.punti, ...(modo === "pacchi" ? [r.consegne] : []), km(r.metri), r.urti, ...(modo === "pacchi" ? [] : [r.saluti]), r.distrutte, giorno(r.quando)] })), ultimo?.quando));
   if (giocatore) {
     const suoi = delModo().filter(r => r.giocatore === giocatore);
     const autoUsate = [...new Set(suoi.map(r => r.auto))];

@@ -9,10 +9,6 @@
   canvas{display:block}
   .riquadro{position:fixed;z-index:10;background:#14181fdd;color:#fff;border-radius:14px;padding:10px 18px}
   #gara{top:12px;left:12px}
-  #tempo{top:12px;left:50%;transform:translateX(-50%);text-align:center;min-width:260px}
-  #cronometro{font-size:34px;font-weight:800}
-  #barra{height:8px;background:#444;border-radius:4px;overflow:hidden}
-  #avanzamento{height:100%;width:0;background:#ffb000}
   #cruscotto{right:12px;bottom:12px;text-align:right}
   #velocita{font-size:56px;font-weight:800}
   #cambio{font-size:22px;font-weight:800;color:#ffb000}
@@ -20,15 +16,7 @@
   #abitacolo{position:fixed;left:0;bottom:0;width:100%;height:30vh;z-index:4;pointer-events:none}
   #volantino{position:fixed;z-index:6;left:50%;bottom:-17vh;width:36vh;margin-left:-18vh;pointer-events:none}
   a{color:#9cd1ff}
-  #nitroBarra{position:relative;height:18px;margin-top:8px;border-radius:9px;background:#444;overflow:hidden}
-  #nitroCarica{height:100%;width:0;background:linear-gradient(#7fe9ff,#149ad6)}
-  #nitroTacche{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 2px),#14181f calc(12.5% - 2px) 12.5%)}
-  #nitroSecondi{position:absolute;inset:0;font-size:13px;line-height:18px;font-weight:800;text-shadow:0 1px 3px #000}
-  #saluta{position:fixed;top:36%;left:50%;transform:translateX(-50%);z-index:12;display:none;pointer-events:none;padding:10px 24px;border-radius:30px;background:#ffd600;color:#222;font-size:30px;font-weight:800;white-space:nowrap;animation:pulsa .4s infinite alternate}
-  #furia{position:fixed;inset:0;z-index:8;pointer-events:none;display:none;border:12px solid #ff1744;box-shadow:inset 0 0 70px 20px #ff1744bb;animation:pulsa .5s infinite alternate}
   @keyframes pulsa{from{opacity:.65}to{opacity:1}}
-  #nitroScritta{font-size:14px;font-weight:800;color:#9fe0ff}
-  #scia{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at 50% 45%,transparent 45%,#29b6f6aa 100%)}
   #garage{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#14181fee;color:#fff;overflow:auto}
   #garage h1{margin:0;font-size:36px}
   #schede{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
@@ -40,7 +28,7 @@
   #schede dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0 0 8px;text-align:left}
   #schede dd{margin:0;color:#ffb000;letter-spacing:2px}
   #mappetta{position:fixed;left:12px;bottom:12px;width:min(320px,40vh);height:min(320px,40vh);z-index:10;border:4px solid #fff;border-radius:50%;box-shadow:0 4px 14px #0006}
-  #consegna{position:fixed;left:50%;top:128px;transform:translateX(-50%);z-index:12;display:none;pointer-events:none;padding:8px 22px;border-radius:14px;border:4px solid #fff;color:#fff;font-size:24px;font-weight:800;white-space:nowrap;text-align:center}
+  #consegna{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:12;display:none;pointer-events:none;padding:8px 22px;border-radius:14px;border:4px solid #fff;color:#fff;font-size:24px;font-weight:800;white-space:nowrap;text-align:center}
   #consegna.ritiro{background:#c26a00}#consegna.consegna{background:#1b7f3b}
   #consegna small{display:block;font-size:17px;font-weight:600}
   #freccia{display:inline-block;font-size:30px;line-height:1}
@@ -61,20 +49,15 @@
   <text x="100" y="105" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">REMS</text>
 </svg>
 <div id="gara" class="riquadro"></div>
-<div id="tempo" class="riquadro"><div id="cronometro">0.0</div><div id="barra"><div id="avanzamento"></div></div>
-  <div id="nitroBarra"><div id="nitroCarica"></div><div id="nitroTacche"></div><div id="nitroSecondi"></div></div></div>
 <div id="consegna"><span id="freccia">⬆</span> <span id="cosa"></span><small id="dove"></small></div>
 <canvas id="mappetta" width="320" height="320"></canvas>
-<div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<div id="cambio"></div><div id="nitroScritta"></div><a href="./">← Scelta</a></div>
+<div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<div id="cambio"></div><a href="./">← Scelta</a></div>
 <div id="avviso"></div>
-<div id="scia"></div>
-<div id="furia"></div>
-<div id="saluta">📣 Suona il clacson!</div>
 <div id="garage"><h1>Scegli la tua auto</h1>
   <div>📦 Ritira i pacchi e consegnali in città: scegli tu la strada!</div><div id="schede"></div>
   <button id="cambiaGiocatore" style="padding:8px 16px;border:0;border-radius:12px;background:#2a313c;color:#fff;font:inherit;cursor:pointer"></button>
   <div>Volante o frecce per scegliere, <b>gas</b> per confermare, <b>freccia su</b> per cambiare giocatore · <a href="./">← Scelta gioco</a></div>
-  <div style="font-size:14px;color:#cbd3df">In gara: <b>tondo sinistro</b> (G) navigatore · <b>tondo destro</b> (T) cambia visuale · <b>croce su/giù</b> mappa · <b>freno da fermo</b> retromarcia</div></div>
+  <div style="font-size:14px;color:#cbd3df">In gara: <b>tondo sinistro</b> (G) navigatore · <b>tondo destro</b> (T) cambia visuale · <b>croce su/giù</b> mappa · <b>tre linee</b> (R) fine partita · <b>freno da fermo</b> retromarcia</div></div>
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
 
 <script type="module">
@@ -267,14 +250,14 @@ for (const [colore, v] of Object.entries(piani)) {
   }
 }
 
-// ---------- Auto, traffico, rampe, boccette, sbandieratori ----------
+// ---------- Auto, traffico e rampe ----------
 const GARAGE = [
   { nome: "Sportiva", nota: "Scattante e veloce, scivola in curva", tipo: 3, colore: "#d92b2b", spinta: 13, massima: 33, sterzo: 1.9, tono: 1.15, barre: [5, 5, 2] },
   { nome: "SUV", nota: "Lento a partire, il più facile da guidare", tipo: 2, colore: "#1f6fd9", spinta: 7.5, massima: 30, sterzo: 1.7, tono: 0.8, barre: [2, 4, 5] },
   { nome: "Compatta", nota: "Agile: gira stretto, perfetta agli incroci", tipo: 1, colore: "#f0a000", spinta: 11.5, massima: 27, sterzo: 2.2, tono: 1.3, barre: [4, 3, 4] }
 ];
 let scelta = Math.min(2, Math.max(0, leggi("corsa.auto", 0))), mia = GARAGE[scelta];
-let stato, giocatore = "", residuo, conto, ultimoNumero, finita, urtato, urti, saluti, distrutte, consegne, premio, metri;
+let stato, giocatore = "", conto, ultimoNumero, finita, urtato, urti, saluti, distrutte, consegne, premio, metri;
 let x, z, angolo, velocita, angoloCamera, miaAuto, dentro = leggi("citta.dentro", false), grande = false;
 let gasLibero = false, sterzoLibero = true, premutiPrima = {};
 const manuale = false, marcia = 1, MARCE = [1];
@@ -299,41 +282,6 @@ const RAMPE = archi.filter((e, n) => !e.ponte && n % 8 === 3).map((e, n) => {
   scena.add(m);
   return { arco: e, x: c.x, z: c.z, dir };
 });
-
-// Boccette di nitro (azzurre) e sfonda-tutto (rosse)
-const boccette = Array.from({ length: 15 }, (_, n) => {
-  const rossa = n >= 12, colore = rossa ? "#ff1744" : "#19e3ff";
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(fondi([["tondo", colore, [0, 0, 0], [1.1, 1.4, 1.1]], ["cono", colore, [0, 0.95, 0], [1.1, 0.5, 1.1]],
-    ["tondo", colore, [0, 1.3, 0], [0.45, 0.5, 0.45]], ["tondo", "#ffd600", [0, 1.62, 0], [0.55, 0.2, 0.55]], ["tondo", "#ffffff", [0, 0, 0], [1.14, 0.45, 1.14]]]),
-    new THREE.MeshBasicMaterial({ vertexColors: true })));
-  scena.add(g);
-  return { modello: g, rossa, x: 0, z: 0 };
-});
-function spostaBoccetta(b) {
-  const s = sparso(), p = puntoArco(s.arco, s.t, caso(-4, 4));
-  Object.assign(b, p);
-}
-
-// Sbandieratori sul marciapiede
-const sbandieratori = Array.from({ length: 10 }, () => {
-  const g = new THREE.Group(), braccio = new THREE.Group();
-  g.add(new THREE.Mesh(fondi([ombra(1.4), ["cubo", "#26344f", [0, 0.45, 0], [0.55, 0.9, 0.3]], ["cubo", "#ff7a00", [0, 1.25, 0], [0.75, 0.8, 0.42]],
-    ["palla", "#e8b48c", [0, 1.95, 0], [0.52, 0.56, 0.52]], ["palla", "#d32f2f", [0, 2.14, 0], [0.56, 0.3, 0.56]]]), matScenario));
-  const bandiera = [["fusto", "#dddddd", [0, 1.1, 0], [0.09, 2.2, 0.09]]];
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) bandiera.push(["quadro", (i + j) % 2 ? "#e53935" : "#ffd600", [i * 0.36 + 0.2, 2.1 - j * 0.33, 0], [0.36, 0.33, 1]]);
-  braccio.add(new THREE.Mesh(fondi(bandiera), matScenario));
-  braccio.position.set(0.45, 1.4, 0);
-  g.add(braccio);
-  g.scale.setScalar(1.3);
-  scena.add(g);
-  return { modello: g, braccio, x: 0, z: 0, salutato: false };
-});
-function spostaSbandieratore(p) {
-  const s = sparso(18), lato = Math.random() < 0.5 ? -1 : 1;
-  Object.assign(p, puntoArco(s.arco, s.t, lato * (W + 1.8)), { salutato: false });
-  p.modello.rotation.y = s.arco.orizzontale ? 0 : Math.PI / 2;
-}
 
 // Traffico: ogni auto tiene la destra e agli incroci sceglie una via a caso
 const QUANTE = 34;
@@ -512,25 +460,6 @@ function schianto() {
   }
 }
 
-// Nitro: un soffio che sale
-function soffio() {
-  preparaAudio();
-  if (muto) return;
-  const t = audio.currentTime;
-  const buffer = audio.createBuffer(1, audio.sampleRate * 1.5, audio.sampleRate);
-  buffer.getChannelData(0).forEach((_, i, d) => d[i] = Math.random() * 2 - 1);
-  const rumore = audio.createBufferSource(), filtro = audio.createBiquadFilter(), volume = audio.createGain();
-  rumore.buffer = buffer;
-  filtro.type = "bandpass";
-  filtro.Q.value = 1.5;
-  filtro.frequency.setValueAtTime(300, t);
-  filtro.frequency.exponentialRampToValueAtTime(3500, t + 1.2);
-  volume.gain.setValueAtTime(0.6, t);
-  volume.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
-  rumore.connect(filtro).connect(volume).connect(audio.destination);
-  rumore.start(t);
-}
-
 // Clacson a due toni, "pe-peee"
 function clacson() {
   for (const [ritardo, durata] of [[0, 0.14], [0.2, 0.45]])
@@ -545,26 +474,10 @@ function avviso(testo, durata = 1500) {
   if (durata) timerAvviso = setTimeout(() => document.getElementById("avviso").textContent = "", durata);
 }
 
-// ---------- Nitro e salti ----------
-const NITRO_EXTRA = 1.35, NITRO_MASSIMA = 8, FURIA_DURATA = 5, SALTO_DURATA = 1.1;
-let carica = 0, nitro = 0, furia = 0, salto = 0, alto = 0, atterraggio = 0;
-function usaNitro() {
-  if (stato !== "corsa" || nitro > 0 || carica < 1) return;
-  nitro = carica;
-  carica = 0;
-  soffio();
-  avviso("🔥 NITRO!", 900);
-}
-function saluta() {
-  clacson();
-  if (stato !== "corsa") return;
-  const p = sbandieratori.find(p => !p.salutato && Math.hypot(p.x - x, p.z - z) < 32);
-  if (!p) return;
-  p.salutato = true;
-  saluti++;
-  musichetta([784, 988, 1319]);
-  avviso("👋 +" + Giocatori.PUNTI_SALUTO + " punti!", 1000);
-}
+// ---------- Salti e clacson ----------
+const SALTO_DURATA = 1.1;
+let salto = 0, alto = 0, atterraggio = 0;
+const saluta = () => clacson();
 
 // ---------- Consegne ----------
 const CLIENTI = ["Marco", "Giulia", "Luca", "Sofia", "Paolo", "Anna", "Nonna Rosa", "Il panettiere", "La maestra", "Il dottore"];
@@ -609,7 +522,6 @@ function nuovaMeta() {
   cliente.rotation.y = scelto.arco.orizzontale ? Math.PI : -Math.PI / 2;
   prossimoCalcolo = 0;
 }
-const secondiPer = lungo => Math.round(lungo / 11 + 10);
 function metaRaggiunta() {
   if (!pacco) {
     pacco = true;
@@ -618,9 +530,7 @@ function metaRaggiunta() {
     usatoNavigatore = navigatore;
     musichetta([523, 784]);
     nuovaMeta();
-    const secondi = secondiPer(meta.lungo);
-    residuo += secondi;
-    avviso(`📦 Pacco a bordo! +5\n+${secondi} s`, 1500);
+    avviso("📦 Pacco a bordo! +5", 1500);
   } else {
     const intatto = urti === urtiAlRitiro, prima = livello();
     const punti = 15 + 5 * prima + (intatto ? 10 : 0) + (usatoNavigatore ? 0 : 10);
@@ -630,9 +540,7 @@ function metaRaggiunta() {
     usatoNavigatore = navigatore;
     musichetta([659, 784, 1047, 1319]);
     nuovaMeta();
-    const secondi = secondiPer(meta.lungo);
-    residuo += secondi;
-    avviso(`🎉 Consegnato! +${punti} punti, +${secondi} s` + (intatto ? "\nPacco intatto!" : "") +
+    avviso(`🎉 Consegnato! +${punti} punti` + (intatto ? "\nPacco intatto!" : "") +
       (livello() > prima ? `\nLIVELLO ${livello()}` : ""), 2000);
   }
   segnaleRitiro.visible = !pacco;
@@ -789,7 +697,7 @@ function visuale() {
 }
 function nuovaGara() {
   stato = "attesa";
-  carica = nitro = furia = salto = alto = atterraggio = 0;
+  salto = alto = atterraggio = 0;
   urtato = urti = saluti = distrutte = consegne = premio = metri = finita = velocita = 0;
   gasLibero = false;
   // si parte sul Corso Italia, al centro
@@ -801,14 +709,11 @@ function nuovaGara() {
   miaAuto.rotation.order = "YXZ";
   scena.add(miaAuto);
   traffico.forEach(nuovaAuto);
-  boccette.forEach(spostaBoccetta);
-  sbandieratori.forEach(spostaSbandieratore);
   pacco = false;
   navigatore = usatoNavigatore = false;
   segnaleRitiro.visible = true;
   segnaleConsegna.visible = false;
   nuovaMeta();
-  residuo = secondiPer(meta.lungo) + 25;
   scriviGara();
   avviso("Premi il gas per partire", 0);
 }
@@ -832,7 +737,7 @@ function leggiComandi() {
     gas = Math.max(gas, volante.buttons[7].value);
     freno = Math.max(freno, volante.buttons[6].value);
   }
-  for (const [n, tasto, azione] of [[0, "h", saluta], [9, "r", nuovaGara], [8, "v", apriScelta], [1, "n", usaNitro], [3, "t", visuale],
+  for (const [n, tasto, azione] of [[0, "h", saluta], [9, "r", () => stato === "corsa" ? fine() : nuovaGara()], [8, "v", apriScelta], [3, "t", visuale],
                                     [2, "g", () => { navigatore = !navigatore; if (navigatore && pacco) usatoNavigatore = true; prossimoCalcolo = 0; }],
                                     [12, "m1", () => grande = true], [13, "m2", () => grande = false]]) {
     const premuto = !!volante?.buttons[n]?.pressed || !!tastiera[tasto] || (n === 12 && !!tastiera["+"]) || (n === 13 && !!tastiera["-"]);
@@ -871,9 +776,9 @@ function aggiorna(istante) {
   const gas = corre ? comandi.gas : 0, freno = corre ? comandi.freno : 0;
 
   // acceleratore, freno e retromarcia (tenendo il freno da fermi)
-  const massima = mia.massima * (nitro > 0 ? NITRO_EXTRA : 1);
+  const massima = mia.massima;
   if (velocita >= 0) {
-    velocita += (gas * mia.spinta * (1 - velocita / (mia.massima * 1.25)) - freno * 30 - (gas ? 0.5 : 5) + (nitro > 0 ? 14 : 0)) * durata;
+    velocita += (gas * mia.spinta * (1 - velocita / (mia.massima * 1.25)) - freno * 30 - (gas ? 0.5 : 5)) * durata;
     if (velocita < 0) velocita = freno > 0.3 && !gas ? velocita : 0;
     if (velocita > massima) velocita -= Math.min(velocita - massima, 14 * durata);
   } else {
@@ -932,39 +837,15 @@ function aggiorna(istante) {
       distrutte++;
       schianto();
       avviso("💥 DISTRUTTA! +" + Giocatori.PUNTI_DISTRUTTA + " punti", 1100);
-    } else if (!salto && !atterraggio && d < 3.3 && (furia > 0 || !urtato)) {
+    } else if (!salto && !atterraggio && d < 3.3 && !urtato) {
       lancia(c, dx, dz);
       schianto();
-      if (furia > 0) continue;
       urtato = 1.2;
       urti++;
       velocita *= 0.3;
-      nitro = 0;
-      residuo -= 5;
-      avviso("CRASH!  −5 secondi, −" + Giocatori.PUNTI_URTO + " punti", 900);
+      avviso("CRASH!  −" + Giocatori.PUNTI_URTO + " punti", 900);
     }
   }
-
-  // boccette
-  if (corre) for (const b of boccette) if (Math.hypot(b.x - x, b.z - z) < 3.2 && alto < 2) {
-    if (b.rossa) { furia = FURIA_DURATA; musichetta([392, 523, 784, 1047]); avviso("💥 SFONDA TUTTO!", 1000); }
-    else { carica = Math.min(NITRO_MASSIMA, carica + 1); musichetta([880, 1175, 1568]); avviso("Nitro +1 secondo", 800); }
-    spostaBoccetta(b);
-  }
-  boccette.forEach(b => { b.modello.position.set(b.x, 1.5 + Math.sin(istante / 300 + b.x) * 0.2, b.z); b.modello.rotation.y = istante / 500; });
-  nitro = corre ? Math.max(0, nitro - durata) : 0;
-  furia = corre ? Math.max(0, furia - durata) : 0;
-
-  // sbandieratori: chi è stato salutato e superato si sposta altrove
-  let invito = false;
-  for (const p of sbandieratori) {
-    const d = Math.hypot(p.x - x, p.z - z);
-    if (p.salutato && d > 90) spostaSbandieratore(p);
-    if (!p.salutato && d < 30) invito = true;
-    p.modello.position.set(p.x, p.salutato ? Math.abs(Math.sin(istante / 110)) * 0.5 : 0, p.z);
-    p.braccio.rotation.z = Math.sin(istante / 200) * 0.5;
-  }
-  document.getElementById("saluta").style.display = invito && corre ? "block" : "none";
 
   // meta
   if (corre && alto < 2 && Math.hypot(meta.x - x, meta.z - z) < 7) metaRaggiunta();
@@ -974,11 +855,6 @@ function aggiorna(istante) {
   if (istante > prossimoCalcolo) {
     prossimoCalcolo = istante + 300;
     strada = percorso(arcoVicino(x, z), meta);
-  }
-
-  if (corre) {
-    residuo -= durata;
-    if (residuo <= 0) fine();
   }
 
   // auto e telecamera
@@ -1004,17 +880,8 @@ function aggiorna(istante) {
   // cruscotto e scritte
   scriviGara();
   disegnaMappa();
-  document.getElementById("cronometro").textContent = Math.max(0, residuo).toFixed(1) + " s";
-  document.getElementById("avanzamento").style.width = Math.max(0, Math.min(100, residuo / 60 * 100)) + "%";
   document.getElementById("velocita").textContent = Math.round(Math.abs(velocita) * 3.6);
   document.getElementById("cambio").textContent = velocita < -0.1 ? "Retromarcia" : navigatore ? "🧭 Navigatore acceso" : "";
-  const secondi = nitro > 0 ? nitro : carica;
-  document.getElementById("nitroCarica").style.width = secondi / NITRO_MASSIMA * 100 + "%";
-  document.getElementById("nitroSecondi").textContent = `NITRO ${Math.ceil(secondi)} / ${NITRO_MASSIMA} s`;
-  document.getElementById("nitroScritta").textContent = furia > 0 ? `💥 SFONDA TUTTO ${Math.ceil(furia)} s` :
-    nitro > 0 ? "NITRO ACCESA" : carica ? "Tondo destro: nitro" : "Raccogli le boccette";
-  document.getElementById("scia").style.opacity = nitro > 0 ? 1 : 0;
-  document.getElementById("furia").style.display = furia > 0 ? "block" : "none";
   const pannello = document.getElementById("consegna");
   pannello.style.display = inMenu() ? "none" : "block";
   pannello.className = pacco ? "consegna" : "ritiro";
@@ -1057,11 +924,10 @@ scena.add(cielo);
 let ultimoRisultato, nuovoRecord;
 function fine() {
   stato = "fine";
-  residuo = 0;
   nuovoRecord = Giocatori.punteggio(metri, urti, saluti, distrutte, premio) > Giocatori.record(giocatore, mia.nome);
   ultimoRisultato = Giocatori.registra({ giocatore, auto: mia.nome, metri: Math.round(metri), traguardi: 0, urti, saluti, distrutte, consegne, premio });
   musichetta(nuovoRecord ? [523, 659, 784, 1047] : [392, 330, 262]);
-  avviso("TEMPO SCADUTO!", 0);
+  avviso("PARTITA FINITA!", 0);
 }
 function mostraRisultati() {
   stato = "risultati";
@@ -1073,10 +939,10 @@ function mostraRisultati() {
     ["👤 Cambia giocatore", apriGiocatore]], nuovoRecord);
 }
 
-window.prova = () => ({ stato, x, z, angolo, velocita, residuo, pacco, consegne, premio, urti, meta: { x: meta.x, z: meta.z }, chiamate: disegno.info.render.calls, triangoli: disegno.info.render.triangles });
+window.prova = () => ({ stato, x, z, angolo, velocita, pacco, consegne, premio, urti, meta: { x: meta.x, z: meta.z }, chiamate: disegno.info.render.calls, triangoli: disegno.info.render.triangles });
 window.vai = (nx, nz, a) => { x = nx; z = nz; if (a !== undefined) angolo = angoloCamera = a; };
 window.allaMeta = () => { x = meta.x; z = meta.z; };
-window.scadi = () => { residuo = 0.2; };
+window.scadi = () => fine();
 
 creaSchede();
 apriGiocatore();
