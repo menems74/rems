@@ -19,7 +19,7 @@
   #marcia{font-size:26px;color:#ffb000;margin-left:12px}
   #minimappa{position:fixed;left:12px;bottom:12px;width:280px;height:230px;z-index:10;border:4px solid #fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 14px #0006}
   #avviso{position:fixed;top:40%;left:0;right:0;z-index:20;text-align:center;font-size:46px;font-weight:800;color:#fff;text-shadow:0 3px 8px #000;pointer-events:none}
-  #auto{position:fixed;z-index:5;width:190px;margin:-95px 0 0 -95px;pointer-events:none}
+  #auto{position:fixed;z-index:5;width:110px;margin:-58px 0 0 -55px;pointer-events:none}
   .segno{font-size:44px;line-height:1;filter:drop-shadow(0 3px 3px #0008)}
   .io{width:14px;height:14px;background:#d92b2b;border:3px solid #fff;border-radius:50%}
   a{color:#9cd1ff}
@@ -133,6 +133,67 @@ function centraMini() {
     zoom = Math.min(15.5, Math.log2(78271 * Math.cos(posizione[1] * RAD) / metriPerPixel));
   }
   mini.jumpTo({ center: posizione, zoom });
+}
+
+// ---------- Strade: l'auto può stare solo sull'asfalto ----------
+// Mezza larghezza in metri per ogni tipo di strada
+const larghezze = { motorway: 11, trunk: 10, primary: 9, secondary: 8, tertiary: 7, minor: 6, service: 5 };
+let tratti = [];             // segmenti di strada vicini all'auto
+let prossimaLettura = 0;
+
+function leggiStrade() {
+  if (!mappa.getSource("openmaptiles")) return;
+  const nuovi = [];
+  for (const elemento of mappa.querySourceFeatures("openmaptiles", { sourceLayer: "transportation" })) {
+    const larghezza = larghezze[elemento.properties.class];
+    const g = elemento.geometry;
+    if (!larghezza) continue;
+    const linee = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+    for (const linea of linee)
+      for (let i = 1; i < linea.length; i++) {
+        const tratto = { a: linea[i - 1], b: linea[i], larghezza };
+        if (vicino(posizione, tratto).distanza < 250) nuovi.push(tratto);
+      }
+  }
+  if (nuovi.length) tratti = nuovi;   // se la mappa non è pronta, tiene i dati di prima
+}
+
+// Punto del tratto più vicino a p, con distanza in metri e direzione della strada
+function vicino(p, t) {
+  const kx = 111320 * Math.cos(p[1] * RAD), ky = 111320;
+  const ax = (t.a[0] - p[0]) * kx, ay = (t.a[1] - p[1]) * ky;
+  const dx = (t.b[0] - t.a[0]) * kx, dy = (t.b[1] - t.a[1]) * ky;
+  const quota = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+  const x = ax + quota * dx, y = ay + quota * dy;
+  return { punto: [p[0] + x / kx, p[1] + y / ky], distanza: Math.hypot(x, y), angolo: Math.atan2(dx, dy) / RAD };
+}
+
+// Se p è fuori strada lo riporta sul bordo; restituisce null se era già sull'asfalto
+function fuoriStrada(p) {
+  let migliore = null, eccesso = Infinity;
+  for (const t of tratti) {
+    const v = vicino(p, t);
+    const e = v.distanza - t.larghezza;
+    if (e <= 0) return null;
+    if (e < eccesso) { eccesso = e; migliore = v; }
+  }
+  if (!migliore) return null;
+  const quota = eccesso / migliore.distanza;
+  return { angolo: migliore.angolo, punto: [p[0] + (migliore.punto[0] - p[0]) * quota, p[1] + (migliore.punto[1] - p[1]) * quota] };
+}
+
+// Disegna l'asfalto ben visibile e rende i palazzi trasparenti
+function preparaStrade() {
+  if (mappa.getLayer("building-3d")) mappa.setPaintProperty("building-3d", "fill-extrusion-opacity", 0.55);
+  const larghezza = fattore => ["interpolate", ["exponential", 2], ["zoom"],
+    14, ["*", ["match", ["get", "class"], ["motorway", "trunk", "primary"], 1.6, ["secondary", "tertiary"], 1.3, 1], fattore],
+    19, ["*", ["match", ["get", "class"], ["motorway", "trunk", "primary"], 1.6, ["secondary", "tertiary"], 1.3, 1], fattore * 32]];
+  const filtro = ["match", ["get", "class"], Object.keys(larghezze), true, false];
+  const prima = mappa.getLayer("building-3d") ? "building-3d" : undefined;
+  for (const [id, colore, fattore] of [["bordo", "#ffffff", 4.2], ["asfalto", "#555b66", 3.6]])
+    mappa.addLayer({ id, type: "line", source: "openmaptiles", "source-layer": "transportation", filter: filtro,
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": colore, "line-width": larghezza(fattore) } }, prima);
 }
 
 // ---------- Missioni ----------
@@ -266,6 +327,8 @@ function tornaPartenza() {
   marcia = 1;
   togliObiettivo();
   pacco = false;
+  tratti = [];
+  prossimaLettura = performance.now() + 800;
   mini.jumpTo({ center: posizione });
 }
 
@@ -309,6 +372,11 @@ function aggiorna(istante) {
   const limite = (marcia === 1 ? livello.massima : 30) / 3.6;
   let andatura = Math.min(limite, Math.abs(velocita) + comandi.gas * livello.spinta * durata);
   andatura = Math.max(0, andatura - (comandi.freno * 30 + (comandi.gas ? 0 : 3)) * durata);
+  if (istante > prossimaLettura) {
+    prossimaLettura = istante + 400;
+    leggiStrade();
+  }
+  if (!tratti.length) andatura = 0;          // aspetta che le strade siano caricate
   velocita = andatura * marcia;
 
   // Sterzo: agile in città, più dolce quando si va forte
@@ -320,6 +388,17 @@ function aggiorna(istante) {
     posizione[0] + metri * Math.sin(direzione * RAD) / (111320 * Math.cos(posizione[1] * RAD)),
     posizione[1] + metri * Math.cos(direzione * RAD) / 111320
   ];
+
+  // Fuori dalla carreggiata: torna sul bordo, rallenta e si raddrizza lungo la strada
+  const fuori = fuoriStrada(posizione);
+  if (fuori) {
+    posizione = fuori.punto;
+    let differenza = ((fuori.angolo - direzione) % 360 + 540) % 360 - 180;
+    if (Math.abs(differenza) > 90) differenza = ((differenza + 360) % 360) - 180;   // strada percorsa al contrario
+    direzione += differenza * Math.min(1, 3 * durata);
+    andatura *= 1 - Math.min(0.5, 1.2 * durata);
+    velocita = andatura * marcia;
+  }
 
   // Telecamera dietro l'auto: più veloce si va, più si allontana
   mappa.jumpTo({ center: posizione, bearing: direzione, pitch: 70,
@@ -361,7 +440,10 @@ function aggiorna(istante) {
 
 disegnaAuto();
 disegnaLivello();
-mappa.on("load", () => requestAnimationFrame(aggiorna));
+mappa.on("load", () => {
+  if (mappa.getSource("openmaptiles")) preparaStrade();
+  requestAnimationFrame(aggiorna);
+});
 </script>
 </body>
 </html>
