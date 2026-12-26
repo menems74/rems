@@ -23,8 +23,6 @@
   #nitroBarra{height:14px;margin:4px 0;border-radius:7px;background:#444;overflow:hidden}
   #nitroCarica{height:100%;width:0;background:#29b6f6}
   #nitroScritta{font-size:14px;font-weight:800;color:#9fe0ff}
-  #nitroBarra.pronta #nitroCarica{background:#7ef9ff;animation:lampo .5s infinite alternate}
-  @keyframes lampo{to{opacity:.35}}
   #scia{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at 50% 45%,transparent 45%,#29b6f6aa 100%)}
   #garage{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#14181fee;color:#fff;overflow:auto}
   #garage h1{margin:0;font-size:36px}
@@ -956,27 +954,71 @@ function avviso(testo, durata = 1500) {
 const TEMPO_INIZIALE = 30, BONUS = 15, PENALITA = 5;   // secondi
 let s, scarto, velocita, residuo, prossimo, precedente, passati, stato, conto, urtato, urti, finita, premutiPrima = {}, ultimoNumero;
 let ambiente = "citta";
-const NITRO_CARICA = 15, NITRO_DURATA = 4, NITRO_EXTRA = 1.25;   // secondi, secondi, velocità in più
-let carica = 0, nitro = 0;                        // carica da 0 a 1; nitro = secondi di spinta rimasti
+const NITRO_DURATA = 4, NITRO_EXTRA = 1.25, NITRO_MASSIME = 3;   // secondi, velocità in più, scorta massima
+let scorte = 0, nitro = 0;                        // boccette in tasca; secondi di spinta rimasti
 function usaNitro() {
-  if (stato !== "corsa" || nitro > 0 || carica < 1) return;
+  if (stato !== "corsa" || nitro > 0 || scorte < 1) return;
   nitro = NITRO_DURATA;
-  carica = 0;
+  scorte--;
   soffio();
   avviso("🔥 NITRO!", 900);
 }
-// Si ricarica guidando senza incidenti, si consuma quando è accesa
+
+// Le boccette di nitro sulla strada: si raccolgono passandoci sopra
+let boccette = [], ultimaBoccetta = 0;
+function creaBoccetta() {
+  const b = new THREE.Group();
+  const corpo = new THREE.MeshBasicMaterial({ color: "#19e3ff" });
+  solido(b, tubo, corpo, 0, 0, 0, 0.9, 1.1, 0.9);
+  solido(b, palla, corpo, 0, 0.55, 0, 0.9, 0.5, 0.9);
+  solido(b, tubo, corpo, 0, 0.92, 0, 0.36, 0.34, 0.36);       // collo
+  solido(b, tubo, "#ff3d00", 0, 1.16, 0, 0.46, 0.18, 0.46);   // tappo
+  solido(b, tubo, "#ffffff", 0, 0, 0, 0.93, 0.34, 0.93);      // etichetta
+  const alone = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.08, 6, 28), new THREE.MeshBasicMaterial({ color: "#aef8ff" }));
+  alone.rotation.x = Math.PI / 2;
+  alone.position.y = -0.85;
+  b.add(alone);
+  scena.add(b);
+  return { modello: b, s: null, d: 0 };
+}
+function piazzaBoccetta(b) {
+  const dove = Math.max(ultimaBoccetta, s) + 300 + Math.random() * 250;
+  if (dove > s + 1000 || (bivio !== null && dove > bivio - 300)) { b.s = null; return; }   // si riprova più avanti
+  ultimaBoccetta = dove;
+  b.s = dove;
+  allungaPista(dove + 20);
+  const corsie = AMBIENTI[puntoA(dove).amb].corsie;
+  b.d = corsie[Math.floor(Math.random() * corsie.length)];
+}
+function azzeraBoccette() {
+  if (!boccette.length) boccette = [creaBoccetta(), creaBoccetta(), creaBoccetta()];
+  ultimaBoccetta = s - 100;
+  boccette.forEach(b => b.s = null);
+}
+function aggiornaBoccette(durata) {
+  for (const b of boccette) {
+    if (b.s === null || b.s < s - 20) piazzaBoccetta(b);
+    b.modello.visible = b.s !== null && b.s - s < 500;
+    if (b.s === null) continue;
+    if (stato === "corsa" && Math.abs(b.s - s) < 3 && Math.abs(b.d - scarto) < 2.2) {
+      scorte = Math.min(NITRO_MASSIME, scorte + 1);
+      musichetta([880, 1175, 1568]);
+      avviso("Nitro presa!", 800);
+      piazzaBoccetta(b);
+      continue;
+    }
+    const p = inPista(b.s, b.d);
+    b.modello.position.set(p.x, p.y + 1.15 + Math.sin(performance.now() / 250) * 0.15, p.z);
+    b.modello.rotation.y += durata * 3;
+  }
+}
 function aggiornaNitro(durata) {
   if (stato !== "corsa") nitro = 0;
   else if (nitro > 0) nitro = Math.max(0, nitro - durata);
-  else if (velocita > 8 && carica < 1) {
-    carica = Math.min(1, carica + durata / NITRO_CARICA);
-    if (carica === 1) musichetta([880, 1175]);
-  }
-  const piena = nitro > 0 ? nitro / NITRO_DURATA : carica;
-  document.getElementById("nitroCarica").style.width = piena * 100 + "%";
-  document.getElementById("nitroBarra").classList.toggle("pronta", carica === 1);
-  document.getElementById("nitroScritta").textContent = nitro > 0 ? "NITRO ACCESA" : carica === 1 ? "NITRO PRONTA: tondo destro" : "Nitro in carica";
+  document.getElementById("nitroCarica").style.width = nitro / NITRO_DURATA * 100 + "%";
+  document.getElementById("nitroBarra").style.display = nitro > 0 ? "block" : "none";
+  document.getElementById("nitroScritta").textContent = nitro > 0 ? "NITRO ACCESA" :
+    scorte ? `${"🧪".repeat(scorte)} tondo destro` : "Raccogli le boccette";
   document.getElementById("scia").style.opacity = nitro > 0 ? 1 : 0;
 }
 const GARAGE = [
@@ -1086,7 +1128,7 @@ function gestisciScelta(comandi, volante) {
 
 function nuovaGara() {
   stato = "attesa";
-  carica = 0;
+  scorte = 0;
   nitro = 0;
   gasLibero = false;
   calcolaMarce();
@@ -1097,6 +1139,7 @@ function nuovaGara() {
   prossimo = tratto();
   svuotaPista();
   creaTraffico();
+  azzeraBoccette();
   posaTraguardo(prossimo);
   scriviGara();
   avviso("Premi il gas per partire", 0);
@@ -1192,6 +1235,7 @@ function aggiorna(istante) {
       aggiornaPista(s);
       posaTraguardo(prossimo);
       ultimaAuto = s;
+      azzeraBoccette();
       traffico.forEach(t => { if (t.s === null || t.s > s) t.s = null; });
       avviso(amb === "montagna" ? "⛰️ Montagna" : "🌊 Mare", 1500);
     }
@@ -1231,13 +1275,13 @@ function aggiorna(istante) {
       velocita = Math.min(velocita, t.v * 0.5);
       scarto -= Math.sign(largo || 1) * 1.5;
       schianto();
-      carica = 0;                                  // un incidente azzera la nitro
-      nitro = 0;
+      nitro = 0;                                   // l'urto spegne la nitro accesa
       residuo -= PENALITA;
       avviso("CRASH!  −" + PENALITA + " secondi", 900);
     }
   }
   posaTraffico();
+  aggiornaBoccette(durata);
 
   if (corre) {
     residuo -= durata;
@@ -1309,8 +1353,8 @@ apriScelta();
 requestAnimationFrame(aggiorna);
 // Appigli per le prove automatiche
 window.lati = () => ({ latoMonte, bivio });
-window.nitroStato = () => ({ carica, nitro, velocita });
-window.carica = () => { carica = 1; };
+window.nitroStato = () => ({ scorte, nitro, velocita, boccette: boccette.map(b => [b.s && Math.round(b.s), b.d]) });
+window.aBoccetta = m => { const b = boccette.filter(b => b.s > s).sort((x, y) => x.s - y.s)[0]; s = b.s - m; scarto = b.d; };
 window.mia = () => ({ nome: mia.nome, stato, velocita, galleria: [...Array(30).keys()].filter(i => conGalleria(i * 200 - 100)) });
 window.marce = () => ({ manuale, marcia, velocita });
 window.prova = () => ({ ponte: puntoA(s).ponte, moto: traffico.filter(t => t.moto).length, amb: puntoA(s).amb, bivio, s, residuo, passati, stato, urti, blocchi: blocchi.size, traffico: traffico.length, geometrie: disegno.info.memory.geometries, chiamate: disegno.info.render.calls });
