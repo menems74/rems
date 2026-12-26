@@ -9,11 +9,16 @@ const COLONNE = 10;
 const pulisci = nome => String(nome ?? "").toUpperCase().replace(/[^A-Z0-9 ]/g, "").replace(/\s+/g, " ").trim().slice(0, LUNGO_NOME);
 const intero = v => Math.max(0, Math.round(Number(v) || 0));
 
+// Punteggio: 1 punto ogni 100 m, meno gli incidenti, più i saluti agli sbandieratori
+export const PUNTI_URTO = 5, PUNTI_SALUTO = 5;
+export const punteggio = (metri, urti, saluti) => Math.max(0, Math.floor(metri / 100) - urti * PUNTI_URTO + saluti * PUNTI_SALUTO);
+
 // Accetta solo dati ben formati (servono anche per le copie caricate da file)
 function controlla(grezzo) {
   const risultati = (Array.isArray(grezzo?.risultati) ? grezzo.risultati : [])
     .map(r => ({ giocatore: pulisci(r?.giocatore), auto: String(r?.auto ?? "").slice(0, 20), metri: intero(r?.metri),
-                 traguardi: intero(r?.traguardi), urti: intero(r?.urti), quando: intero(r?.quando) }))
+                 traguardi: intero(r?.traguardi), urti: intero(r?.urti), saluti: intero(r?.saluti), quando: intero(r?.quando) }))
+    .map(r => ({ ...r, punti: punteggio(r.metri, r.urti, r.saluti) }))   // vale anche per le gare già salvate
     .filter(r => r.giocatore && r.quando);
   const giocatori = [...new Set([...(Array.isArray(grezzo?.giocatori) ? grezzo.giocatori : []), ...risultati.map(r => r.giocatore)]
     .map(pulisci).filter(Boolean))];
@@ -28,10 +33,10 @@ function salva() {
 }
 
 export const record = (giocatore, auto) => Math.max(0, ...archivio.risultati
-  .filter(r => r.giocatore === giocatore && (!auto || r.auto === auto)).map(r => r.metri));
+  .filter(r => r.giocatore === giocatore && (!auto || r.auto === auto)).map(r => r.punti));
 
 export function registra(risultato) {
-  const r = { ...risultato, quando: Date.now() };
+  const r = { ...risultato, punti: punteggio(risultato.metri, risultato.urti, risultato.saluti), quando: Date.now() };
   archivio.risultati.push(r);
   if (archivio.risultati.length > MAX_RISULTATI) archivio.risultati.shift();
   salva();
@@ -164,23 +169,24 @@ const giorno = quando => new Date(quando).toLocaleDateString("it-IT", { day: "2-
 export function risultati(giocatore, ultimo, azioni, nuovoRecord = false) {
   mostra("risultati");
   menu.append(crea("h1", ultimo ? (nuovoRecord ? "🎉 Nuovo record, " : "Tempo scaduto, ") + giocatore + "!" : "🏆 Classifica"));
-  if (ultimo) menu.append(crea("div", `${ultimo.auto} · ${km(ultimo.metri)} · traguardi ${ultimo.traguardi} · urti ${ultimo.urti}`));
+  if (ultimo) menu.append(crea("h1", ultimo.punti + " punti"),
+    crea("div", `${ultimo.auto} · ${km(ultimo.metri)} · urti ${ultimo.urti} (−${ultimo.urti * PUNTI_URTO}) · saluti ${ultimo.saluti} (+${ultimo.saluti * PUNTI_SALUTO})`));
   const pulsanti = crea("div", "", "riga");
   azioni.forEach(([testo, azione]) => pulsanti.append(voce(testo, azione)));
   menu.append(pulsanti);
 
   const tabelle = crea("div", "", "tabelle");
-  const ordinati = [...archivio.risultati].sort((a, b) => b.metri - a.metri);
-  tabelle.append(tabella("Classifica di tutti", ["#", "Nome", "Auto", "Distanza", "Trag.", "Urti", "Data"],
-    ordinati.slice(0, 10).map((r, i) => ({ quando: r.quando, celle: [["🥇", "🥈", "🥉"][i] ?? i + 1, r.giocatore, r.auto, km(r.metri), r.traguardi, r.urti, giorno(r.quando)] })), ultimo?.quando));
+  const ordinati = [...archivio.risultati].sort((a, b) => b.punti - a.punti || b.metri - a.metri);
+  tabelle.append(tabella("Classifica di tutti", ["#", "Nome", "Auto", "Punti", "Distanza", "Urti", "Saluti", "Data"],
+    ordinati.slice(0, 10).map((r, i) => ({ quando: r.quando, celle: [["🥇", "🥈", "🥉"][i] ?? i + 1, r.giocatore, r.auto, r.punti, km(r.metri), r.urti, r.saluti, giorno(r.quando)] })), ultimo?.quando));
   if (giocatore) {
     const suoi = archivio.risultati.filter(r => r.giocatore === giocatore);
     const autoUsate = [...new Set(suoi.map(r => r.auto))];
     const colonna = crea("div");
     colonna.append(
-      tabella(`Record di ${giocatore} (${suoi.length} ${suoi.length === 1 ? "gara" : "gare"})`, ["Auto", "Record"], autoUsate.map(a => ({ celle: [a, km(record(giocatore, a))] }))),
-      tabella("Ultime gare", ["Data", "Auto", "Distanza", "Urti"],
-        suoi.slice(-5).reverse().map(r => ({ quando: r.quando, celle: [giorno(r.quando), r.auto, km(r.metri), r.urti] })), ultimo?.quando));
+      tabella(`Record di ${giocatore} (${suoi.length} ${suoi.length === 1 ? "gara" : "gare"})`, ["Auto", "Punti"], autoUsate.map(a => ({ celle: [a, record(giocatore, a)] }))),
+      tabella("Ultime gare", ["Data", "Auto", "Punti", "Urti"],
+        suoi.slice(-5).reverse().map(r => ({ quando: r.quando, celle: [giorno(r.quando), r.auto, r.punti, r.urti] })), ultimo?.quando));
     tabelle.append(colonna);
   }
   menu.append(tabelle, copie(() => risultati(giocatore, ultimo, azioni, nuovoRecord)));
