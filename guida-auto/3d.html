@@ -65,6 +65,7 @@
 <div id="minimappa"></div>
 <div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h <span id="marcia">D</span><br><a href="./">← Scelta</a></div>
 <div id="avviso"></div>
+<div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
 
 <script>
 // ---------- Livelli: ogni 3 consegne l'auto diventa più veloce e più bella ----------
@@ -345,7 +346,7 @@ function obiettivoRaggiunto() {
   if (obiettivo.tipo === "ritiro") {
     togliObiettivo();
     avviso("Pacco caricato!");
-    suona(660, 0.2);
+    musichetta([523, 784]);                       // pacco caricato
     nuovoObiettivo("consegna") || (obiettivo = null);
     pacco = true;
     return;
@@ -355,7 +356,7 @@ function obiettivoRaggiunto() {
   pacco = false;
   salva("guida.consegne", consegne);
   togliObiettivo();
-  suona(880, 0.4);
+  musichetta(livelloAttuale() > livelloPrima ? [523, 659, 784, 1047, 784, 1047] : [659, 784, 1047]);
   if (livelloAttuale() > livelloPrima) {
     avviso("LIVELLO " + (livelloAttuale() + 1) + ": " + livelli[livelloAttuale()].nome + "!");
     disegnaAuto();
@@ -389,20 +390,99 @@ function disegnaLivello() {
     `<b>Livello ${l + 1}: ${livelli[l].nome}</b><br>Consegne: ${consegne} · ${resto}<br>Massima: ${livelli[l].massima} km/h`;
 }
 
-// ---------- Suoni e messaggi ----------
-let audio;
-function suona(frequenza, durata) {
-  audio = audio || new AudioContext();
+// ---------- Suoni (creati dal browser, senza file) ----------
+let audio, motore, stridio, sterrato, muto = false;
+
+function preparaAudio() {
+  if (!audio) {
+    audio = new AudioContext();
+    // Motore: due onde a dente di sega passate da un filtro che toglie gli acuti
+    const filtro = audio.createBiquadFilter();
+    filtro.type = "lowpass";
+    const volume = audio.createGain();
+    volume.gain.value = 0;
+    const toni = [1, 0.5].map(rapporto => {
+      const o = audio.createOscillator();
+      o.type = "sawtooth";
+      o.connect(filtro);
+      o.start();
+      return { o, rapporto };
+    });
+    filtro.connect(volume).connect(audio.destination);
+    motore = { toni, filtro, volume };
+    // Rumore di fondo, filtrato per fare la frenata e il bordo strada
+    const campioni = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+    campioni.getChannelData(0).forEach((_, i, dati) => dati[i] = Math.random() * 2 - 1);
+    const rumore = (tipo, frequenza, risonanza) => {
+      const sorgente = audio.createBufferSource();
+      sorgente.buffer = campioni;
+      sorgente.loop = true;
+      const f = audio.createBiquadFilter();
+      f.type = tipo;
+      f.frequency.value = frequenza;
+      f.Q.value = risonanza;
+      const v = audio.createGain();
+      v.gain.value = 0;
+      sorgente.connect(f).connect(v).connect(audio.destination);
+      sorgente.start();
+      return v;
+    };
+    stridio = rumore("bandpass", 2300, 18);
+    sterrato = rumore("lowpass", 250, 1);
+  }
   audio.resume();
-  const oscillatore = audio.createOscillator();
-  const volume = audio.createGain();
-  oscillatore.type = "square";
-  oscillatore.frequency.value = frequenza;
-  volume.gain.value = 0.1;
-  oscillatore.connect(volume).connect(audio.destination);
-  oscillatore.start();
-  oscillatore.stop(audio.currentTime + durata);
 }
+// Il browser attiva l'audio solo dopo un clic o un tasto della tastiera
+for (const evento of ["pointerdown", "keydown"])
+  addEventListener(evento, () => document.getElementById("audioOff").style.display = "none");
+addEventListener("pointerdown", preparaAudio);
+addEventListener("keydown", e => {
+  preparaAudio();
+  if (e.key.toLowerCase() === "m") muto = !muto;
+});
+document.addEventListener("visibilitychange", () => document.hidden ? audio?.suspend() : audio?.resume());
+
+// Aggiorna motore, frenata e bordo strada a ogni fotogramma
+function suoniGuida(andatura, gas, freno, bordo) {
+  if (!audio) return;
+  const t = audio.currentTime;
+  const kmh = andatura * 3.6;
+  // Finte marce: i giri salgono e ricadono ogni 45 km/h
+  const marciaSuono = Math.min(5, Math.floor(kmh / 45));
+  const giri = Math.min(1.3, (kmh - marciaSuono * 45) / 45);
+  const tono = 45 + giri * 75 + marciaSuono * 9 + gas * 12;
+  for (const { o, rapporto } of motore.toni) o.frequency.setTargetAtTime(tono * rapporto, t, 0.05);
+  motore.filtro.frequency.setTargetAtTime(250 + gas * 900 + giri * 400, t, 0.08);
+  motore.volume.gain.setTargetAtTime(muto ? 0 : 0.05 + gas * 0.07, t, 0.08);
+  stridio.gain.setTargetAtTime(!muto && freno > 0.3 && kmh > 25 ? freno * 0.12 : 0, t, 0.04);
+  sterrato.gain.setTargetAtTime(!muto && bordo && kmh > 5 ? 0.5 : 0, t, 0.04);
+}
+
+// Una nota breve, con inizio e fine morbidi
+function suona(frequenza, durata, ritardo = 0, forma = "square", forza = 0.1) {
+  preparaAudio();
+  if (muto) return;
+  const inizio = audio.currentTime + ritardo;
+  const o = audio.createOscillator();
+  const v = audio.createGain();
+  o.type = forma;
+  o.frequency.value = frequenza;
+  v.gain.setValueAtTime(0, inizio);
+  v.gain.linearRampToValueAtTime(forza, inizio + 0.02);
+  v.gain.setValueAtTime(forza, inizio + durata - 0.05);
+  v.gain.linearRampToValueAtTime(0, inizio + durata);
+  o.connect(v).connect(audio.destination);
+  o.start(inizio);
+  o.stop(inizio + durata);
+}
+
+// Clacson a due toni, "pe-peee"
+function clacson() {
+  for (const [ritardo, durata] of [[0, 0.14], [0.2, 0.45]])
+    for (const f of [415, 523]) suona(f, durata, ritardo, "sawtooth", 0.09);
+}
+const musichetta = note => note.forEach((f, i) => suona(f, 0.16, i * 0.12, "triangle", 0.2));
+
 let timerAvviso;
 function avviso(testo) {
   document.getElementById("avviso").textContent = testo;
@@ -444,7 +524,7 @@ function leggiComandi() {
     if (premuto(5) || tastiera.a) marcia = 1;
   }
   const azioni = {
-    0: () => suona(370, 0.4),                       // clacson
+    0: clacson,
     8: () => { togliObiettivo(); pacco = false; avviso("Nuova consegna"); },
     9: tornaPartenza,
     2: () => cambiaVista(!dentro),                  // posto di guida / da dietro
@@ -516,6 +596,8 @@ function aggiorna(istante) {
   const stop = comandi.freno > 0.05 ? "#ff2a2a" : "#8b1111";
   document.getElementById("fanaleSx").setAttribute("fill", stop);
   document.getElementById("fanaleDx").setAttribute("fill", stop);
+
+  suoniGuida(andatura, comandi.gas, comandi.freno, !!fuori);
 
   io.setLngLat(posizione);
   if (andatura > 0.5) centraMini();
