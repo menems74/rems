@@ -25,6 +25,8 @@
   #nitroTacche{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 2px),#14181f calc(12.5% - 2px) 12.5%)}
   #nitroSecondi{position:absolute;inset:0;font-size:13px;line-height:18px;font-weight:800;text-shadow:0 1px 3px #000}
   #saluta{position:fixed;top:36%;left:50%;transform:translateX(-50%);z-index:12;display:none;pointer-events:none;padding:10px 24px;border-radius:30px;background:#ffd600;color:#222;font-size:30px;font-weight:800;white-space:nowrap;animation:pulsa .4s infinite alternate}
+  #consegna{position:fixed;left:50%;transform:translateX(-50%);z-index:12;display:none;pointer-events:none;padding:8px 22px;border-radius:14px;border:4px solid #fff;color:#fff;font-size:26px;font-weight:800;white-space:nowrap}
+  #consegna.ritiro{background:#c26a00}#consegna.consegna{background:#1b7f3b}
   #furia{position:fixed;inset:0;z-index:8;pointer-events:none;display:none;border:12px solid #ff1744;box-shadow:inset 0 0 70px 20px #ff1744bb;animation:pulsa .5s infinite alternate}
   @keyframes pulsa{from{opacity:.65}to{opacity:1}}
   #nitroScritta{font-size:14px;font-weight:800;color:#9fe0ff}
@@ -71,8 +73,9 @@
 <div id="avviso"></div>
 <div id="scia"></div>
 <div id="furia"></div>
+<div id="consegna"></div>
 <div id="saluta">📣 Suona il clacson!</div>
-<div id="garage"><h1>Scegli la tua auto</h1><div id="schede"></div>
+<div id="garage"><h1>Scegli la tua auto</h1><div id="istruzioni"></div><div id="schede"></div>
   <button id="cambiaGiocatore" style="padding:8px 16px;border:0;border-radius:12px;background:#2a313c;color:#fff;font:inherit;cursor:pointer"></button>
   <div>Volante o frecce per scegliere, <b>gas</b> per confermare, <b>freccia su</b> per cambiare giocatore · <a href="./">← Scelta gioco</a></div></div>
 <div id="consiglio" class="riquadro"></div>
@@ -1433,7 +1436,10 @@ function avviso(testo, durata = 1500) {
 }
 
 // ---------- Stato della gara ----------
-const TEMPO_INIZIALE = 30, BONUS = 15, PENALITA = 5;   // secondi
+// Modalità "Consegne" (corsa.html?modo=pacchi): stessa strada, ma con pacchi da ritirare e consegnare
+const PACCHI = new URLSearchParams(location.search).get("modo") === "pacchi";
+const TEMPO_INIZIALE = PACCHI ? 50 : 30, BONUS = 15, PENALITA = 5;   // secondi
+Giocatori.impostaModo(PACCHI ? "pacchi" : "corsa");
 let s, scarto, velocita, residuo, prossimo, precedente, passati, stato, conto, urtato, urti, finita, premutiPrima = {}, ultimoNumero;
 let ambiente = "citta";
 const NITRO_EXTRA = 1.25, NITRO_MASSIMA = 8;     // velocità in più, secondi massimi di scorta
@@ -1587,7 +1593,7 @@ function piazzaRampa(r) {
   const limite = Math.min(s + 1000, distanzaDi(punti.length - 1) - 130);
   for (let q = Math.max(ultimaRampa, s + 60) + 450 + Math.random() * 350; q < limite; q += 20) {
     if (bivio !== null && q > bivio - 370) return;
-    if (!postoPerRampa(q)) continue;
+    if (!postoPerRampa(q) || (meta && Math.abs(meta.s - q) < 110)) continue;
     r.s = ultimaRampa = q;
     const corsie = AMBIENTI[puntoA(q).amb].corsie;
     r.d = corsie[Math.floor(Math.random() * corsie.length)];
@@ -1627,6 +1633,117 @@ function aggiornaRampe(durata) {
     }
   }
 }
+// ---------- Consegne ----------
+const SECONDI_CONSEGNA = 12;
+let pacco = false, meta = null, consegne = 0, premio = 0, urtiAlRitiro = 0, ultimaMeta = 0, segnali;
+const livelloPacchi = () => 1 + Math.floor(consegne / 3);
+
+function creaSegnali() {
+  const faro = colore => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.3, 60, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: colore, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    m.position.y = 34;
+    return m;
+  };
+  const piazzola = colore => [["disco", colore, [0, 0.06, 0], [4.4, 1, 7]], ["disco", "#ffffff", [0, 0.08, 0], [3, 1, 5]], ["disco", colore, [0, 0.1, 0], [2, 1, 3.4]]];
+  const ritiro = new THREE.Group(), consegna = new THREE.Group();
+  ritiro.add(new THREE.Mesh(fondi(piazzola("#ff9800")), matScenario), faro("#ffb300"));
+  const scatola = new THREE.Mesh(fondi([["cubo", "#c9975a", [0, 0, 0], [2, 1.6, 2]], ["cubo", "#8d5a2b", [0, 0, 0], [2.04, 0.3, 2.04]],
+    ["cubo", "#e8d3ac", [0, 0.81, 0], [0.45, 0.04, 2.02]], ["cubo", "#ffffff", [0.45, 0.15, 1.01], [0.7, 0.45, 0.02]]]), matScenario);
+  ritiro.add(scatola);
+  // portale verde a scacchi sopra la corsia, con il cliente che aspetta a bordo strada
+  const pezzi = piazzola("#2e9e4f");
+  for (const x of [-2.4, 2.4]) pezzi.push(["fusto", "#eeeeee", [x, 2.3, 0], [0.3, 4.6, 0.3]]);
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++)
+    pezzi.push(["cubo", (i + j) % 2 ? "#ffffff" : "#2e9e4f", [-2.2 + i * 0.4, 4.2 + j * 0.4, 0], [0.4, 0.4, 0.2]]);
+  consegna.add(new THREE.Mesh(fondi(pezzi), matScenario), faro("#3ddc6d"));
+  const cliente = new THREE.Mesh(fondi([ombra(1.4), ["cubo", "#26344f", [0, 0.45, 0], [0.55, 0.9, 0.3]], ["cubo", "#8e24aa", [0, 1.25, 0], [0.75, 0.8, 0.42]],
+    ["palla", "#e8b48c", [0, 1.95, 0], [0.52, 0.56, 0.52]], ["palla", "#5d4037", [0, 2.14, 0], [0.56, 0.3, 0.56]],
+    ["cubo", "#8e24aa", [-0.55, 1.75, 0], [0.18, 0.8, 0.2], [0, 0, 0.6]], ["cubo", "#8e24aa", [0.55, 1.75, 0], [0.18, 0.8, 0.2], [0, 0, -0.6]]]), matScenario);
+  cliente.scale.setScalar(1.5);
+  scena.add(ritiro, consegna, cliente);
+  ritiro.visible = consegna.visible = cliente.visible = false;
+  return { ritiro, scatola, consegna, cliente };
+}
+function azzeraConsegne() {
+  if (PACCHI) segnali ??= creaSegnali();
+  pacco = false;
+  meta = null;
+  consegne = premio = ultimaMeta = 0;
+}
+// La prossima meta: un punto libero più avanti, su una corsia a caso
+function piazzaMeta() {
+  const dove = Math.max(ultimaMeta, s) + (pacco ? 350 : 220) + Math.random() * 150;
+  const limite = distanzaDi(punti.length - 1) - 80;
+  for (let q = dove; q < limite; q += 20) {
+    if (bivio !== null && q > bivio - 320) return;          // dopo il bivio
+    if (!postoPerRampa(q) || rampe.some(r => r.s !== null && Math.abs(r.s - q) < 110)) continue;
+    const corsie = AMBIENTI[puntoA(q).amb].corsie;
+    meta = { s: q, d: corsie[Math.floor(Math.random() * corsie.length)] };
+    return;
+  }
+}
+function nomeCorsia() {
+  const corsie = AMBIENTI[puntoA(meta.s).amb].corsie;
+  const nomi = { 2: ["a sinistra", "a destra"], 3: ["a sinistra", "al centro", "a destra"],
+                 4: ["tutta a sinistra", "centro sinistra", "centro destra", "tutta a destra"] }[corsie.length];
+  return nomi[corsie.indexOf(meta.d)];
+}
+function consegnaFatta() {
+  if (!pacco) {
+    pacco = true;
+    urtiAlRitiro = urti;
+    premio += 5;
+    musichetta([523, 784]);
+    avviso("📦 Pacco a bordo! +5", 1100);
+  } else {
+    const intatto = urti === urtiAlRitiro, punti = 15 + 5 * livelloPacchi() + (intatto ? 10 : 0);
+    const prima = livelloPacchi();
+    pacco = false;
+    consegne++;
+    premio += punti;
+    residuo += SECONDI_CONSEGNA;
+    musichetta([659, 784, 1047, 1319]);
+    avviso(`🎉 Consegnato! +${punti} punti, +${SECONDI_CONSEGNA} s` + (intatto ? "\nPacco intatto!" : "") +
+           (livelloPacchi() > prima ? `\nLIVELLO ${livelloPacchi()}` : ""), 1800);
+  }
+  ultimaMeta = meta.s;
+  meta = null;
+}
+function aggiornaConsegne(durata) {
+  const pannello = document.getElementById("consegna");
+  pannello.style.display = PACCHI && !inMenu() ? "block" : "none";
+  if (!PACCHI) return;
+  if (meta && meta.s < s - 8) {                              // mancata: ne arriva un'altra, senza penalità
+    if (stato === "corsa") avviso("Mancato! Riprova più avanti", 1200);
+    ultimaMeta = s - 100;
+    meta = null;
+  }
+  if (!meta) piazzaMeta();
+  if (meta && stato === "corsa" && Math.abs(meta.s - s) < 5 && Math.abs(meta.d - scarto) < 2.6) consegnaFatta();
+  segnali.ritiro.visible = !!meta && !pacco && meta.s - s < 700;
+  segnali.consegna.visible = segnali.cliente.visible = !!meta && pacco && meta.s - s < 700;
+  const cosa = pacco ? "🏁 Consegna il pacco" : "📦 Ritira il pacco";
+  let testo = cosa + " · in arrivo…";
+  if (meta) {
+    const p = inPista(meta.s, meta.d), dopo = inPista(meta.s + 4, meta.d), t = performance.now() / 1000;
+    const segno = pacco ? segnali.consegna : segnali.ritiro;
+    segno.position.set(p.x, p.y, p.z);
+    segno.rotation.set(Math.atan2(dopo.y - p.y, 4), -p.angolo, 0, "YXZ");
+    segnali.scatola.position.y = 1.7 + Math.sin(t * 3) * 0.25;
+    segnali.scatola.rotation.y = t * 1.5;
+    if (pacco) {
+      const qui = puntoA(meta.s), posto = inPista(meta.s, (meta.d < 0 ? -1 : 1) * (qui.mezza + 2.4));
+      segnali.cliente.position.set(posto.x, posto.y + Math.abs(Math.sin(t * 5)) * 0.4, posto.z);
+      segnali.cliente.rotation.y = -posto.angolo;
+    }
+    const freccia = meta.d - scarto < -2.2 ? "⬅ " : meta.d - scarto > 2.2 ? "➡ " : "✔ ";
+    testo = `${cosa} · ${Math.max(0, Math.round((meta.s - s) / 10) * 10)} m · ${freccia}${nomeCorsia()}`;
+  }
+  pannello.textContent = testo;
+  pannello.className = pacco ? "consegna" : "ritiro";
+  pannello.style.top = document.getElementById("sceltaBivio").style.display === "flex" ? "200px" : "128px";
+}
 function aggiornaNitro(durata) {
   if (stato !== "corsa") nitro = furia = 0;
   else {
@@ -1650,6 +1767,11 @@ const GARAGE = [
   { nome: "Compatta", nota: "Scattante, ma con meno velocità", tipo: 1, colore: "#f0a000",
     spinta: 19, massima: 62, sterzo: 14, sbandata: 0.32, occhio: 2.2, tono: 1, barre: [4, 2, 4] }
 ];
+if (PACCHI) {                                     // più tranquilla: auto meno veloci, curve più dolci, meno traffico
+  document.title = "Consegne — REMS";
+  for (const g of GARAGE) { g.massima *= 0.8; g.sbandata *= 0.5; }
+  for (const a of Object.values(AMBIENTI)) a.distacco *= 1.6;
+}
 let scelta = Math.min(2, Math.max(0, leggi("corsa.auto", 0))), mia = GARAGE[scelta];
 let gasLibero = false, sterzoLibero = true;
 let giocatore = "";
@@ -1671,9 +1793,10 @@ function cambiaMarcia(passo) {
 }
 const tratto = () => Math.min(850, 650 + passati * 25);   // metri tra due traguardi
 function scriviGara() {
-  const record = Giocatori.record(giocatore, mia.nome), punti = Giocatori.punteggio(s, urti, saluti, distrutte);
+  const record = Giocatori.record(giocatore, mia.nome), punti = Giocatori.punteggio(s, urti, saluti, distrutte, premio);
   document.getElementById("gara").innerHTML =
-    `<b>${giocatore}</b><br><b>${mia.nome} · ${AMBIENTI[puntoA(s).amb].nome}</b><br><b style="font-size:28px;color:#ffd600">${punti} punti</b><br>Record: ${record} punti<br>Distanza: ${(s / 1000).toFixed(1)} km · Traguardi: ${passati}`;
+    `<b>${giocatore}</b><br><b>${mia.nome} · ${AMBIENTI[puntoA(s).amb].nome}</b><br><b style="font-size:28px;color:#ffd600">${punti} punti</b><br>Record: ${record} punti<br>Distanza: ${(s / 1000).toFixed(1)} km · Traguardi: ${passati}` +
+    (PACCHI ? `<br>📦 Consegne: ${consegne} · Livello ${livelloPacchi()}` : "");
 }
 // ---------- Scelta dell'auto ----------
 function fotografie() {                           // un ritratto 3D per ogni auto
@@ -1799,6 +1922,7 @@ function nuovaGara() {
   azzeraBoccette();
   azzeraRampe();
   azzeraSbandieratori();
+  azzeraConsegne();
   posaTraguardo(prossimo);
   scriviGara();
   avviso("Premi il gas per partire", 0);
@@ -1896,6 +2020,8 @@ function aggiorna(istante) {
       azzeraBoccette();
       sbandieratori.forEach(p => p.s = null);
       rampe.forEach(r => r.s = null);
+      meta = null;
+      ultimaMeta = s;
       traffico.forEach(t => { if (t.s === null || t.s > s) t.s = null; });
       avviso(amb === "montagna" ? "⛰️ Montagna" : "🌊 Mare", 1500);
     }
@@ -1931,11 +2057,13 @@ function aggiorna(istante) {
     }
     if (t.s < s - 30 || (bivio !== null && t.s > bivio - 5)) { piazza(t); if (t.s === null) continue; }
     const ondeggio = t.moto ? Math.sin(t.s / 30 + t.corsia) * 1.2 : 0;      // le moto zigzagano
-    let meta = corsiaDi(t) + ondeggio;
-    if (bivio !== null && t.s > bivio - 260) meta = (t.corsia % 2 ? 1 : -1) * DIVARICO;   // imboccano una delle due
-    if (rampe.some(r => r.s !== null && r.d === meta && t.s > r.s - 20 && t.s < r.s + 6))
-      meta = AMBIENTI[puntoA(t.s).amb].corsie.find(c => c !== meta);                // le altre auto girano al largo dalle rampe
-    t.d += (meta - t.d) * Math.min(1, durata * 2);
+    let traguardoCorsia = corsiaDi(t) + ondeggio;
+    if (bivio !== null && t.s > bivio - 260) traguardoCorsia = (t.corsia % 2 ? 1 : -1) * DIVARICO;   // imboccano una delle due
+    if (rampe.some(r => r.s !== null && r.d === traguardoCorsia && t.s > r.s - 20 && t.s < r.s + 6))
+      traguardoCorsia = AMBIENTI[puntoA(t.s).amb].corsie.find(c => c !== traguardoCorsia);                // le altre auto girano al largo dalle rampe
+    if (PACCHI && meta && Math.abs(meta.d - traguardoCorsia) < 2 && t.s > meta.s - 30 && t.s < meta.s + 10)
+      traguardoCorsia = AMBIENTI[puntoA(t.s).amb].corsie.find(c => c !== meta.d);   // la corsia del pacco resta libera
+    t.d += (traguardoCorsia - t.d) * Math.min(1, durata * 2);
     const lungo = t.s - s, largo = t.d - scarto;
     // in discesa dal salto, o appena toccata terra, l'auto sotto di noi viene distrutta
     const inDiscesa = (salto > SALTO_DURATA * 0.5 && quotaSalto < 2.6) || atterraggio > 0;
@@ -1965,6 +2093,7 @@ function aggiorna(istante) {
   aggiornaBoccette(durata);
   aggiornaRampe(durata);
   aggiornaSbandieratori();
+  aggiornaConsegne(durata);
   aggiornaBotti(durata);
 
   if (corre) {
@@ -2029,8 +2158,8 @@ let ultimoRisultato, nuovoRecord;
 function fine() {
   stato = "fine";
   residuo = 0;
-  nuovoRecord = Giocatori.punteggio(s, urti, saluti, distrutte) > Giocatori.record(giocatore, mia.nome);
-  ultimoRisultato = Giocatori.registra({ giocatore, auto: mia.nome, metri: Math.round(s), traguardi: passati, urti, saluti, distrutte });
+  nuovoRecord = Giocatori.punteggio(s, urti, saluti, distrutte, premio) > Giocatori.record(giocatore, mia.nome);
+  ultimoRisultato = Giocatori.registra({ giocatore, auto: mia.nome, metri: Math.round(s), traguardi: passati, urti, saluti, distrutte, consegne, premio });
   musichetta(nuovoRecord ? [523, 659, 784, 1047] : [392, 330, 262]);
   avviso("TEMPO SCADUTO!", 0);
 }
@@ -2044,6 +2173,7 @@ function mostraRisultati() {
     ["👤 Cambia giocatore", apriGiocatore]], nuovoRecord);
 }
 
+if (PACCHI) document.getElementById("istruzioni").textContent = "📦 Ritira i pacchi e consegnali: mettiti nella corsia indicata. Ogni consegna dà punti e secondi!";
 creaSchede();
 apriGiocatore();
 requestAnimationFrame(aggiorna);
@@ -2054,6 +2184,8 @@ window.davanti = m => { const t = traffico.find(t => !t.volo && !t.moto); t.s = 
 window.aRampa = m => { const r = rampe.filter(r => r.s > s).sort((x, y) => x.s - y.s)[0]; if (!r) return false; s = r.s - m; scarto = r.d; return true; };
 window.quota = () => ({ salto, quotaSalto, rampe: rampe.map(r => r.s && Math.round(r.s)) });
 window.aSbandieratore = m => { const p = sbandieratori.filter(p => p.s > s).sort((x, y) => x.s - y.s)[0]; if (!p) return false; s = p.s - m; return true; };
+window.pacchi = () => ({ pacco, meta, consegne, premio, scarto, s });
+window.allaMeta = m => { if (!meta) return false; s = meta.s - m; scarto = meta.d; return true; };
 window.punti = () => ({ distrutte, saluti, urti, s, sbandieratori: sbandieratori.map(p => p.s && Math.round(p.s)) });
 window.aBoccetta = (m, rossa = false) => { const b = boccette.filter(b => b.s > s && b.rossa === rossa).sort((x, y) => x.s - y.s)[0]; s = b.s - m; scarto = b.d; };
 window.peso = () => ({ chiamate: disegno.info.render.calls, triangoli: disegno.info.render.triangles });

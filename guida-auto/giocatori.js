@@ -2,6 +2,9 @@
 // I dati restano solo in questo browser (localStorage), con copia di sicurezza su file.
 
 const CHIAVE = "corsa.archivio";
+let modo = "corsa";                                        // "corsa" o "pacchi": classifiche separate
+export const impostaModo = m => modo = m;
+const delModo = () => archivio.risultati.filter(r => r.modo === modo);
 const LUNGO_NOME = 10, MAX_RISULTATI = 2000;
 const TASTI = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "SPAZIO", "⌫", "OK"];
 const COLONNE = 10;
@@ -11,15 +14,16 @@ const intero = v => Math.max(0, Math.round(Number(v) || 0));
 
 // Punteggio: 1 punto ogni 100 m, meno gli incidenti, più i saluti agli sbandieratori
 export const PUNTI_URTO = 5, PUNTI_SALUTO = 5, PUNTI_DISTRUTTA = 10;
-export const punteggio = (metri, urti, saluti, distrutte = 0) =>
-  Math.max(0, Math.floor(metri / 100) - urti * PUNTI_URTO + saluti * PUNTI_SALUTO + distrutte * PUNTI_DISTRUTTA);
+export const punteggio = (metri, urti, saluti, distrutte = 0, premio = 0) =>
+  Math.max(0, Math.floor(metri / 100) - urti * PUNTI_URTO + saluti * PUNTI_SALUTO + distrutte * PUNTI_DISTRUTTA + premio);
 
 // Accetta solo dati ben formati (servono anche per le copie caricate da file)
 function controlla(grezzo) {
   const risultati = (Array.isArray(grezzo?.risultati) ? grezzo.risultati : [])
     .map(r => ({ giocatore: pulisci(r?.giocatore), auto: String(r?.auto ?? "").slice(0, 20), metri: intero(r?.metri),
-                 traguardi: intero(r?.traguardi), urti: intero(r?.urti), saluti: intero(r?.saluti), distrutte: intero(r?.distrutte), quando: intero(r?.quando) }))
-    .map(r => ({ ...r, punti: punteggio(r.metri, r.urti, r.saluti, r.distrutte) }))   // vale anche per le gare già salvate
+                 traguardi: intero(r?.traguardi), urti: intero(r?.urti), saluti: intero(r?.saluti), distrutte: intero(r?.distrutte), modo: r?.modo === "pacchi" ? "pacchi" : "corsa",
+                 consegne: intero(r?.consegne), premio: intero(r?.premio), quando: intero(r?.quando) }))
+    .map(r => ({ ...r, punti: punteggio(r.metri, r.urti, r.saluti, r.distrutte, r.premio) }))   // vale anche per le gare già salvate
     .filter(r => r.giocatore && r.quando);
   const giocatori = [...new Set([...(Array.isArray(grezzo?.giocatori) ? grezzo.giocatori : []), ...risultati.map(r => r.giocatore)]
     .map(pulisci).filter(Boolean))];
@@ -33,11 +37,12 @@ function salva() {
   try { localStorage.setItem(CHIAVE, JSON.stringify(archivio)); } catch { /* memoria non disponibile: vale fino alla chiusura */ }
 }
 
-export const record = (giocatore, auto) => Math.max(0, ...archivio.risultati
+export const record = (giocatore, auto) => Math.max(0, ...delModo()
   .filter(r => r.giocatore === giocatore && (!auto || r.auto === auto)).map(r => r.punti));
 
 export function registra(risultato) {
-  const r = { ...risultato, punti: punteggio(risultato.metri, risultato.urti, risultato.saluti, risultato.distrutte), quando: Date.now() };
+  const r = { consegne: 0, premio: 0, ...risultato, modo, quando: Date.now(),
+              punti: punteggio(risultato.metri, risultato.urti, risultato.saluti, risultato.distrutte, risultato.premio) };
   archivio.risultati.push(r);
   if (archivio.risultati.length > MAX_RISULTATI) archivio.risultati.shift();
   salva();
@@ -171,17 +176,18 @@ export function risultati(giocatore, ultimo, azioni, nuovoRecord = false) {
   mostra("risultati");
   menu.append(crea("h1", ultimo ? (nuovoRecord ? "🎉 Nuovo record, " : "Tempo scaduto, ") + giocatore + "!" : "🏆 Classifica"));
   if (ultimo) menu.append(crea("h1", ultimo.punti + " punti"),
+    crea("div", modo === "pacchi" ? `📦 Consegne: ${ultimo.consegne} (+${ultimo.premio} punti)` : ""),
     crea("div", `${ultimo.auto} · ${km(ultimo.metri)} · urti ${ultimo.urti} (−${ultimo.urti * PUNTI_URTO}) · saluti ${ultimo.saluti} (+${ultimo.saluti * PUNTI_SALUTO}) · distrutte ${ultimo.distrutte} (+${ultimo.distrutte * PUNTI_DISTRUTTA})`));
   const pulsanti = crea("div", "", "riga");
   azioni.forEach(([testo, azione]) => pulsanti.append(voce(testo, azione)));
   menu.append(pulsanti);
 
   const tabelle = crea("div", "", "tabelle");
-  const ordinati = [...archivio.risultati].sort((a, b) => b.punti - a.punti || b.metri - a.metri);
-  tabelle.append(tabella("Classifica di tutti", ["#", "Nome", "Auto", "Punti", "Distanza", "Urti", "Saluti", "Distrutte", "Data"],
-    ordinati.slice(0, 10).map((r, i) => ({ quando: r.quando, celle: [["🥇", "🥈", "🥉"][i] ?? i + 1, r.giocatore, r.auto, r.punti, km(r.metri), r.urti, r.saluti, r.distrutte, giorno(r.quando)] })), ultimo?.quando));
+  const ordinati = delModo().sort((a, b) => b.punti - a.punti || b.metri - a.metri);
+  tabelle.append(tabella(modo === "pacchi" ? "Classifica consegne" : "Classifica corsa", ["#", "Nome", "Auto", "Punti", ...(modo === "pacchi" ? ["Pacchi"] : []), "Distanza", "Urti", "Saluti", "Distrutte", "Data"],
+    ordinati.slice(0, 10).map((r, i) => ({ quando: r.quando, celle: [["🥇", "🥈", "🥉"][i] ?? i + 1, r.giocatore, r.auto, r.punti, ...(modo === "pacchi" ? [r.consegne] : []), km(r.metri), r.urti, r.saluti, r.distrutte, giorno(r.quando)] })), ultimo?.quando));
   if (giocatore) {
-    const suoi = archivio.risultati.filter(r => r.giocatore === giocatore);
+    const suoi = delModo().filter(r => r.giocatore === giocatore);
     const autoUsate = [...new Set(suoi.map(r => r.auto))];
     const colonna = crea("div");
     colonna.append(
