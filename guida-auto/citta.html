@@ -832,8 +832,7 @@ function muoviPedoni(durata, corre) {
     else if (corre && !volo && !salto && Math.abs(velocita) > 1 && Math.hypot(m.position.x - x, m.position.z - z) < 3.2) {
       p.scanso = 2;
       premio -= 5;
-      suona(880, 0.12, 0, "square", 0.12);
-      suona(660, 0.2, 0.13, "square", 0.12);
+      urletto();
       avviso("🚶 Attento ai pedoni! −5 punti", 1100);
     }
     if (Math.hypot(m.position.x - x, m.position.z - z) > 230 && (vieVicine(VIE_PEDONI, 160).length || Math.random() < 0.005)) nuovoPedone(p);
@@ -946,22 +945,29 @@ function suona(frequenza, durata, ritardo = 0, forma = "square", forza = 0.1) {
   o.stop(inizio + durata);
 }
 
-// Scontro: botto, lamiere e vetri
+// Scontro: botto secco, lamiere che si accartocciano, vetri rotti e pezzi che cadono
 function schianto() {
   preparaAudio();
   if (muto) return;
-  const t = audio.currentTime;
-  const buffer = audio.createBuffer(1, audio.sampleRate * 0.8, audio.sampleRate);
-  buffer.getChannelData(0).forEach((_, i, d) => d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2));
-  const rumore = audio.createBufferSource(), filtro = audio.createBiquadFilter(), volume = audio.createGain();
-  rumore.buffer = buffer;
-  filtro.type = "lowpass";
-  filtro.frequency.setValueAtTime(6000, t);
-  filtro.frequency.exponentialRampToValueAtTime(250, t + 0.7);
-  volume.gain.value = 0.7;
-  rumore.connect(filtro).connect(volume).connect(audio.destination);
-  rumore.start(t);
-  // una nota che si spegne, con la frequenza che può scendere
+  const t = audio.currentTime + 0.01;
+  const uscita = audio.createDynamicsCompressor();             // fa "pieno" il colpo senza gracchiare
+  uscita.threshold.value = -14; uscita.ratio.value = 6;
+  uscita.connect(audio.destination);
+  const base = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  base.getChannelData(0).forEach((_, i, d) => d[i] = Math.random() * 2 - 1);
+  // uno sbuffo di rumore filtrato
+  const sbuffo = (inizio, durata, tipo, da, a, forza, q = 0.8) => {
+    const r = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain();
+    r.buffer = base;
+    f.type = tipo; f.Q.value = q;
+    f.frequency.setValueAtTime(da, t + inizio);
+    f.frequency.exponentialRampToValueAtTime(a, t + inizio + durata);
+    v.gain.setValueAtTime(forza, t + inizio);
+    v.gain.exponentialRampToValueAtTime(0.001, t + inizio + durata);
+    r.connect(f).connect(v).connect(uscita);
+    r.start(t + inizio, Math.random() * 0.3);
+    r.stop(t + inizio + durata);
+  };
   const colpo = (da, a, inizio, durata, forma, forza) => {
     const o = audio.createOscillator(), v = audio.createGain();
     o.type = forma;
@@ -969,16 +975,51 @@ function schianto() {
     o.frequency.exponentialRampToValueAtTime(a, t + inizio + durata);
     v.gain.setValueAtTime(forza, t + inizio);
     v.gain.exponentialRampToValueAtTime(0.001, t + inizio + durata);
-    o.connect(v).connect(audio.destination);
+    o.connect(v).connect(uscita);
     o.start(t + inizio);
     o.stop(t + inizio + durata);
   };
-  colpo(140, 35, 0, 0.45, "sine", 0.6);                                   // botto
-  for (const f of [310, 467, 733]) colpo(f, f * 0.8, 0.03, 0.35, "square", 0.06);   // lamiere
-  for (let i = 0; i < 9; i++) {                                            // vetri
-    const f = 2200 + Math.random() * 3500;
-    colpo(f, f * 0.95, 0.08 + Math.random() * 0.4, 0.12, "sine", 0.07);
+  sbuffo(0, 0.09, "highpass", 900, 700, 1.3);                  // lo "sbam" iniziale
+  sbuffo(0, 0.7, "lowpass", 3500, 120, 1.2);                   // il rombo
+  colpo(130, 28, 0, 0.55, "sine", 1.1);
+  colpo(75, 30, 0.02, 0.4, "triangle", 0.7);
+  for (let i = 0; i < 9; i++) {                                // lamiere che si piegano, a scatti
+    const q = 0.02 + i * 0.035 + Math.random() * 0.02;
+    sbuffo(q, 0.07 + Math.random() * 0.06, "bandpass", 500 + Math.random() * 2200, 300, 0.9 * (1 - i / 14), 3);
   }
+  for (const f of [233, 387, 619, 911]) colpo(f, f * 0.72, 0.02, 0.3 + Math.random() * 0.25, "sawtooth", 0.09);
+  for (let i = 0; i < 26; i++) {                               // vetri
+    const f = 2500 + Math.random() * 6000;
+    colpo(f, f * 0.96, 0.08 + Math.random() * 0.6, 0.04 + Math.random() * 0.1, "sine", 0.09 * Math.random() + 0.02);
+  }
+  sbuffo(0.1, 0.45, "highpass", 5000, 3500, 0.45);
+  for (let i = 0; i < 5; i++) sbuffo(0.45 + i * 0.13 + Math.random() * 0.07, 0.06, "bandpass", 700 + Math.random() * 1500, 500, 0.35, 4);   // pezzi a terra
+}
+
+// Urletto del pedone: una vocina "AAH!" fatta con le formanti, ogni volta un po' diversa
+function urletto() {
+  preparaAudio();
+  if (muto) return;
+  const t = audio.currentTime + 0.01, tono = scegli([330, 430, 560, 640]) * (0.92 + Math.random() * 0.16);
+  const durata = 0.38 + Math.random() * 0.2;
+  const voce = audio.createOscillator(), trema = audio.createOscillator(), quanto = audio.createGain(), volume = audio.createGain();
+  voce.type = "sawtooth";
+  voce.frequency.setValueAtTime(tono, t);
+  voce.frequency.exponentialRampToValueAtTime(tono * 1.75, t + 0.1);
+  voce.frequency.exponentialRampToValueAtTime(tono * 1.15, t + durata);
+  trema.frequency.value = 9; quanto.gain.value = tono * 0.04;
+  trema.connect(quanto).connect(voce.frequency);
+  volume.gain.setValueAtTime(0.001, t);
+  volume.gain.exponentialRampToValueAtTime(0.5, t + 0.04);
+  volume.gain.setValueAtTime(0.5, t + durata * 0.6);
+  volume.gain.exponentialRampToValueAtTime(0.001, t + durata);
+  for (const [f, forza, q] of [[850, 1, 6], [1350, 0.7, 8], [2900, 0.35, 10]]) {
+    const filtro = audio.createBiquadFilter(), v = audio.createGain();
+    filtro.type = "bandpass"; filtro.frequency.value = f; filtro.Q.value = q; v.gain.value = forza;
+    voce.connect(filtro).connect(v).connect(volume);
+  }
+  volume.connect(audio.destination);
+  for (const o of [voce, trema]) { o.start(t); o.stop(t + durata); }
 }
 
 // Clacson a due toni, "pe-peee"
@@ -1913,6 +1954,7 @@ window.allaMeta = () => { x = meta.x; z = meta.z; };
 window.suolo = () => ({ tipo: terreno(x, z), libero: percorribile(x, z), quota: quota(x, z) });
 window.scadi = () => fine();
 window.faville = () => faville.length;
+window.suoni = () => { urletto(); schianto(); };
 window.intera = v => mappaIntera(v);
 window.festa = () => { cassa.livelli.fuochi = 1; fuochi(); };
 window.ztlProva = () => { const e = strade.find(e => e.tipo === "citta" && e.lungo > 60 && [0.2, 0.8].every(k => { const p = punto(e, e.lungo * k); return inZtl(p.x, p.z); })), p = punto(e, e.lungo * 0.15); return [p.x, p.z, Math.atan2(p.tx, -p.tz)]; };
