@@ -180,16 +180,16 @@ disegno.setSize(innerWidth, innerHeight);
 document.body.prepend(disegno.domElement);
 const scena = new THREE.Scene();
 scena.background = new THREE.Color("#8ecbff");
-scena.fog = new THREE.Fog("#b9dcff", 250, 900);
+scena.fog = new THREE.Fog("#cbe4fb", 320, 960);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.3, 2500);
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   disegno.setSize(innerWidth, innerHeight);
 });
-scena.add(new THREE.HemisphereLight("#ffffff", "#5a6a4a", 2));
-const sole = new THREE.DirectionalLight("#fff2d0", 1.5);
-sole.position.set(100, 200, 80);
+scena.add(new THREE.HemisphereLight("#dcefff", "#77805a", 1.9));
+const sole = new THREE.DirectionalLight("#ffe9bd", 2.1);
+sole.position.set(140, 170, 40);
 scena.add(sole);
 
 const nuovoMateriale = (colore, altro = {}) => new THREE.MeshLambertMaterial({ color: colore, side: THREE.DoubleSide, ...altro });
@@ -199,6 +199,30 @@ const materiale = (colore, altro) => altro ? nuovoMateriale(colore, altro) : (ma
 // La pista viene costruita a blocchi davanti all'auto e cancellata dietro
 const BLOCCO = 200;
 const blocchi = new Map();
+
+// Trame del terreno disegnate al momento: granelli chiari e scuri, poi tinte dal colore del materiale
+function trama(base, granelli, quanti, misura, allungo = 1) {
+  const tela = document.createElement("canvas");
+  tela.width = tela.height = 256;
+  const c = tela.getContext("2d");
+  c.fillStyle = base; c.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < quanti; i++) {
+    c.fillStyle = granelli[i % granelli.length];
+    c.fillRect(Math.random() * 256, Math.random() * 256, misura * allungo * (0.5 + Math.random()), misura * (0.5 + Math.random()));
+  }
+  const t = new THREE.CanvasTexture(tela);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+const erba = trama("#dcdcdc", ["#ffffff", "#b4b4b4", "#eaffd0", "#c4c4c4"], 5200, 3);
+const ghiaia = trama("#e6e6e6", ["#ffffff", "#bdbdbd", "#d2d2d2"], 6000, 1.6);
+const acqua = trama("#d4d4d4", ["#ffffff", "#c2c2c2", "#ececec"], 700, 2.5, 9);
+const TRAME = { "#6fae4f": erba, "#557f42": erba, "#8fb558": erba, "#4a4f59": ghiaia, "#b9b9b0": ghiaia, "#ead9a0": ghiaia,
+                "#2f7fc4": acqua, "#2a6fb0": acqua };
+const materialiTerreno = {};
+const materialeTerreno = colore => TRAME[colore] ? materialiTerreno[colore] ??= nuovoMateriale(colore, { map: TRAME[colore] }) : materiale(colore);
 
 // Raccoglie i rettangoli dello stesso colore in un'unica forma
 function pennello() {
@@ -224,8 +248,11 @@ function pennello() {
       for (const colore in colori) {
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", new THREE.Float32BufferAttribute(colori[colore], 3));
+        const uv = [];
+        for (let i = 0; i < colori[colore].length; i += 3) uv.push(colori[colore][i] / 9, colori[colore][i + 2] / 9);
+        g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
         g.computeVertexNormals();
-        const m = new THREE.Mesh(g, materiale(colore));
+        const m = new THREE.Mesh(g, materialeTerreno(colore));
         m.userData.daLiberare = true;
         gruppo.add(m);
       }
@@ -291,6 +318,12 @@ function strada(gruppo, da) {
   for (let i = primo; i < primo + BLOCCO / PASSO && i < punti.length - 1; i++) {
     pezzoStrada(p, punti, i, true);
     if (punti[i].ponte) arcata(p, i);
+    const q = distanzaDi(i), campo = Math.floor(q / 48);
+    if (punti[i].amb === "citta" && !punti[i].ponte && Math.floor(q / 600) % 2 && campo % 3) {
+      for (const lato of [-1, 1])                                 // appezzamenti colorati
+        p.quad(["#d9bd5b", "#a98a54", "#9cc45c"][(campo + (lato > 0)) % 3], punti, i,
+               e => lato * (e.mezza + 13), e => lato * (e.mezza + 34), -0.11);
+    }
     if (i > 0 && !!punti[i].ponte !== !!punti[i - 1].ponte) {      // sponde del fiume
       const q = distanzaDi(i);
       p.filo("#8d7b63", inPista(q, -70), -7, inPista(q, 70), -7, 6.8);
@@ -299,33 +332,9 @@ function strada(gruppo, da) {
   p.chiudi(gruppo);
 }
 
-// ---------- Palazzi, alberi e montagne ----------
-function facciata(muro, persiana, piani, finestre) {
-  const tela = document.createElement("canvas");
-  tela.width = 64 * finestre; tela.height = 64 * piani;
-  const c = tela.getContext("2d");
-  const r = (colore, x, y, l, a) => { c.fillStyle = colore; c.fillRect(x, y, l, a); };
-  r(muro, 0, 0, tela.width, tela.height);
-  for (let p = 0; p < piani; p++) for (let f = 0; f < finestre; f++) {
-    const x = f * 64, y = p * 64;
-    r("#f7f3ea", x + 19, y + 11, 26, 40);
-    r(Math.random() < 0.2 ? "#ffe08a" : "#4f7795", x + 22, y + 14, 20, 34);
-    r("#f7f3ea", x + 31, y + 14, 2, 34);
-    r(persiana, x + 8, y + 11, 10, 40);
-    r(persiana, x + 46, y + 11, 10, 40);
-    r("#8d8478", x + 15, y + 50, 34, 4);
-    r("#00000022", x, y + 61, 64, 3);
-  }
-  const t = new THREE.CanvasTexture(tela);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return nuovoMateriale("#ffffff", { map: t });
-}
-const tetto = materiale("#a9503f");
-const stili = [["#e8b04b", "#3f6b45"], ["#c8674a", "#4a5b3c"], ["#e9a9a0", "#7a4a3a"], ["#f1e6cf", "#8a5a36"], ["#a9c4d8", "#35506b"]]
-  .map(([muro, persiana]) => facciata(muro, persiana, 4, 4));
+// ---------- Modelli dello scenario: tanti pezzi fusi in un'unica forma colorata ----------
 const cubo = new THREE.BoxGeometry(1, 1, 1);
 const cono = new THREE.ConeGeometry(1, 1, 4);
-const piramide = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4);   // base quadrata di lato 1
 const chioma = new THREE.ConeGeometry(1, 1, 7);
 const sasso = new THREE.IcosahedronGeometry(1, 0);
 function oggetto(gruppo, forma, colore, x, y, z, l, a, p, giro = 0) {
@@ -335,62 +344,290 @@ function oggetto(gruppo, forma, colore, x, y, z, l, a, p, giro = 0) {
   m.rotation.y = giro;
   gruppo.add(m);
 }
-function albero(gruppo, p, verde) {
-  const h = 5 + Math.random() * 4;
-  oggetto(gruppo, cubo, "#6b4a2f", p.x, p.y + 1, p.z, 0.6, 2, 0.6);
-  oggetto(gruppo, cono, verde, p.x, p.y + 2 + h / 2, p.z, 2.5, h, 2.5);
+const caso = (da, a) => da + Math.random() * (a - da);
+const scegli = elenco => elenco[Math.floor(Math.random() * elenco.length)];
+
+const PEZZI = {
+  cubo, tondo: new THREE.CylinderGeometry(0.5, 0.5, 1, 10), fusto: new THREE.CylinderGeometry(0.35, 0.5, 1, 7),
+  cono: new THREE.ConeGeometry(0.5, 1, 9), palla: new THREE.IcosahedronGeometry(0.5, 1), sasso: new THREE.IcosahedronGeometry(0.5, 0),
+  quadro: new THREE.PlaneGeometry(1, 1), disco: new THREE.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
+  timpano: (() => {                                   // tetto a due falde: base 1x1, colmo alto 1 lungo z
+    const a = [-0.5, 0, 0.5], b = [0.5, 0, 0.5], c = [0, 1, 0.5], d = [-0.5, 0, -0.5], e = [0.5, 0, -0.5], f = [0, 1, -0.5];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([a, b, c, e, d, f, b, e, f, b, f, c, d, a, c, d, c, f].flat(), 3));
+    return g;
+  })()
+};
+// pezzo: [forma, colore, [x,y,z], [larghezza,altezza,profondità], [rotazioni], irregolarità]
+function fondi(pezzi) {
+  const posizioni = [], colori = [];
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), tinta = new THREE.Color();
+  for (const [forma, colore, p, scala = [1, 1, 1], giro = [0, 0, 0], irregolare = 0] of pezzi) {
+    const g = PEZZI[forma].index ? PEZZI[forma].toNonIndexed() : PEZZI[forma].clone();
+    m.compose(new THREE.Vector3(...p), q.setFromEuler(e.set(...giro)), new THREE.Vector3(...scala));
+    const pos = g.getAttribute("position");
+    tinta.set(colore);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const quota = v.y;                              // più scuro in basso, più chiaro in alto
+      if (irregolare) {
+        const n = 1 + irregolare * Math.sin(v.x * 37 + v.y * 53 + v.z * 71);
+        v.multiplyScalar(n);
+      }
+      v.applyMatrix4(m);
+      posizioni.push(v.x, v.y, v.z);
+      const luce = forma === "quadro" ? 1 : 0.9 + 0.22 * Math.max(-0.5, Math.min(0.5, quota));
+      colori.push(tinta.r * luce, tinta.g * luce, tinta.b * luce);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(posizioni, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(colori, 3));
+  g.computeVertexNormals();
+  return g;
 }
-function casa(gruppo, p) {
-  const alto = 9 + Math.random() * 12, m = stili[Math.floor(Math.random() * stili.length)];
-  const muri = new THREE.Mesh(cubo, [m, m, tetto, tetto, m, m]);
-  muri.scale.set(10, alto, 18);
-  muri.position.set(p.x, p.y + alto / 2 - 0.5, p.z);
-  muri.rotation.y = -p.angolo;
-  const cima = new THREE.Mesh(piramide, tetto);
-  cima.scale.set(10.8, 4, 18.8);
-  cima.rotation.y = -p.angolo;
-  cima.position.set(p.x, p.y + alto + 1.5, p.z);
-  gruppo.add(muri, cima);
+const matScenario = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const ombra = (l, p = l) => ["disco", "#33502a", [0, 0.02, 0], [l, 1, p]];
+
+function abete(v1, v2) {
+  return fondi([ombra(3.6), ["fusto", "#5d4029", [0, 0.8, 0], [0.7, 1.6, 0.7]],
+    ["cono", v1, [0, 2.6, 0], [4.2, 3.2, 4.2], [0, 0, 0], 0.06], ["cono", v2, [0, 4.2, 0], [3.3, 2.8, 3.3], [0, 0.5, 0], 0.06],
+    ["cono", v1, [0, 5.7, 0], [2.3, 2.4, 2.3], [0, 1, 0], 0.06], ["cono", v2, [0, 6.9, 0], [1.3, 1.6, 1.3]]]);
 }
+function latifoglia(v1, v2, v3, frutti) {
+  const p = [ombra(5), ["fusto", "#6b4a2f", [0, 1.4, 0], [0.8, 2.8, 0.8]], ["fusto", "#6b4a2f", [0.5, 2.8, 0], [0.3, 1.6, 0.3], [0, 0, -0.7]],
+    ["palla", v1, [0, 4.4, 0], [4.2, 3.6, 4.2], [0, 0, 0], 0.14], ["palla", v2, [1.4, 3.8, 0.5], [2.8, 2.4, 2.8], [1, 0, 0], 0.16],
+    ["palla", v3, [-1.3, 4, -0.4], [2.9, 2.6, 2.9], [0, 2, 0], 0.16], ["palla", v2, [0.2, 5.8, -0.2], [2.6, 2.2, 2.6], [0, 1, 1], 0.16],
+    ["palla", v1, [-0.3, 3.7, 1.3], [2.4, 2, 2.4], [2, 0, 0], 0.16]];
+  if (frutti) for (let i = 0; i < 14; i++)
+    p.push(["sasso", frutti, [Math.cos(i * 2.4) * 2, 3.4 + (i % 5) * 0.55, Math.sin(i * 2.4) * 2], [0.35, 0.35, 0.35]]);
+  return fondi(p);
+}
+const cipresso = () => fondi([ombra(2), ["fusto", "#5d4029", [0, 0.5, 0], [0.4, 1, 0.4]],
+  ["palla", "#25583a", [0, 4, 0], [1.7, 6.6, 1.7], [0, 0, 0], 0.07], ["cono", "#2d6944", [0, 6.9, 0], [1, 2, 1]]]);
+const cespuglio = (v1, fiore) => fondi([ombra(2.2), ["palla", v1, [0, 0.55, 0], [1.8, 1.2, 1.8], [0, 0, 0], 0.18],
+  ["palla", v1, [0.8, 0.4, 0.3], [1.1, 0.9, 1.1], [1, 1, 0], 0.18],
+  ...[0, 1, 2, 3, 4, 5].map(i => ["sasso", fiore ?? v1, [Math.cos(i) * 0.75, 0.8 + (i % 3) * 0.15, Math.sin(i * 1.7) * 0.7], [0.22, 0.22, 0.22]])]);
+const fiori = () => fondi(Array.from({ length: 26 }, (_, i) => [
+  "sasso", ["#ffffff", "#ffd54f", "#ef5350", "#ba68c8"][i % 4], [caso(-2, 2), 0.18, caso(-2, 2)], [0.22, 0.3, 0.22]]));
+const roccia = () => fondi([ombra(3), ["sasso", "#8d9097", [0, 0.8, 0], [2.6, 2, 2.3], [0.4, 0.2, 0], 0.2],
+  ["sasso", "#a3a6ad", [1.1, 0.4, 0.6], [1.4, 1.1, 1.4], [1, 2, 0], 0.2], ["sasso", "#6f747c", [-1.1, 0.3, -0.3], [1.1, 0.9, 1.3], [2, 0, 1], 0.2]]);
+const fieno = () => fondi([ombra(2.4), ["tondo", "#d9b44a", [0, 0.8, 0], [1.6, 1.5, 1.6], [0, 0, Math.PI / 2]],
+  ["tondo", "#b58f2f", [0, 0.8, 0], [1.1, 1.54, 1.1], [0, 0, Math.PI / 2]]]);
+const recinto = () => fondi([...[-3, 0, 3].map(z => ["cubo", "#8a6842", [0, 0.6, z], [0.18, 1.2, 0.18]]),
+  ["cubo", "#a57f52", [0, 0.95, 0], [0.1, 0.14, 6.4]], ["cubo", "#a57f52", [0, 0.55, 0], [0.1, 0.14, 6.4]]]);
+const lampione = () => fondi([["fusto", "#5b626b", [0, 3.6, 0], [0.3, 7.2, 0.3]], ["cubo", "#5b626b", [0, 7.2, 0], [2, 0.12, 0.14]],
+  ["cubo", "#fff2b0", [0.9, 7.05, 0], [0.7, 0.2, 0.35]], ["cubo", "#fff2b0", [-0.9, 7.05, 0], [0.7, 0.2, 0.35]]]);
+const ombrellone = (a, b) => {
+  const p = [ombra(3.6), ["fusto", "#eeeeee", [0, 1.2, 0], [0.14, 2.4, 0.14]], ["cubo", b, [1.4, 0.35, 0.4], [0.8, 0.12, 2], [0, 0.3, 0]],
+    ["cubo", "#ffffff", [-1.3, 0.35, -0.3], [0.8, 0.12, 2], [0, -0.2, 0]], ["cono", a, [0, 2.45, 0], [3.6, 0.9, 3.6]],
+    ["cono", "#ffffff", [0, 2.62, 0], [2.2, 0.62, 2.2]], ["cono", a, [0, 2.86, 0], [0.9, 0.34, 0.9]]];
+  return fondi(p);
+};
+
+// Edifici: il lato lungo sta sull'asse z, finestre su tutti i lati
+function finestra(p, x, y, z, faccia, persiana, accesa) {
+  const gira = [0, faccia === "x" ? Math.PI / 2 : 0, 0], fuori = v => faccia === "x" ? [x + Math.sign(x) * v, y, z] : [x, y, z + Math.sign(z) * v];
+  const lungo = d => faccia === "x" ? [fuori(0.07)[0], y, z + d] : [x + d, y, fuori(0.07)[2]];
+  p.push(["quadro", "#f7f3ea", fuori(0.04), [1.35, 1.85, 1], gira], ["quadro", accesa ? "#ffdf8a" : "#3f6788", fuori(0.06), [1.05, 1.55, 1], gira],
+    ["quadro", "#f7f3ea", fuori(0.08), [0.09, 1.55, 1], gira]);
+  if (persiana) p.push(["quadro", persiana, lungo(-0.95), [0.5, 1.85, 1], gira], ["quadro", persiana, lungo(0.95), [0.5, 1.85, 1], gira]);
+  p.push(["cubo", "#cfc6b8", fuori(0.12).map((c, i) => i === 1 ? y - 1.02 : c), faccia === "x" ? [0.26, 0.14, 1.6] : [1.6, 0.14, 0.26]]);
+}
+function palazzo({ muro, persiana, tettoColore, piani, largo = 10, lungo = 14, negozio, balconi }) {
+  const H = piani * 3 + 0.6, p = [ombra(largo + 3, lungo + 3),
+    ["cubo", muro, [0, H / 2, 0], [largo, H, lungo]], ["cubo", "#9c9287", [0, 0.45, 0], [largo + 0.15, 0.9, lungo + 0.15]],
+    ["cubo", "#f1ece0", [0, H, 0], [largo + 0.5, 0.3, lungo + 0.5]],
+    ["timpano", tettoColore, [0, H + 0.12, 0], [largo + 1.1, 3.2, lungo + 0.7]],
+    ["cubo", muro, [largo * 0.2, H + 2.4, lungo * 0.25], [0.9, 2.2, 0.9]], ["cubo", "#5a4a42", [largo * 0.2, H + 3.55, lungo * 0.25], [1.15, 0.2, 1.15]],
+    ["cubo", muro, [-largo * 0.18, H + 2.3, -lungo * 0.3], [0.8, 2, 0.8]]];
+  for (let piano = negozio ? 1 : 0; piano < piani; piano++) {
+    const y = 2 + piano * 3;
+    for (const x of [-largo / 2, largo / 2]) for (let z = -lungo / 2 + 2; z <= lungo / 2 - 1.8; z += 3.3) {
+      if (piano === 0 && Math.abs(z) < 1.5) continue;            // lì c'è il portone
+      finestra(p, x, y, z, "x", persiana, Math.random() < 0.18);
+      if (balconi && piano > 0 && piano % 2) p.push(["cubo", "#d8d0c2", [x + Math.sign(x) * 0.55, y - 1.15, z], [1.1, 0.16, 2.3]],
+        ["cubo", "#3d434b", [x + Math.sign(x) * 1.05, y - 0.6, z], [0.07, 0.08, 2.3]], ["cubo", "#3d434b", [x + Math.sign(x) * 1.05, y - 0.9, z], [0.05, 0.5, 2.2]],
+        ["sasso", "#d84354", [x + Math.sign(x) * 0.8, y - 0.85, z + 0.7], [0.45, 0.45, 0.45]]);
+    }
+    for (const z of [-lungo / 2, lungo / 2]) for (let x = -largo / 2 + 2.3; x <= largo / 2 - 2; x += 2.9) finestra(p, x, y, z, "z", persiana, false);
+  }
+  for (const x of [-largo / 2, largo / 2]) {
+    const d = Math.sign(x);
+    if (negozio) {
+      for (const z of [-lungo / 4 - 0.6, lungo / 4 + 0.6]) {
+        p.push(["quadro", "#2c4a63", [x + d * 0.09, 1.55, z], [lungo / 2.8, 2.1, 1], [0, Math.PI / 2, 0]]);
+        for (let k = 0; k < 6; k++) p.push(["cubo", k % 2 ? "#ffffff" : negozio, [x + d * 0.75, 2.95, z - lungo / 5.6 + (k + 0.5) * lungo / 16.8], [1.4, 0.12, lungo / 16.8], [0, 0, -d * 0.3]]);
+      }
+    }
+    p.push(["quadro", "#f7f3ea", [x + d * 0.08, 1.5, 0], [1.9, 3, 1], [0, Math.PI / 2, 0]], ["quadro", "#6b3f2a", [x + d * 0.1, 1.4, 0], [1.4, 2.7, 1], [0, Math.PI / 2, 0]]);
+  }
+  return fondi(p);
+}
+function chiesa() {
+  const p = [ombra(16, 24), ["cubo", "#e9ddc3", [0, 4.5, 0], [10, 9, 16]], ["timpano", "#b0533c", [0, 9, 0], [11, 3.6, 16.6]],
+    ["cubo", "#ddcdae", [0, 10, 11], [4.6, 20, 4.6]], ["cono", "#8f3d2c", [0, 23, 11], [6.4, 6, 6.4], [0, Math.PI / 4, 0]],
+    ["cubo", "#f7f3ea", [0, 26.6, 11], [0.2, 1.8, 0.2]], ["cubo", "#f7f3ea", [0, 26.9, 11], [1, 0.2, 0.2]]];
+  for (const x of [-1, 1]) {
+    for (let z = -5.5; z <= 5.5; z += 3.6) p.push(["quadro", "#6d8fb8", [x * 5.05, 5, z], [1.1, 3.4, 1], [0, Math.PI / 2, 0]],
+      ["disco", "#6d8fb8", [x * 5.06, 6.7, z], [1.1, 1, 1.1], [0, 0, Math.PI / 2]]);
+    p.push(["quadro", "#4b3426", [x * 2.33, 17.5, 11], [1.5, 2.4, 1], [0, Math.PI / 2, 0]],
+      ["disco", "#ffffff", [x * 2.34, 14, 11], [2, 1, 2], [0, 0, Math.PI / 2]], ["cubo", "#222222", [x * 2.36, 14.35, 11], [0.02, 0.8, 0.1]]);
+  }
+  return fondi(p);
+}
+function chalet(legno, scuro) {
+  const p = [ombra(12, 13), ["cubo", "#8b8580", [0, 0.7, 0], [8.2, 1.4, 10.2]], ["cubo", legno, [0, 3.9, 0], [8, 5, 10]],
+    ["timpano", scuro, [0, 6.4, 0], [8.2, 3, 10]], ["timpano", "#5a3525", [0, 6.55, 0], [11, 3.6, 11.4]], ["cubo", "#9a938c", [2, 9.3, 2], [0.9, 2.4, 0.9]]];
+  for (const x of [-4, 4]) {
+    for (const z of [-2.8, 2.8]) for (const y of [2.7, 5.1]) finestra(p, x, y, z, "x", "#2f6b45", Math.random() < 0.4);
+    p.push(["cubo", scuro, [x * 1.2, 3.9, 0], [1.3, 0.18, 9.4]], ["cubo", scuro, [x * 1.33, 4.7, 0], [0.12, 0.14, 9.4]]);
+    for (let z = -4.5; z <= 4.5; z += 0.9) p.push(["cubo", scuro, [x * 1.33, 4.3, z], [0.1, 0.8, 0.14]]);
+  }
+  for (const z of [-5, 5]) for (const x of [-2, 2]) finestra(p, x, 3.6, z, "z", "#2f6b45", false);
+  return fondi(p);
+}
+function palmaModello() {
+  const p = [ombra(4)];
+  for (let i = 0; i < 6; i++) p.push(["fusto", i % 2 ? "#9a7548" : "#83613b", [i * i * 0.05, 0.6 + i * 1.15, 0], [0.75 - i * 0.05, 1.2, 0.75 - i * 0.05], [0, 0, -i * 0.045]]);
+  for (let k = 0; k < 9; k++) {
+    const a = k / 9 * Math.PI * 2, verde = k % 2 ? "#3aa85a" : "#24844a";
+    for (const [r, y, pende, l] of [[1.1, 7.6, 0.25, 2.3], [2.8, 7.25, -0.55, 1.9]])
+      p.push(["sasso", verde, [1.8 + Math.cos(a) * r, y, -Math.sin(a) * r], [l, 0.14, 0.8 - r * 0.12], [0, a, pende]]);
+  }
+  for (const [x, z] of [[1.6, 0.3], [2.1, 0], [1.7, -0.35]]) p.push(["palla", "#7a4d22", [x, 6.9, z], [0.55, 0.6, 0.55]]);
+  return fondi(p);
+}
+function barca(vela) {
+  return fondi([["cubo", "#ffffff", [0, 0.4, 0], [3, 1.2, 8]], ["cono", "#ffffff", [0, 0.4, -5], [3, 2.4, 1.2], [-Math.PI / 2, 0, 0]],
+    ["cubo", "#1f4e8c", [0, -0.1, 0], [3.1, 0.35, 8.1]], ["fusto", "#8a6842", [0, 5, 0], [0.22, 9, 0.22]],
+    ["timpano", vela, [0, 2, 1.9], [0.12, 7, 3.6]], ["timpano", "#ffffff", [0, 1.8, -1.6], [0.12, 5.6, 2.6]]]);
+}
+function rupe() {                                     // montagna vicina: roccia, pascolo in basso e neve in cima
+  const g = new THREE.ConeGeometry(1, 1, 22, 14, true).translate(0, 0.5, 0).toNonIndexed();
+  const pos = g.getAttribute("position"), colori = [], tinta = new THREE.Color();
+  const rumore = (x, y, z) => Math.sin(x * 9 + y * 17) * 0.5 + Math.sin(z * 13 - y * 23) * 0.3 + Math.sin((x - z) * 29 + y * 41) * 0.2;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), n = rumore(x, y, z);
+    const k = 1 + (y < 0.98 ? n * 0.22 : 0);
+    pos.setXYZ(i, x * k, y + n * 0.035 * (y > 0.02 && y < 0.98), z * k);
+    tinta.set(y + n * 0.1 > 0.68 ? "#f4f7fb" : y + n * 0.16 > 0.24 ? (n > 0 ? "#8a8d95" : "#6e727b") : (n > 0 ? "#3f6e42" : "#345c39"));
+    colori.push(tinta.r, tinta.g, tinta.b);
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(colori, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+const MODELLI = {
+  abete: [abete("#1f5c33", "#2a7040"), abete("#27663a", "#347d48"), abete("#1a4d30", "#23603a")],
+  albero: [latifoglia("#3f9447", "#57ab4f", "#347f3d"), latifoglia("#5aa63c", "#77bd46", "#468a34"),
+           latifoglia("#2f7d44", "#459556", "#276b3a"), latifoglia("#4a9a40", "#62b04a", "#3c8437", "#e53935"),
+           latifoglia("#d99a2b", "#e8b53c", "#c27d22")],
+  cipresso: [cipresso()],
+  cespuglio: [cespuglio("#3f8a3c"), cespuglio("#4f9e44", "#f48fb1"), cespuglio("#35763a", "#ffffff")],
+  fiori: [fiori(), fiori()], roccia: [roccia(), roccia()], fieno: [fieno()], recinto: [recinto()], lampione: [lampione()],
+  palazzo: [
+    palazzo({ muro: "#f0b64e", persiana: "#2f6b45", tettoColore: "#b9523a", piani: 4, balconi: true }),
+    palazzo({ muro: "#d9694a", persiana: "#41603f", tettoColore: "#8f3f30", piani: 3, negozio: "#2e7d32" }),
+    palazzo({ muro: "#f0aa9e", persiana: "#7a4a3a", tettoColore: "#a8492f", piani: 4, negozio: "#c62828" }),
+    palazzo({ muro: "#f4e8cd", persiana: "#8a5a36", tettoColore: "#c0603f", piani: 5, balconi: true }),
+    palazzo({ muro: "#9fc2dd", persiana: "#2f5275", tettoColore: "#6d4a45", piani: 3, balconi: true }),
+    palazzo({ muro: "#c9d69a", persiana: "#5d6b34", tettoColore: "#b35a3c", piani: 2, lungo: 11, negozio: "#1565c0" })],
+  cascina: [palazzo({ muro: "#e7c992", persiana: "#6b4a2f", tettoColore: "#a94f36", piani: 2, largo: 9, lungo: 16 })],
+  villa: [palazzo({ muro: "#fbf7ee", persiana: "#1e88e5", tettoColore: "#d0704a", piani: 2, largo: 9, lungo: 11, balconi: true }),
+          palazzo({ muro: "#ffd9b0", persiana: "#2e9e8f", tettoColore: "#c25a3e", piani: 3, largo: 8, lungo: 10, balconi: true }),
+          palazzo({ muro: "#bfe3df", persiana: "#ffffff", tettoColore: "#c96a48", piani: 2, largo: 8, lungo: 12, negozio: "#f57c00" })],
+  chiesa: [chiesa()], chalet: [chalet("#a5713f", "#6e4526"), chalet("#8c5a34", "#563520")],
+  palma: [palmaModello(), palmaModello()],
+  ombrellone: [ombrellone("#e53935", "#1e88e5"), ombrellone("#fbc02d", "#e53935"), ombrellone("#1e88e5", "#fbc02d")],
+  barca: [barca("#fff3d0"), barca("#ef5350"), barca("#42a5f5")],
+  rupe: [rupe()]
+};
+
+// Ogni blocco disegna tutte le copie di un modello in un colpo solo
+const posa = new THREE.Object3D();
+function semina(deposito, nome, punto, giro = Math.random() * 6.3, l = 1, a = l, p = l) {
+  posa.position.set(punto.x, punto.y - 0.15, punto.z);
+  posa.rotation.set(0, giro, 0);
+  posa.scale.set(l, a, p);
+  posa.updateMatrix();
+  const forma = scegli(MODELLI[nome]);
+  if (!deposito.has(forma)) deposito.set(forma, []);
+  deposito.get(forma).push(posa.matrix.clone());
+}
+function raccolto(gruppo, deposito) {
+  const tinta = new THREE.Color();
+  for (const [forma, posizioni] of deposito) {
+    const insieme = new THREE.InstancedMesh(forma, matScenario, posizioni.length);
+    posizioni.forEach((m, i) => {
+      insieme.setMatrixAt(i, m);
+      insieme.setColorAt(i, tinta.setScalar(caso(0.9, 1.08)));      // ogni copia un po' diversa
+    });
+    gruppo.add(insieme);
+  }
+}
+function albero(gruppo, p) {
+  const m = new THREE.Mesh(scegli(MODELLI.abete), matScenario);
+  m.position.set(p.x, p.y - 0.15, p.z);
+  m.scale.setScalar(caso(0.9, 1.4));
+  gruppo.add(m);
+}
+
 function scenario(gruppo, da) {
   const galleriaQui = conGalleria(da);
   if (galleriaQui) galleria(gruppo, punti, (da + 100 + 32) / PASSO, (da + 100 + 168) / PASSO);
-  for (let s = Math.ceil(da / 26) * 26; s < da + BLOCCO && s < distanzaDi(punti.length - 1); s += 26) {
-    const amb = puntoA(s).amb, mezza = puntoA(s).mezza;
-    if (galleriaQui && s > da + 15 && s < da + 185) continue;       // dentro la galleria niente alberi o case
-    if (puntoA(s).svincolo) continue;                              // lì c'è la scenografia dello svincolo
-    if (puntoA(s - 12).ponte || puntoA(s + 24).ponte) continue;   // niente case o alberi nel fiume
+  const d = new Map(), fine = Math.min(da + BLOCCO, distanzaDi(punti.length - 1));
+  for (let s = Math.ceil(da / 9) * 9; s < fine; s += 9) {
+    const qui = puntoA(s), amb = qui.amb, mezza = qui.mezza, passo = Math.round(s / 9);
+    if (galleriaQui && s > da + 15 && s < da + 185) continue;       // dentro la galleria niente
+    if (qui.svincolo) continue;                                    // lì c'è la scenografia dello svincolo
+    if (puntoA(s - 14).ponte || puntoA(s + 16).ponte) continue;   // niente case o alberi nel fiume
     for (const lato of [-1, 1]) {
-      const a = (q, distanza) => inPista(q, lato * (mezza + distanza));
+      const a = (avanti, distanza) => inPista(s + avanti, lato * (mezza + distanza));
+      const verso = -qui.angolo;
       if (amb === "citta") {
-        if (Math.floor(s / 600) % 2 === 0) casa(gruppo, a(s, 14 + Math.random() * 6));
-        else for (let n = 0; n < 2; n++) albero(gruppo, a(s + n * 11, 6 + Math.random() * 35), n ? "#2f7d3c" : "#3f9447");
+        const paese = Math.floor(s / 600) % 2 === 0;
+        if (paese) {
+          if (passo % 2 === 0) semina(d, passo % 44 === 0 && lato > 0 ? "chiesa" : "palazzo", a(0, caso(12, 15)), verso, 1, caso(0.9, 1.15), 1);
+          if (passo % 2 === 1) semina(d, "palazzo", a(0, caso(32, 42)), verso, 1, caso(0.9, 1.3), 1);
+          if (passo % 4 === 1) semina(d, "lampione", a(0, 3.4), verso);
+          if (passo % 2 === 1) semina(d, Math.random() < 0.5 ? "cipresso" : "albero", a(0, caso(6, 8)), undefined, 0.7);
+          semina(d, "cespuglio", a(caso(0, 8), caso(4.5, 6)), undefined, caso(0.6, 1));
+          semina(d, "albero", a(caso(0, 9), caso(52, 66)), undefined, caso(1, 1.5));
+        } else {
+          for (let n = 0; n < 2; n++) semina(d, scegli(["albero", "albero", "albero", "cipresso", "abete"]), a(caso(0, 9), caso(9, 62)), undefined, caso(0.8, 1.4));
+          if (Math.random() < 0.6) semina(d, "cespuglio", a(caso(0, 9), caso(4, 9)), undefined, caso(0.7, 1.2));
+          if (Math.random() < 0.5) semina(d, "fiori", a(caso(0, 9), caso(5, 12)));
+          if (Math.random() < 0.18) semina(d, "fieno", a(caso(0, 9), caso(12, 30)));
+          if (Math.floor(s / 90) % 2 === 0) semina(d, "recinto", inPista(s + 4.5, lato * (mezza + 3.6)), -inPista(s + 4.5).angolo, 1, 1, 1.45);
+          if (passo % 23 === 7 && lato < 0) semina(d, "cascina", a(0, caso(24, 34)), verso);
+        }
       } else if (amb === "montagna") {
-        for (let n = 0; n < 2; n++) albero(gruppo, a(s + n * 13, 4 + Math.random() * 30), n ? "#1f5c33" : "#2b6b3a");
-        const r = a(s + 7, 5 + Math.random() * 4), g = 1 + Math.random() * 2.5;
-        oggetto(gruppo, sasso, "#8b8f96", r.x, r.y + g * 0.4, r.z, g, g, g, s);
-        if (s % 104 === 0) {                                   // cime vicine alla strada
-          const m = a(s, 65 + Math.random() * 30), h = 35 + Math.random() * 35;
-          oggetto(gruppo, chioma, "#77808c", m.x, m.y + h / 2 - 8, m.z, h * 0.7, h, h * 0.7);
-          oggetto(gruppo, chioma, "#ffffff", m.x, m.y + h * 0.85 - 8, m.z, h * 0.21, h * 0.3, h * 0.21);
+        for (let n = 0; n < 3; n++) semina(d, "abete", a(caso(0, 9), n ? caso(9, 55) : caso(4.5, 9)), undefined, caso(0.7, 1.5));
+        if (Math.random() < 0.55) semina(d, "roccia", a(caso(0, 9), caso(4.5, 8)), undefined, caso(0.5, 1.3));
+        if (Math.random() < 0.4) semina(d, "cespuglio", a(caso(0, 9), caso(4, 10)), undefined, caso(0.6, 1));
+        if (Math.random() < 0.35) semina(d, "fiori", a(caso(0, 9), caso(4, 14)));
+        if (passo % 12 === (lato > 0 ? 0 : 6)) semina(d, "chalet", a(0, caso(14, 24)), verso);
+        if (passo % 9 === (lato > 0 ? 2 : 6)) {                     // cime vicine alla strada
+          const alto = caso(35, 65);
+          semina(d, "rupe", inPista(s, lato * (mezza + alto * 0.75 + 30)), undefined, alto * 0.72, alto, alto * 0.72);
         }
-      } else if (lato !== puntoA(s).verso) {                   // mare: verso terra palme e case
-        const p = a(s, 6 + Math.random() * 6), h = 5 + Math.random() * 2;
-        oggetto(gruppo, cubo, "#8a6a42", p.x, p.y + h / 2, p.z, 0.5, h, 0.5);
-        oggetto(gruppo, chioma, "#2f9e55", p.x, p.y + h + 0.4, p.z, 3.2, 1.2, 3.2);
-        if (s % 78 === 0) casa(gruppo, a(s + 13, 24));
-      } else {                                                 // verso il mare ombrelloni e barche
-        const p = a(s + Math.random() * 20, 5 + Math.random() * 9);
-        oggetto(gruppo, cubo, "#dddddd", p.x, p.y + 0.9, p.z, 0.15, 2.2, 0.15);
-        oggetto(gruppo, chioma, ["#e53935", "#fbc02d", "#1e88e5"][s / 26 % 3], p.x, p.y + 2.2, p.z, 1.8, 0.8, 1.8);
-        if (s % 130 === 0) {
-          const b = a(s, 45 + Math.random() * 90);
-          oggetto(gruppo, cubo, "#ffffff", b.x, b.y, b.z, 3, 1.2, 8, -b.angolo);
-          oggetto(gruppo, cono, "#f4f4f4", b.x, b.y + 4, b.z, 2, 6, 0.3);
-        }
+      } else if (lato !== qui.verso) {                             // mare, verso terra
+        if (passo % 2 === 0) semina(d, "palma", a(0, caso(5, 7)), undefined, caso(0.85, 1.1));
+        if (passo % 3 === 0) semina(d, "villa", a(0, caso(16, 24)), verso, 1, caso(0.9, 1.15), 1);
+        if (passo % 3 === 1) semina(d, "villa", a(0, caso(34, 44)), verso);
+        semina(d, "cespuglio", a(caso(0, 9), caso(3.5, 11)), undefined, caso(0.6, 1.1));
+        if (Math.random() < 0.4) semina(d, "fiori", a(caso(0, 9), caso(4, 12)));
+        semina(d, scegli(["cipresso", "albero"]), a(caso(0, 9), caso(48, 64)), undefined, caso(0.9, 1.3));
+      } else {                                                     // mare, verso l'acqua
+        for (let n = 0; n < 2; n++) if (Math.random() < 0.6) semina(d, "ombrellone", a(caso(0, 9), 5 + n * 6 + caso(0, 2)), undefined, caso(0.85, 1.1));
+        if (passo % 11 === 0) semina(d, "palma", a(0, 3.4), undefined, 0.9);
+        if (passo % 9 === 0) semina(d, "barca", a(0, caso(35, 130)), caso(-0.6, 0.6) + verso, caso(0.8, 1.4));
       }
     }
   }
+  raccolto(gruppo, d);
 }
 
 // ---------- Bivio: anteprima delle due strade e cartello ----------
@@ -515,23 +752,16 @@ function galleria(gruppo, elenco, dal, al) {
   }
 }
 function palma(gruppo, q) {
-  const alto = 6 + Math.random() * 2;
-  oggetto(gruppo, tubo, "#8d6a43", q.x, q.y + alto / 2, q.z, 0.5, alto, 0.5);
-  for (let k = 0; k < 7; k++) {
-    const foglia = new THREE.Group(), giro = k / 7 * Math.PI * 2;
-    const lama = new THREE.Mesh(sasso, materiale(k % 2 ? "#2e9e55" : "#248a48"));
-    lama.scale.set(2.1, 0.14, 0.55);
-    lama.position.x = 1.8;
-    lama.rotation.z = -0.3;
-    foglia.add(lama);
-    foglia.position.set(q.x, q.y + alto + 0.4, q.z);
-    foglia.rotation.y = giro;
-    gruppo.add(foglia);
-  }
+  const m = new THREE.Mesh(scegli(MODELLI.palma), matScenario);
+  m.position.set(q.x, q.y - 0.15, q.z);
+  m.rotation.y = Math.random() * 6.3;
+  gruppo.add(m);
 }
 function vetta(gruppo, q, alto) {
-  oggetto(gruppo, chioma, "#6f7885", q.x, q.y + alto / 2 - 6, q.z, alto * 0.62, alto, alto * 0.62);
-  oggetto(gruppo, chioma, "#ffffff", q.x, q.y + alto * 0.85 - 6, q.z, alto * 0.19, alto * 0.3, alto * 0.19);
+  const m = new THREE.Mesh(MODELLI.rupe[0], matScenario);
+  m.position.set(q.x, q.y - 6, q.z);
+  m.scale.set(alto * 0.62, alto, alto * 0.62);
+  gruppo.add(m);
 }
 function scenografia(gruppo, monte, mare) {
   const M = latoMonte, A = -latoMonte;                      // da che parte stanno montagna e mare
@@ -541,8 +771,8 @@ function scenografia(gruppo, monte, mare) {
   // il piede di ogni cima (0,62 volte l'altezza) deve restare fuori dalla galleria
   for (const [d, alto] of [[90, 48], [135, 36], [210, 70], [330, 55]]) vetta(gruppo, su(monte, d, M * (alto * 0.62 + 22)), alto);
   for (let d = 30; d < 440; d += 11) if (d < 58 || d > 144) {
-    albero(gruppo, su(monte, d, M * (10 + Math.random() * 3)), "#1f5c33");
-    albero(gruppo, su(monte, d + 5, M * (16 + Math.random() * 14)), "#2b6b3a");
+    albero(gruppo, su(monte, d, M * (10 + Math.random() * 3)));
+    albero(gruppo, su(monte, d + 5, M * (16 + Math.random() * 14)));
   }
   // mare: arco azzurro, viale di palme e faro
   for (const [raggio, colore, d] of [[9.2, "#ffffff", 70], [8.5, "#1e88e5", 70.6], [9.9, "#1e88e5", 69.4]]) {
@@ -565,7 +795,10 @@ function scenografia(gruppo, monte, mare) {
   }
 }
 function togli(gruppo) {
-  gruppo.traverse(o => { if (o.userData.daLiberare) o.geometry.dispose(); });
+  gruppo.traverse(o => {
+    if (o.userData.daLiberare) o.geometry.dispose();
+    if (o.isInstancedMesh) o.dispose();
+  });
   scena.remove(gruppo);
 }
 function preparaBivio() {
@@ -620,20 +853,114 @@ function svuotaPista() {
   aggiornaPista(0);
 }
 
+// ---------- Cielo, sole, nuvole e catene montuose: seguono l'auto ----------
 const montagne = new THREE.Group();
-const pianura = new THREE.Mesh(new THREE.CircleGeometry(1700, 48).rotateX(-Math.PI / 2), materiale("#5f9a45"));
-pianura.position.y = -55;
+const catene = {};
+{
+  const cielo = new THREE.SphereGeometry(2200, 32, 16), pos = cielo.getAttribute("position"), colori = [];
+  const alto = new THREE.Color("#2f7fd6"), basso = new THREE.Color("#d4ecff"), tinta = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    tinta.copy(basso).lerp(alto, Math.pow(Math.max(0, pos.getY(i) / 2200), 0.55));
+    colori.push(tinta.r, tinta.g, tinta.b);
+  }
+  cielo.setAttribute("color", new THREE.Float32BufferAttribute(colori, 3));
+  montagne.add(new THREE.Mesh(cielo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
+
+  const figura = (lato, altezza, disegna) => {
+    const tela = document.createElement("canvas");
+    tela.width = lato; tela.height = altezza;
+    disegna(tela.getContext("2d"));
+    const t = new THREE.CanvasTexture(tela);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.SpriteMaterial({ map: t, fog: false, depthWrite: false });
+  };
+  const sfuma = (c, x, y, r, dentro, fuori) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, dentro); g.addColorStop(1, fuori);
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  };
+  const disco = new THREE.Sprite(figura(256, 256, c => {
+    sfuma(c, 128, 128, 128, "#fff6c8cc", "#fff6c800");
+    sfuma(c, 128, 128, 46, "#ffffff", "#fff2a8");
+  }));
+  disco.position.set(700, 620, -1700);
+  disco.scale.set(420, 420, 1);
+  montagne.add(disco);
+  const nuvole = [0, 1, 2].map(() => figura(512, 256, c => {
+    for (let i = 0; i < 42; i++) {
+      const x = caso(90, 420), r = caso(22, 62) * (1 - Math.abs(x - 256) / 330);
+      sfuma(c, x, 170 - r * caso(0.4, 1), r, "#ffffffee", "#ffffff00");
+    }
+  }));
+  for (let i = 0; i < 28; i++) {
+    const n = new THREE.Sprite(scegli(nuvole)), a = i / 28 * Math.PI * 2 + caso(-0.1, 0.1), r = caso(1500, 1900), grande = caso(260, 620);
+    n.position.set(Math.sin(a) * r, caso(230, 620), Math.cos(a) * r);
+    n.scale.set(grande, grande * 0.45, 1);
+    montagne.add(n);
+  }
+
+  // Una catena montuosa circolare: la cresta è data da onde sovrapposte
+  const catena = (raggio, spessore, minimo, massimo, tinte, foschia, fase) => {
+    const GIRO = 360, FILE = 10, meta = [[], []], v = [], colori = [], tinta = new THREE.Color(), aria = new THREE.Color("#bcdcf7");
+    const cresta = a => {
+      const n = Math.abs(Math.sin(a * 4 + fase)) * 0.55 + Math.abs(Math.sin(a * 9 + fase * 3)) * 0.3 +
+                Math.abs(Math.sin(a * 17 + fase * 7)) * 0.11 + Math.abs(Math.sin(a * 41 + fase)) * 0.04;
+      return minimo + (massimo - minimo) * Math.pow(Math.max(0, (n - 0.15) / 0.75), 1.3);
+    };
+    const nodo = (i, j) => {
+      const a = i / GIRO * Math.PI * 2, t = j / FILE, pendio = Math.sin(Math.PI * t);
+      const grinza = 1 + 0.09 * Math.sin((i % GIRO) * 1.7 + j * 2.3) * (j > 0 && j < FILE);
+      const r = raggio + (t - 0.5) * spessore;
+      return [Math.sin(a) * r, -58 + (cresta(a) + 58) * Math.min(1, 0.4 + Math.abs(Math.sin(a)) * 2.5) * Math.pow(pendio, 1.4) * grinza, Math.cos(a) * r];
+    };
+    for (let i = 0; i < GIRO; i++) for (let j = 0; j < FILE; j++) {
+      if (i === GIRO / 2 && j === 0) chiudi();
+      for (const tri of [[[i, j], [i + 1, j], [i, j + 1]], [[i + 1, j], [i + 1, j + 1], [i, j + 1]]]) {
+        const p = tri.map(([x, y]) => nodo(x, y)), media = (p[0][1] + p[1][1] + p[2][1]) / 3;
+        const n = Math.sin(Math.floor(i / 3) * 12.9 + j * 78.2) * 0.5;
+        tinta.set(tinte(media / massimo + n * 0.05, n)).lerp(aria, foschia);
+        for (const q of p) { v.push(...q); colori.push(tinta.r, tinta.g, tinta.b); }
+      }
+    }
+    chiudi();
+    return meta;
+
+    function chiudi() {                                  // metà 0: x positive, metà 1: x negative
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(v.splice(0), 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(colori.splice(0), 3));
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
+      montagne.add(m);
+      meta[meta[0].length ? 1 : 0].push(m);
+    }
+  };
+  const lontana = catena(1650, 650, 100, 400, (q, n) => q > 0.6 ? "#ffffff" : q > 0.25 ? (n > 0 ? "#7787a6" : "#66779a") : "#54718a", 0.38, 1.3);
+  const media = catena(1220, 420, 45, 230, (q, n) => q > 0.72 ? "#f4f8fc" : q > 0.34 ? (n > 0 ? "#7d818c" : "#6a6f7c") : (n > 0 ? "#3f6b4c" : "#355e45"), 0.24, 4.1);
+  const vicina = catena(930, 270, 8, 85, (q, n) => n > 0.15 ? "#6da348" : n > -0.2 ? "#4f8a3f" : "#3c7338", 0.14, 2.2);
+  catene.lontana = lontana;
+  catene.media = media;
+  catene.vicina = vicina;
+}
+const pianura = new THREE.Mesh(new THREE.CircleGeometry(1750, 48).rotateX(-Math.PI / 2), materiale("#6a9f55"));
+pianura.position.y = -57;
 montagne.add(pianura);
-for (let i = 0; i < 40; i++) {
-  const a = i / 40 * Math.PI * 2, h = 130 + Math.random() * 170, r = 1300 + Math.random() * 250;
-  const monte = new THREE.Mesh(cono, materiale(i % 2 ? "#6f87a8" : "#57708f", { fog: false }));
-  monte.scale.set(h * 1.5, h, h * 1.5);
-  monte.position.set(Math.sin(a) * r, h / 2 - 60, Math.cos(a) * r);
-  const neve = new THREE.Mesh(cono, materiale("#ffffff", { fog: false }));
-  neve.scale.set(h * 0.4, h * 0.27, h * 0.4);
-  neve.position.set(monte.position.x, h * 0.87 - 59, monte.position.z);
-  montagne.add(monte);
-  if (h > 210) montagne.add(neve);
+// Mezzo disco blu per parte: si accende solo dal lato dove c'è il mare
+const distese = [0, 1].map(k => {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1750, 32, -Math.PI / 2 + k * Math.PI, Math.PI).rotateX(-Math.PI / 2),
+                           new THREE.MeshLambertMaterial({ color: "#2f7fc4" }));
+  m.position.y = -56;
+  m.visible = false;
+  montagne.add(m);
+  return m;
+});
+function orizzonte(s, qui) {
+  let lato = -1;                                         // -1 = niente mare
+  if (qui.amb === "mare") lato = inPista(s, qui.verso * 100).x > inPista(s, 0).x ? 0 : 1;
+  for (const k of [0, 1]) {
+    distese[k].visible = k === lato;
+    for (const m of [...catene.lontana[k], ...catene.media[k], ...catene.vicina[k]]) m.visible = k !== lato;
+  }
 }
 scena.add(montagne);
 
@@ -772,6 +1099,15 @@ function corsiaDi(t) {
   const c = AMBIENTI[puntoA(t.s).amb].corsie;
   return c[t.corsia % c.length];
 }
+const materialeOmbra = (() => {
+  const tela = document.createElement("canvas");
+  tela.width = tela.height = 64;
+  const c = tela.getContext("2d"), g = c.createRadialGradient(32, 32, 6, 32, 32, 32);
+  g.addColorStop(0, "#000000aa"); g.addColorStop(1, "#00000000");
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tela), transparent: true, depthWrite: false });
+})();
+const piattoOmbra = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 function creaTraffico() {
   traffico.forEach(t => scena.remove(t.modello));
   traffico = [];
@@ -779,6 +1115,7 @@ function creaTraffico() {
   for (let n = 0; n < QUANTE; n++) {
     const moto = n % 4 === 3, colore = coloriTraffico[n % coloriTraffico.length];
     const modello = moto ? creaMoto(colore) : creaAuto(colore, n - Math.floor(n / 4));
+    solido(modello, piattoOmbra, materialeOmbra, 0, 0.06, 0, moto ? 1.3 : 3.1, 1, moto ? 2.8 : 5.8);
     scena.add(modello);
     const t = { modello, moto };
     piazza(t);
@@ -1307,6 +1644,9 @@ function aggiorna(istante) {
   camera.fov = 68 + velocita * 0.22 + (nitro > 0 ? 8 : 0);                 // più veloce, più effetto velocità
   camera.updateProjectionMatrix();
   montagne.position.set(qui.x, 0, qui.z);
+  orizzonte(s, puntoA(s));
+  acqua.offset.x = istante / 26000;
+  acqua.offset.y = Math.sin(istante / 2200) * 0.03;
   disegno.render(scena, camera);
 
   document.getElementById("volantino").style.transform = `rotate(${comandi.sterzo * 100}deg)`;
@@ -1355,6 +1695,7 @@ requestAnimationFrame(aggiorna);
 window.lati = () => ({ latoMonte, bivio });
 window.nitroStato = () => ({ scorte, nitro, velocita, boccette: boccette.map(b => [b.s && Math.round(b.s), b.d]) });
 window.aBoccetta = m => { const b = boccette.filter(b => b.s > s).sort((x, y) => x.s - y.s)[0]; s = b.s - m; scarto = b.d; };
+window.peso = () => ({ chiamate: disegno.info.render.calls, triangoli: disegno.info.render.triangles });
 window.mia = () => ({ nome: mia.nome, stato, velocita, galleria: [...Array(30).keys()].filter(i => conGalleria(i * 200 - 100)) });
 window.marce = () => ({ manuale, marcia, velocita });
 window.prova = () => ({ ponte: puntoA(s).ponte, moto: traffico.filter(t => t.moto).length, amb: puntoA(s).amb, bivio, s, residuo, passati, stato, urti, blocchi: blocchi.size, traffico: traffico.length, geometrie: disegno.info.memory.geometries, chiamate: disegno.info.render.calls });
