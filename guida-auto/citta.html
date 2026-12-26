@@ -27,6 +27,7 @@
   #schede p{margin:0 0 8px;color:#cbd3df;font-size:15px}
   #schede dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0 0 8px;text-align:left}
   #schede dd{margin:0;color:#ffb000;letter-spacing:2px}
+  #grandemappa{position:fixed;inset:0;width:100vw;height:100vh;z-index:25;display:none}
   #mappetta{position:fixed;left:12px;bottom:12px;width:min(320px,40vh);height:min(320px,40vh);z-index:10;border:4px solid #fff;border-radius:50%;box-shadow:0 4px 14px #0006}
   #consegna{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:12;display:none;pointer-events:none;padding:8px 22px;border-radius:14px;border:4px solid #fff;color:#fff;font-size:24px;font-weight:800;white-space:nowrap;text-align:center}
   #consegna.ritiro{background:#c26a00}#consegna.consegna{background:#1b7f3b}
@@ -66,6 +67,7 @@
 <div id="gara" class="riquadro"></div>
 <div id="consegna"><span id="freccia">⬆</span> <span id="cosa"></span><small id="dove"></small></div>
 <canvas id="mappetta" width="320" height="320"></canvas>
+<canvas id="grandemappa"></canvas>
 <div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<div id="cambio"></div><a href="./">← Scelta</a></div>
 <div id="avviso"></div>
 <div id="garage"><h1>Scegli la tua auto</h1>
@@ -545,6 +547,22 @@ function aggiungiOstacolo(o) {
       if ((vicina(c.x, c.z)?.margine ?? 99) > 1) metti("lampione", c.x, c.z, Math.atan2(p.tx, p.tz));
     }
   }
+  // arredo sui marciapiedi (panchine, fermate, tavolini) e alberi dei viali
+  for (const e of strade.filter(e => e.tipo === "citta" && e.nome !== "Svincolo" && !e.ponte)) {
+    for (let s = 27, lato = -1; s < e.lungo - 18; s += 34, lato = -lato) {
+      const p = punto(e, s), c = spostato(p, lato * (e.mezza + 4.2)), v = vicina(c.x, c.z);
+      if ((v?.margine ?? 99) > 2.5 && Math.abs(c.z - FIUME) > 22 && libero(c.x, c.z, 0.6))
+        metti(sorte() < 0.7 ? "arredo" : "albero", c.x, c.z, Math.atan2(p.tx, p.tz) + (lato > 0 ? Math.PI : 0), sorte() < 0.7 ? 1 : 0.75);
+    }
+  }
+  for (const n of [vaA, vaB, sella, passo]) for (let k = 0, fatte = 0; k < 60 && fatte < 7; k++) {
+    const a = sorte() * 6.28, r = 30 + sorte() * 50, x = nodi[n].x + Math.cos(a) * r, z = nodi[n].z + Math.sin(a) * r;
+    if ((vicina(x, z)?.margine ?? 99) > 4 && libero(x, z, 2)) { metti("mucca", x, z, sorte() * 6.28); fatte++; }
+  }
+  for (const cx of spiagge) {
+    for (const dx of [-170, 40, 210]) { const x = cx + dx, z = costa(x) - 36; if ((vicina(x, z)?.margine ?? 99) > 5) metti("chiosco", x, z, Math.PI / 2 * 3, 1); }
+    const x = cx + 300; metti("faro", x, costa(x) - 8, 0, 1);
+  }
   for (const ox of CITTA) { const p = curva(3.5 * L, 2.5 * L, ox); metti("chiesa", p.x, p.z, Math.PI / 2); }
   // aiuole al centro delle rotonde
   for (const c of centri) {
@@ -713,30 +731,65 @@ function lancia(c, ax, az) {
 }
 
 // ---------- Persone sui marciapiedi: con il cane, in famiglia, col passeggino ----------
-function sagomaPersona(x, z, alta, maglia, capelli) {
-  const k = alta;
-  return [["cubo", "#26344f", [x - 0.14 * k, 0.4 * k, z], [0.2 * k, 0.8 * k, 0.24 * k]], ["cubo", "#26344f", [x + 0.14 * k, 0.4 * k, z], [0.2 * k, 0.8 * k, 0.24 * k]],
-    ["cubo", maglia, [x, 1.18 * k, z], [0.66 * k, 0.78 * k, 0.38 * k]], ["cubo", maglia, [x - 0.42 * k, 1.2 * k, z], [0.16 * k, 0.66 * k, 0.2 * k]], ["cubo", maglia, [x + 0.42 * k, 1.2 * k, z], [0.16 * k, 0.66 * k, 0.2 * k]],
-    ["palla", "#e8b48c", [x, 1.82 * k, z], [0.48 * k, 0.52 * k, 0.48 * k]], ["palla", capelli, [x, 2.0 * k, z + 0.04 * k], [0.52 * k, 0.3 * k, 0.52 * k]]];
+// Persone: gambe e braccia in due posizioni, così camminano davvero (davanti = -z)
+function sagomaPersona(x, z, alta, maglia, capelli, { passo = 1, pelle = "#e8b48c", gambe = "#2b3a5c", gonna, lunghi, zaino, borsa } = {}) {
+  const k = alta, p = [];
+  const P = (forma, colore, px, py, pz, l, h, f, giro) => p.push([forma, colore, [x + px * k, py * k, z + pz * k], [l * k, h * k, f * k], giro]);
+  // un arto che oscilla attorno al suo attacco in alto
+  const arto = (forma, colore, px, py, a, lungo, grosso, da = 0) => P(forma, colore, px, py - Math.cos(a) * (da + lungo / 2), -Math.sin(a) * (da + lungo / 2), grosso, lungo, grosso, [a, 0, 0]);
+  for (const lato of [-1, 1]) {
+    const a = 0.38 * passo * lato;
+    arto("fusto", gonna ? pelle : gambe, lato * 0.13, 0.92, a, 0.84, 0.24);
+    P("cubo", "#2a2320", lato * 0.13, 0.92 - Math.cos(a) * 0.87, -Math.sin(a) * 0.87 - 0.05, 0.16, 0.1, 0.3);
+    arto("tondo", maglia, lato * 0.37, 1.5, -a, 0.34, 0.15);
+    arto("tondo", pelle, lato * 0.37, 1.5, -a, 0.3, 0.11, 0.33);
+    arto("palla", pelle, lato * 0.37, 1.5, -a, 0.13, 0.12, 0.6);
+    P("palla", maglia, lato * 0.31, 1.48, 0, 0.23, 0.22, 0.26);
+  }
+  if (gonna) P("fusto", gonna, 0, 0.82, 0, 0.62, 0.46, 0.46);
+  else P("tondo", gambe, 0, 0.93, 0, 0.42, 0.18, 0.28);
+  P("fusto", maglia, 0, 1.28, 0, 0.62, 0.56, 0.38, [Math.PI, 0, 0]);
+  P("tondo", "#3a2d26", 0, 1.0, 0, 0.43, 0.06, 0.29);
+  P("tondo", pelle, 0, 1.6, 0, 0.13, 0.12, 0.13);
+  P("palla", pelle, 0, 1.79, 0, 0.36, 0.42, 0.36);
+  P("palla", capelli, 0, 1.91, 0.04, 0.42, 0.28, 0.42);
+  P("palla", capelli, 0, 1.8, 0.1, 0.38, 0.36, 0.24);
+  if (lunghi) P("cubo", capelli, 0, 1.64, 0.14, 0.36, 0.4, 0.1);
+  for (const lato of [-1, 1]) { P("cubo", "#2b1d14", lato * 0.07, 1.82, -0.175, 0.045, 0.035, 0.02); P("palla", pelle, lato * 0.18, 1.78, 0, 0.06, 0.1, 0.08); }
+  P("cubo", pelle, 0, 1.75, -0.18, 0.045, 0.08, 0.05);
+  P("cubo", "#a5524a", 0, 1.68, -0.165, 0.1, 0.025, 0.02);
+  if (zaino) { P("cubo", zaino, 0, 1.3, 0.28, 0.4, 0.46, 0.2); P("palla", zaino, 0, 1.5, 0.28, 0.4, 0.18, 0.2); }
+  if (borsa) P("cubo", borsa, 0.46, 0.82, -0.02, 0.1, 0.24, 0.3);
+  return p;
 }
-const sagomaCane = (x, z, pelo) => [["cubo", pelo, [x, 0.5, z], [0.34, 0.34, 0.8]], ["cubo", pelo, [x, 0.8, z - 0.48], [0.32, 0.32, 0.34]], ["cubo", "#222222", [x, 0.76, z - 0.69], [0.16, 0.14, 0.12]],
-  ["cubo", pelo, [x, 0.72, z + 0.45], [0.1, 0.36, 0.1], [0.5, 0, 0]], ...[-0.12, 0.12].flatMap(dx => [-0.28, 0.28].map(dz => ["cubo", pelo, [x + dx, 0.17, z + dz], [0.1, 0.34, 0.1]]))];
-const sagomaPasseggino = (x, z, colore) => [["cubo", colore, [x, 0.85, z], [0.6, 0.38, 0.85]], ["palla", colore, [x, 1.14, z + 0.18], [0.66, 0.6, 0.55]], ["palla", "#e8b48c", [x, 1.12, z - 0.12], [0.26, 0.26, 0.26]],
-  ["cubo", "#555555", [x, 1.05, z + 0.62], [0.55, 0.07, 0.07]], ["cubo", "#555555", [x, 0.55, z], [0.08, 0.5, 0.08]], ...[-0.3, 0.3].flatMap(dx => [-0.32, 0.32].map(dz => ["palla", "#15171a", [x + dx, 0.22, z + dz], [0.12, 0.44, 0.44]]))];
-const GRUPPI = [
-  [...sagomaPersona(-0.4, 0, 1, "#d32f2f", "#3e2723"), ...sagomaCane(0.55, -0.4, "#a1662f")],
-  [...sagomaPersona(-0.4, 0, 0.95, "#00897b", "#f9a825"), ...sagomaCane(0.55, -0.5, "#f1ede4")],
-  [...sagomaPersona(-0.8, 0, 1, "#1565c0", "#212121"), ...sagomaPersona(0.8, 0, 0.93, "#ec407a", "#6d4c41"), ...sagomaPersona(0, -0.1, 0.62, "#fdd835", "#8d6e63")],
-  [...sagomaPersona(-0.7, 0, 1, "#6a1b9a", "#5d4037"), ...sagomaPersona(0, -0.2, 0.55, "#43a047", "#212121"), ...sagomaPersona(0.6, -0.1, 0.68, "#fb8c00", "#f9a825"), ...sagomaCane(1.2, -0.5, "#3b3b3b")],
-  [...sagomaPersona(0, 0.8, 1, "#ef6c00", "#4e342e"), ...sagomaPasseggino(0, -0.2, "#c62828")],
-  [...sagomaPersona(-0.35, 0.8, 0.96, "#3949ab", "#bf360c"), ...sagomaPasseggino(-0.35, -0.2, "#00838f"), ...sagomaPersona(0.55, 0.5, 0.65, "#e91e63", "#212121")]
-].map(parti => fondi(parti));
+function sagomaCane(x, z, pelo, passo) {
+  return [["palla", pelo, [x, 0.52, z], [0.4, 0.4, 0.9]], ["palla", pelo, [x, 0.6, z - 0.28], [0.34, 0.4, 0.4]], ["palla", pelo, [x, 0.84, z - 0.52], [0.34, 0.32, 0.34]],
+    ["cubo", pelo, [x, 0.78, z - 0.72], [0.15, 0.13, 0.2]], ["palla", "#1c1c1c", [x, 0.81, z - 0.82], [0.08, 0.07, 0.07]],
+    ...[-1, 1].flatMap(l => [["cono", "#5a3a24", [x + l * 0.12, 1.02, z - 0.48], [0.13, 0.2, 0.1]], ["cubo", "#111111", [x + l * 0.08, 0.89, z - 0.68], [0.04, 0.04, 0.02]]]),
+    ["tondo", "#c62828", [x, 0.72, z - 0.4], [0.3, 0.07, 0.3], [0.5, 0, 0]], ["fusto", pelo, [x, 0.74, z + 0.5], [0.1, 0.38, 0.1], [0.7, 0, passo * 0.3]],
+    ...[-1, 1].flatMap(l => [-1, 1].map(d => { const a = 0.4 * passo * l * d; return ["fusto", pelo, [x + l * 0.13, 0.22, z + d * 0.28 - Math.sin(a) * 0.2], [0.13, 0.46, 0.13], [a, 0, 0]]; }))];
+}
+const sagomaPasseggino = (x, z, colore) => [["cubo", colore, [x, 0.82, z], [0.56, 0.3, 0.8]], ["palla", colore, [x, 0.82, z], [0.62, 0.44, 0.86]], ["palla", colore, [x, 1.12, z + 0.2], [0.66, 0.6, 0.52]],
+  ["palla", "#e8b48c", [x, 1.08, z - 0.14], [0.26, 0.26, 0.26]], ["palla", "#ffffff", [x, 0.98, z - 0.3], [0.4, 0.18, 0.3]],
+  ["tondo", "#555555", [x, 1.04, z + 0.62], [0.06, 0.6, 0.06], [0, 0, Math.PI / 2]],
+  ...[-0.24, 0.24].map(dx => ["tondo", "#555555", [x + dx, 0.88, z + 0.5], [0.05, 0.42, 0.05], [0.7, 0, 0]]),
+  ...[-0.3, 0.3].flatMap(dx => [-0.32, 0.32].flatMap(dz => [["tondo", "#15171a", [x + dx, 0.21, z + dz], [0.4, 0.09, 0.4], [0, 0, Math.PI / 2]], ["tondo", "#c9ced6", [x + dx * 1.04, 0.21, z + dz], [0.18, 0.1, 0.18], [0, 0, Math.PI / 2]],
+    ["tondo", "#555555", [x + dx * 0.8, 0.45, z + dz * 0.8], [0.05, 0.46, 0.05]]]))];
+const SCENE = [
+  n => [...sagomaPersona(-0.4, 0, 1, "#d32f2f", "#3e2723", { passo: n }), ...sagomaCane(0.55, -0.4, "#a1662f", n)],
+  n => [...sagomaPersona(-0.4, 0, 0.95, "#00897b", "#d9a441", { passo: n, gonna: "#37474f", lunghi: true, borsa: "#6d4c41" }), ...sagomaCane(0.55, -0.5, "#e9e2d0", -n)],
+  n => [...sagomaPersona(-0.8, 0, 1.02, "#1565c0", "#212121", { passo: n, gambe: "#555b66" }), ...sagomaPersona(0.8, 0, 0.93, "#ec407a", "#6d4c41", { passo: -n, gonna: "#4a2f6b", lunghi: true }), ...sagomaPersona(0, -0.1, 0.62, "#fdd835", "#8d6e63", { passo: n, zaino: "#e53935" })],
+  n => [...sagomaPersona(-0.7, 0, 1, "#6a1b9a", "#5d4037", { passo: n, pelle: "#8d5a3b" }), ...sagomaPersona(0, -0.2, 0.55, "#43a047", "#212121", { passo: -n, pelle: "#8d5a3b", zaino: "#1e88e5" }), ...sagomaPersona(0.6, -0.1, 0.68, "#fb8c00", "#b5651d", { passo: n, gonna: "#c2185b", lunghi: true }), ...sagomaCane(1.2, -0.5, "#3b3b3b", n)],
+  n => [...sagomaPersona(0, 0.95, 1, "#ef6c00", "#4e342e", { passo: n, gambe: "#4e5d46" }), ...sagomaPasseggino(0, -0.1, "#c62828")],
+  n => [...sagomaPersona(-0.35, 0.95, 0.96, "#3949ab", "#bf360c", { passo: n, lunghi: true, borsa: "#212121" }), ...sagomaPasseggino(-0.35, -0.1, "#00838f"), ...sagomaPersona(0.55, 0.5, 0.65, "#e91e63", "#212121", { passo: -n, zaino: "#fbc02d" })]
+];
+const GRUPPI = SCENE.map(scena => [fondi(scena(1)), fondi(scena(-1))]);   // le due fasi del passo
 const VIE_PEDONI = strade.filter(e => e.tipo === "citta" && !ponteSu(e) && e.nome !== "Svincolo");
 const pedoni = Array.from({ length: 56 }, (_, n) => {
-  const modello = new THREE.Mesh(GRUPPI[n % GRUPPI.length], matScenario);
+  const modello = new THREE.Mesh(GRUPPI[n % GRUPPI.length][0], matScenario);
   modello.scale.setScalar(1.15);
   scena.add(modello);
-  return { modello, e: null, s: 0, verso: 1, lato: 1, scanso: 0, direzione: 0 };
+  return { modello, fasi: GRUPPI[n % GRUPPI.length], e: null, s: 0, verso: 1, lato: 1, scanso: 0, direzione: 0 };
 });
 function postoPedone(p) {
   const q = punto(p.e, p.s), fuori = p.e.mezza + 2.1 + Math.min(1, p.scanso) * 2.4;
@@ -759,6 +812,7 @@ function muoviPedoni(durata, corre) {
   for (const p of pedoni) {
     if (stato === "negozio") break;
     p.s += p.verso * 1.3 * durata;
+    p.modello.geometry = p.fasi[Math.floor(p.s * 1.6) & 1];
     if (p.s > p.e.lungo - 6 || p.s < 6) {           // in fondo alla via: attraversa e continua da un'altra parte
       const n = p.verso > 0 ? p.e.b : p.e.a, scelte = nodi[n].vie.filter(e => e !== p.e && VIE_PEDONI.includes(e));
       if (scelte.length) {
@@ -1058,6 +1112,67 @@ function disegnaMappa() {
   tela.beginPath(); tela.moveTo(R, R - 13); tela.lineTo(R + 10, R + 11); tela.lineTo(R, R + 5); tela.lineTo(R - 10, R + 11); tela.closePath();
   tela.fill(); tela.stroke();
 }
+
+// ---------- Mappa intera: L3 sul volante, G sulla tastiera. Il gioco resta fermo ----------
+const grandeTela = document.getElementById("grandemappa");
+let mappaAperta = false;
+function mappaIntera(apri = !mappaAperta) {
+  mappaAperta = apri;
+  grandeTela.style.display = apri ? "block" : "none";
+  if (apri) disegnaTutta();
+}
+function disegnaTutta() {
+  const L0 = innerWidth, H0 = innerHeight, d = devicePixelRatio || 1;
+  grandeTela.width = L0 * d; grandeTela.height = H0 * d;
+  const t = grandeTela.getContext("2d");
+  t.scale(d, d);
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const e of strade) for (const p of e.punti) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+  x0 -= 60; x1 += 60; z0 -= 60; z1 = Math.max(z1 + 60, 1240);
+  const scala = Math.min((L0 - 20) / (x1 - x0), (H0 - 90) / (z1 - z0));
+  const X = v => L0 / 2 + (v - (x0 + x1) / 2) * scala, Z = v => H0 / 2 + 20 + (v - (z0 + z1) / 2) * scala;
+  t.fillStyle = "#0d1117"; t.fillRect(0, 0, L0, H0);
+  t.fillStyle = "#5f8f4e"; t.fillRect(X(x0), Z(z0), (x1 - x0) * scala, (z1 - z0) * scala);
+  t.lineCap = "round"; t.lineJoin = "round";
+  const linea = (punti, colore, largo) => {
+    t.strokeStyle = colore; t.lineWidth = largo; t.beginPath();
+    punti.forEach((p, n) => n ? t.lineTo(X(p.x), Z(p.z)) : t.moveTo(X(p.x), Z(p.z)));
+    t.stroke();
+  };
+  t.fillStyle = "#a9d3f5";
+  t.fillRect(X(x0), Z(FIUME - 16), (x1 - x0) * scala, 32 * scala);
+  t.beginPath(); t.moveTo(X(x0), Z(z1));
+  for (let v = x0; v <= x1; v += 40) t.lineTo(X(v), Z(costa(v)));
+  t.lineTo(X(x1), Z(costa(x1))); t.lineTo(X(x1), Z(z1)); t.fill();
+  for (const e of strade) linea(e.punti, e.tipo === "auto" ? "#ffb300" : e.tipo === "monte" ? "#e6cfa0" : "#f0f0f0", e.tipo === "auto" ? Math.max(3, 16 * scala) : Math.max(1.5, 9 * scala));
+  for (const a of ZTL) {
+    t.fillStyle = "#ff174455"; t.strokeStyle = "#d50000"; t.lineWidth = 2;
+    t.beginPath(); t.arc(X(a.x), Z(a.z), a.r * scala, 0, 7); t.fill(); t.stroke();
+  }
+  if (percorsoMeta) {
+    const traccia = [{ x, z }, ...percorsoMeta.punti.slice(1)];
+    linea(traccia, "#ffffff", 8); linea(traccia, "#1a73e8", 5);
+  }
+  const scritta = (testo, px, py, corpo = 15) => {
+    t.font = `800 ${corpo}px system-ui`; t.textAlign = "center"; t.textBaseline = "middle";
+    t.lineWidth = 4; t.strokeStyle = "#000b"; t.strokeText(testo, px, py);
+    t.fillStyle = "#fff"; t.fillText(testo, px, py);
+  };
+  const mezzoVia = nome => { const tutti = strade.filter(e => e.nome === nome).flatMap(e => e.punti); return tutti[Math.floor(tutti.length / 2)]; };
+  for (const [testo, via] of [["⛰️ Monte Rosa", "Autostrada del Monte Rosa"], ["⛰️ Sempione", "Autostrada del Sempione"],
+                              ["Aut. dei Laghi", "Autostrada dei Laghi"], ["🏖️ Autostrada del Sole", "Autostrada del Sole"], ["🏖️ Azzurra", "Autostrada Azzurra"]]) {
+    const p = mezzoVia(via);
+    if (p) scritta(testo, X(p.x), Z(p.z), 13);
+  }
+  CITTA.forEach((ox, n) => scritta(`🏙️ CITTÀ ${n + 1}`, X(ox + 3.5 * L), Z(3.5 * L), 18));
+  scritta("MARE", X((x0 + x1) / 2), Z(1205), 18);
+  t.font = "26px system-ui"; t.fillText(pacco ? "🏁" : "📦", X(meta.x), Z(meta.z));
+  t.save(); t.translate(X(x), Z(z)); t.rotate(angolo);
+  t.fillStyle = "#d92b2b"; t.strokeStyle = "#fff"; t.lineWidth = 3;
+  t.beginPath(); t.moveTo(0, -15); t.lineTo(11, 12); t.lineTo(0, 6); t.lineTo(-11, 12); t.closePath(); t.fill(); t.stroke(); t.restore();
+  scritta("MAPPA · gioco in pausa · L3 per chiudere (tastiera: G)", L0 / 2, 22, 16);
+}
+addEventListener("resize", () => { if (mappaAperta) disegnaTutta(); });
 
 // ---------- Scelta, giocatore, partenza ----------
 // ---------- Negozio: i punti guadagnati si spendono qui (tasto R3 del volante, B sulla tastiera) ----------
@@ -1557,11 +1672,12 @@ function leggiComandi() {
     gas = Math.max(gas, volante.buttons[7].value);
     freno = Math.max(freno, volante.buttons[6].value);
   }
-  for (const [n, tasto, azione] of [[0, "h", saluta], [9, "r", () => stato === "corsa" ? fine() : nuovaGara()], [8, "v", apriScelta], [3, "t", visuale], [11, "b", apriNegozio], [4, "z", molla], [5, "a", decolla],
+  for (const [n, tasto, azione] of [[0, "h", saluta], [9, "r", () => stato === "corsa" ? fine() : nuovaGara()], [8, "v", apriScelta], [3, "t", visuale], [11, "b", apriNegozio], [4, "z", molla], [5, "a", decolla], [10, "g", () => mappaIntera()],
                                     [12, "m1", () => grande = true], [13, "m2", () => grande = false]]) {
     const premuto = !!volante?.buttons[n]?.pressed || !!tastiera[tasto] || (n === 12 && !!tastiera["+"]) || (n === 13 && !!tastiera["-"]);
     if (premuto && !premutiPrima[n]) {
-      if (!inMenu() || n === 11) azione();
+      if (mappaAperta) { if (n === 10) azione(); }
+      else if (!inMenu() || (n === 11)) azione();
       else if (stato === "scelta" && (n === 5 || n === 4)) evidenzia(scelta + (n === 5 ? 1 : -1));
     }
     premutiPrima[n] = premuto;
@@ -1577,6 +1693,11 @@ function aggiorna(istante) {
   const durata = Math.max(0, Math.min((istante - istantePrima) / 1000, 0.05));
   istantePrima = istante;
   const comandi = leggiComandi();
+  if (mappaAperta) {                               // mappa intera aperta: tutto fermo
+    suoniGuida(0, 0, 0, false);
+    requestAnimationFrame(aggiorna);
+    return;
+  }
   if (stato === "fine") {
     finita += durata;
     if (finita > 2) mostraRisultati();
@@ -1792,6 +1913,7 @@ window.allaMeta = () => { x = meta.x; z = meta.z; };
 window.suolo = () => ({ tipo: terreno(x, z), libero: percorribile(x, z), quota: quota(x, z) });
 window.scadi = () => fine();
 window.faville = () => faville.length;
+window.intera = v => mappaIntera(v);
 window.festa = () => { cassa.livelli.fuochi = 1; fuochi(); };
 window.ztlProva = () => { const e = strade.find(e => e.tipo === "citta" && e.lungo > 60 && [0.2, 0.8].every(k => { const p = punto(e, e.lungo * k); return inZtl(p.x, p.z); })), p = punto(e, e.lungo * 0.15); return [p.x, p.z, Math.atan2(p.tx, -p.tz)]; };
 window.pedoneProva = () => { const p = pedoni[4], m = p.modello.position, a = p.direzione; return [m.x - Math.sin(a) * 9, m.z + Math.cos(a) * 9, a]; };

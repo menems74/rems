@@ -122,6 +122,11 @@ function palazzo({ muro, persiana, tettoColore, piani, largo = 10, lungo = 14, n
     }
     for (const z of [-lungo / 2, lungo / 2]) for (let x = -largo / 2 + 2.3; x <= largo / 2 - 2; x += 2.9) finestra(p, x, y, z, "z", persiana, false);
   }
+  for (let piano = 1; piano < piani; piano++) p.push(["cubo", "#e6ded0", [0, 0.55 + piano * 3, 0], [largo + 0.18, 0.14, lungo + 0.18]]);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) p.push(["cubo", "#ece5d8", [x * largo / 2, H / 2 + 0.4, z * lungo / 2], [0.35, H - 0.8, 0.35]]);
+  for (const x of [-1, 1]) p.push(["cubo", muro, [x * largo * 0.3, H + 1.45, -lungo * 0.1], [1.3, 1.1, 1.4]],
+    ["cubo", "#3f6788", [x * (largo * 0.3 + 0.67), H + 1.45, -lungo * 0.1], [0.05, 0.75, 0.9]], ["cubo", tettoColore, [x * largo * 0.3, H + 2.08, -lungo * 0.1], [1.7, 0.18, 1.7]]);
+  p.push(["cubo", "#4a4f58", [0, H + 4, lungo * 0.1], [0.08, 1.8, 0.08]], ["cubo", "#4a4f58", [0, H + 4.7, lungo * 0.1], [0.9, 0.07, 0.07]], ["cubo", "#4a4f58", [0, H + 4.35, lungo * 0.1], [0.65, 0.07, 0.07]]);
   for (const x of [-largo / 2, largo / 2]) {
     const d = Math.sign(x);
     if (negozio) {
@@ -200,7 +205,30 @@ const secco = () => fondi(Array.from({ length: 14 }, (_, i) => ["cubo", i % 2 ? 
 const torrione = () => fondi([ombra(16), ["fusto", "#a8522f", [0, 4, 0], [15, 8, 13], [0, 0, 0], 0.08], ["tondo", "#d9824a", [0, 9, 0], [9.5, 2, 8.5], [0, 0.4, 0], 0.08],
   ["fusto", "#b85c34", [0.4, 13, 0], [9, 6, 8], [0, 1, 0], 0.08], ["tondo", "#e39a5c", [0.4, 16.4, 0], [6.8, 0.9, 6.2]]]);
 
+// Arredo dei marciapiedi (il fronte guarda +x)
+const panchina = () => fondi([ombra(2.6), ...[-0.8, 0.8].map(z => ["cubo", "#3d434b", [0, 0.28, z], [0.5, 0.55, 0.1]]),
+  ["cubo", "#a5713f", [0, 0.58, 0], [0.6, 0.1, 2]], ["cubo", "#a5713f", [-0.3, 1.0, 0], [0.1, 0.45, 2]],
+  ["tondo", "#2f6b45", [0, 0.55, 1.7], [0.6, 1.1, 0.6]], ["tondo", "#1d4a2f", [0, 1.13, 1.7], [0.68, 0.1, 0.68]],
+  ["cubo", "#b9735a", [0, 0.35, -1.9], [0.8, 0.7, 0.8]], ["palla", "#3f8a3c", [0, 0.95, -1.9], [0.95, 0.8, 0.95], [0, 0, 0], 0.18],
+  ...[0, 1, 2, 3].map(i => ["sasso", ["#ff5252", "#ffd54f"][i % 2], [Math.cos(i * 1.6) * 0.35, 1.25, -1.9 + Math.sin(i * 1.6) * 0.35], [0.22, 0.22, 0.22]])]);
+const fermata = () => fondi([ombra(3.6), ...[-1.5, 1.5].map(z => ["tondo", "#5b626b", [-0.4, 1.25, z], [0.12, 2.5, 0.12]]),
+  ["cubo", "#9fd3ec", [-0.45, 1.35, 0], [0.06, 1.7, 2.9]], ["cubo", "#e53935", [0, 2.56, 0], [1.3, 0.14, 3.4]],
+  ["cubo", "#a5713f", [-0.15, 0.55, 0], [0.45, 0.1, 2.4]], ["tondo", "#5b626b", [0.3, 1.3, 2.3], [0.1, 2.6, 0.1]], ["tondo", "#1e63d0", [0.3, 2.7, 2.3], [0.7, 0.08, 0.7], [0, 0, Math.PI / 2]]]);
+const dehors = () => fondi([ombra(4), ...[-1.3, 1.3].flatMap((z, n) => [
+  ["tondo", "#dddddd", [0, 0.4, z], [0.1, 0.8, 0.1]], ["tondo", "#f4f1ea", [0, 0.82, z], [0.95, 0.07, 0.95]],
+  ["tondo", "#eeeeee", [0, 1.5, z], [0.07, 1.4, 0.07]], ["cono", n ? "#1e88e5" : "#e53935", [0, 2.35, z], [2.2, 0.6, 2.2]],
+  ...[-0.75, 0.75].flatMap(dz => [["cubo", "#8a5a36", [0, 0.45, z + dz], [0.45, 0.08, 0.45]], ["cubo", "#8a5a36", [0, 0.75, z + dz * 1.3], [0.45, 0.55, 0.07]], ["cubo", "#3d434b", [0, 0.22, z + dz], [0.3, 0.44, 0.3]]])])]);
+const mucca = macchia => fondi([ombra(3), ["cubo", "#f4f1ea", [0, 1.05, 0], [0.9, 0.9, 1.8]], ["cubo", macchia, [0.02, 1.2, 0.35], [0.93, 0.5, 0.6]],
+  ["cubo", macchia, [-0.02, 0.95, -0.5], [0.93, 0.45, 0.4]], ["cubo", "#f4f1ea", [0, 1.45, -1.15], [0.55, 0.55, 0.65]], ["cubo", "#e8a9a0", [0, 1.3, -1.5], [0.45, 0.28, 0.14]],
+  ...[-1, 1].flatMap(l => [["cono", "#d9c9a0", [l * 0.2, 1.85, -1.1], [0.14, 0.3, 0.14]], ["cubo", macchia, [l * 0.38, 1.65, -1.05], [0.24, 0.12, 0.1]],
+    ...[-0.65, 0.65].map(z => ["cubo", "#e8e4da", [l * 0.3, 0.32, z], [0.2, 0.65, 0.2]])])]);
+const chiosco = tenda => fondi([ombra(7), ["cubo", "#f4e8cd", [0, 1.3, 0], [3.4, 2.6, 4]], ["cubo", "#6b3f2a", [1.75, 1.1, 0], [0.3, 0.14, 3.6]],
+  ["cubo", "#33475c", [1.72, 1.75, 0], [0.06, 1.1, 3.2]], ["timpano", tenda, [0, 2.6, 0], [4.6, 1.3, 4.8]],
+  ...[0, 1, 2, 3, 4, 5, 6].map(i => ["cubo", i % 2 ? "#ffffff" : tenda, [2.3, 2.45, -1.8 + i * 0.6], [1.2, 0.1, 0.6], [0, 0, -0.3]])]);
+const faro = () => fondi([ombra(10), ...[0, 1, 2, 3, 4].map(i => ["tondo", i % 2 ? "#d32f2f" : "#f7f3ea", [0, 2 + i * 4, 0], [5 - i * 0.45, 4, 5 - i * 0.45]]),
+  ["tondo", "#3d434b", [0, 20.3, 0], [4, 0.5, 4]], ["tondo", "#ffe27a", [0, 21.4, 0], [2.4, 1.8, 2.4]], ["cono", "#d32f2f", [0, 23.2, 0], [3.4, 1.9, 3.4]]]);
 const MODELLI = {
+  arredo: [panchina(), fermata(), dehors()], mucca: [mucca("#2b2b2b"), mucca("#8a5030")], chiosco: [chiosco("#e53935"), chiosco("#1e88e5")], faro: [faro()],
   cactus: [cactus(2), cactus(1), cactus(0)], pietra: [pietra(), pietra()], secco: [secco()], torrione: [torrione(), torrione()],
   abete: [abete("#1f5c33", "#2a7040"), abete("#27663a", "#347d48"), abete("#1a4d30", "#23603a")],
   albero: [latifoglia("#3f9447", "#57ab4f", "#347f3d"), latifoglia("#5aa63c", "#77bd46", "#468a34"),
