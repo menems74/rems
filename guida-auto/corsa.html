@@ -15,6 +15,7 @@
   #avanzamento{height:100%;width:0;background:#ffb000}
   #cruscotto{right:12px;bottom:12px;text-align:right}
   #velocita{font-size:56px;font-weight:800}
+  #cambio{font-size:22px;font-weight:800;color:#ffb000}
   #avviso{position:fixed;top:24%;left:0;right:0;z-index:20;text-align:center;font-size:56px;font-weight:800;color:#fff;text-shadow:0 3px 8px #000;pointer-events:none;white-space:pre-line}
   #abitacolo{position:fixed;left:0;bottom:0;width:100%;height:30vh;z-index:4;pointer-events:none}
   #volantino{position:fixed;z-index:6;left:50%;bottom:-17vh;width:36vh;margin-left:-18vh;pointer-events:none}
@@ -42,7 +43,7 @@
 </svg>
 <div id="gara" class="riquadro"></div>
 <div id="tempo" class="riquadro"><div id="cronometro">0.0</div><div id="barra"><div id="avanzamento"></div></div></div>
-<div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<br><a href="./">← Scelta</a></div>
+<div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<div id="cambio"></div><a href="./">← Scelta</a></div>
 <div id="avviso"></div>
 <div id="sceltaBivio"><span id="latoMonte">⬅ ⛰️ MONTAGNA</span><span id="metriBivio"></span><span id="latoMare">MARE 🌊 ➡</span></div>
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
@@ -90,7 +91,9 @@ function prossimoPunto(prima, q, t) {
     x: prima.x + Math.sin(prima.angolo) * PASSO,
     z: prima.z - Math.cos(prima.angolo) * PASSO,
     y: t.quota0 * (1 - v) + a.quota(q) * attacco * v,
-    angolo, mezza: t.mezza0 + (a.mezza - t.mezza0) * morbido(d / 120), amb: t.amb
+    angolo, mezza: t.mezza0 + (a.mezza - t.mezza0) * morbido(d / 120), amb: t.amb,
+    // un ponte ogni 800 m, lontano dai bivi
+    ponte: q % 800 >= 480 && q % 800 < 660 && !(t.lato && d < 600) && (t.amb !== "citta" || d < (t.da < 0 ? 900 : 700))
   };
 }
 const distanzaDi = i => i * PASSO - 100;
@@ -159,7 +162,15 @@ const blocchi = new Map();
 // Raccoglie i rettangoli dello stesso colore in un'unica forma
 function pennello() {
   const colori = {};
+  const aggiungi = (colore, vertici) => {
+    const v = colori[colore] ??= [];
+    for (const [p, alto] of vertici) v.push(p.x, p.y + alto, p.z);
+  };
   return {
+    // lamina verticale tra due posizioni, ognuna alla sua altezza
+    filo(colore, a, ha, b, hb, spessore) {
+      aggiungi(colore, [[a, ha], [a, ha + spessore], [b, hb], [a, ha + spessore], [b, hb + spessore], [b, hb]]);
+    },
     // rettangolo tra i punti i e i+1 di un elenco: da sinistra (l) a destra (r), alto h
     quad(colore, elenco, i, l, r, h, h2 = h) {
       const inizio = 0;
@@ -185,7 +196,10 @@ function pezzoStrada(p, elenco, i, conTerreno, abbasso = 0) {
   const amb = elenco[i].amb, n = AMBIENTI[amb].corsie.length;
   const bordo = (segno, extra) => q => segno * (q.mezza + extra);
   const fisso = d => () => d;
-  if (conTerreno) {
+  if (conTerreno && elenco[i].ponte) {                     // sotto il ponte scorre l'acqua
+    p.quad("#2a6fb0", elenco, i, fisso(-70), fisso(amb === "mare" ? 600 : 70), -7);
+    for (const lato of [-1, 1]) p.quad("#8a9098", elenco, i, bordo(lato, 1.7), bordo(lato, 1.7), -1.2, 0);
+  } else if (conTerreno) {
     if (amb === "mare") {
       p.quad(AMBIENTI.mare.prato, elenco, i, fisso(-70), bordo(1, 1.5), -0.15 - abbasso);
       p.quad("#ead9a0", elenco, i, bordo(1, 1.5), bordo(1, 16), -0.3 - abbasso);       // spiaggia
@@ -204,9 +218,28 @@ function pezzoStrada(p, elenco, i, conTerreno, abbasso = 0) {
     p.quad("#ffffff", elenco, i, q => d(q) - 0.1, q => d(q) + 0.1, 0.025);
   }
 }
+// Arcata rossa, tiranti e spallette di un ponte, per il tratto dal punto i al successivo
+function arcata(p, i) {
+  const a = punti[i], b = punti[i + 1], q = distanzaDi(i);
+  const altezza = quota => 1 + 13 * Math.sin(Math.PI * Math.min(1, Math.max(0, (quota % 800 - 480) / 180)));
+  for (const lato of [-1, 1]) {
+    const qui = inPista(q, lato * (a.mezza + 2)), dopo = inPista(q + PASSO, lato * (b.mezza + 2));
+    p.filo("#c0392b", qui, altezza(q), dopo, altezza(q + PASSO), 0.9);
+    if (i % 3 === 0) p.filo("#c0392b", qui, 0, inPista(q + 0.35, lato * (a.mezza + 2)), 0, altezza(q));
+  }
+  if (i % 6 === 0 && altezza(q) > 7)                       // traverse sopra la testa
+    p.filo("#c0392b", inPista(q, -a.mezza - 2), altezza(q), inPista(q, a.mezza + 2), altezza(q), 0.6);
+}
 function strada(gruppo, da) {
   const p = pennello(), primo = (da + 100) / PASSO;
-  for (let i = primo; i < primo + BLOCCO / PASSO && i < punti.length - 1; i++) pezzoStrada(p, punti, i, true);
+  for (let i = primo; i < primo + BLOCCO / PASSO && i < punti.length - 1; i++) {
+    pezzoStrada(p, punti, i, true);
+    if (punti[i].ponte) arcata(p, i);
+    if (i > 0 && !!punti[i].ponte !== !!punti[i - 1].ponte) {      // sponde del fiume
+      const q = distanzaDi(i);
+      p.filo("#8d7b63", inPista(q, -70), -7, inPista(q, 70), -7, 6.8);
+    }
+  }
   p.chiudi(gruppo);
 }
 
@@ -266,6 +299,7 @@ function casa(gruppo, p) {
 function scenario(gruppo, da) {
   for (let s = Math.ceil(da / 26) * 26; s < da + BLOCCO && s < distanzaDi(punti.length - 1); s += 26) {
     const amb = puntoA(s).amb, mezza = puntoA(s).mezza;
+    if (puntoA(s - 12).ponte || puntoA(s + 24).ponte) continue;   // niente case o alberi nel fiume
     for (const lato of [-1, 1]) {
       const a = (q, distanza) => inPista(q, lato * (mezza + distanza));
       if (amb === "citta") {
@@ -459,6 +493,17 @@ function creaAuto(colore) {
   for (const x of [-0.7, 0.7]) pezzo("#ff2a2a", 0.5, 0.2, 0.1, x, 0.85, 2.22);
   return auto;
 }
+function creaMoto(colore) {
+  const moto = new THREE.Group();
+  const pezzo = (c, l, a, p, x, y, z) => oggetto(moto, cubo, c, x, y, z, l, a, p);
+  for (const z of [-0.8, 0.8]) pezzo("#111111", 0.25, 0.7, 0.7, 0, 0.35, z);
+  pezzo(colore, 0.45, 0.45, 1.5, 0, 0.8, 0);
+  pezzo("#2b2b2b", 0.6, 0.8, 0.45, 0, 1.4, 0.15);          // pilota
+  pezzo(colore, 0.45, 0.42, 0.45, 0, 2.0, 0.05);           // casco
+  pezzo("#222222", 0.9, 0.1, 0.1, 0, 1.2, -0.55);          // manubrio
+  pezzo("#ff2a2a", 0.2, 0.15, 0.08, 0, 0.9, 0.8);
+  return moto;
+}
 const coloriTraffico = ["#1f6fd9", "#f0a000", "#2e9e4f", "#f2f2f2", "#8e44ad", "#222222"];
 let traffico = [];
 const QUANTE = 22;                 // auto a disposizione attorno al giocatore
@@ -472,7 +517,7 @@ function piazza(t) {
   ultimaAuto = dove;
   t.s = dove;
   t.corsia = Math.floor(Math.random() * 12);
-  t.v = 17 + Math.random() * 10 + Math.min(passati, 12);
+  t.v = 17 + Math.random() * 10 + Math.min(passati, 12) + (t.moto ? 9 : 0);
   t.d = corsiaDi(t);
 }
 function corsiaDi(t) {
@@ -484,9 +529,10 @@ function creaTraffico() {
   traffico = [];
   ultimaAuto = s + 90;
   for (let n = 0; n < QUANTE; n++) {
-    const modello = creaAuto(coloriTraffico[n % coloriTraffico.length]);
+    const moto = n % 4 === 3, colore = coloriTraffico[n % coloriTraffico.length];
+    const modello = moto ? creaMoto(colore) : creaAuto(colore);
     scena.add(modello);
-    const t = { modello };
+    const t = { modello, moto };
     piazza(t);
     traffico.push(t);
   }
@@ -559,8 +605,8 @@ function suoniGuida(andatura, gas, freno, bordo) {
   const t = audio.currentTime;
   const kmh = andatura * 3.6;
   // Finte marce: i giri salgono e ricadono ogni 45 km/h
-  const marciaSuono = Math.min(5, Math.floor(kmh / 45));
-  const giri = Math.min(1.3, (kmh - marciaSuono * 45) / 45);
+  const marciaSuono = manuale ? marcia - 1 : Math.min(5, Math.floor(kmh / 45));
+  const giri = manuale ? Math.min(1.3, andatura / MARCE[marcia - 1]) : Math.min(1.3, (kmh - marciaSuono * 45) / 45);
   const tono = 45 + giri * 75 + marciaSuono * 9 + gas * 12;
   for (const { o, rapporto } of motore.toni) o.frequency.setTargetAtTime(tono * rapporto, t, 0.05);
   motore.filtro.frequency.setTargetAtTime(250 + gas * 900 + giri * 400, t, 0.08);
@@ -587,6 +633,41 @@ function suona(frequenza, durata, ritardo = 0, forma = "square", forza = 0.1) {
   o.stop(inizio + durata);
 }
 
+// Scontro: botto, lamiere e vetri
+function schianto() {
+  preparaAudio();
+  if (muto) return;
+  const t = audio.currentTime;
+  const buffer = audio.createBuffer(1, audio.sampleRate * 0.8, audio.sampleRate);
+  buffer.getChannelData(0).forEach((_, i, d) => d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2));
+  const rumore = audio.createBufferSource(), filtro = audio.createBiquadFilter(), volume = audio.createGain();
+  rumore.buffer = buffer;
+  filtro.type = "lowpass";
+  filtro.frequency.setValueAtTime(6000, t);
+  filtro.frequency.exponentialRampToValueAtTime(250, t + 0.7);
+  volume.gain.value = 0.7;
+  rumore.connect(filtro).connect(volume).connect(audio.destination);
+  rumore.start(t);
+  // una nota che si spegne, con la frequenza che può scendere
+  const colpo = (da, a, inizio, durata, forma, forza) => {
+    const o = audio.createOscillator(), v = audio.createGain();
+    o.type = forma;
+    o.frequency.setValueAtTime(da, t + inizio);
+    o.frequency.exponentialRampToValueAtTime(a, t + inizio + durata);
+    v.gain.setValueAtTime(forza, t + inizio);
+    v.gain.exponentialRampToValueAtTime(0.001, t + inizio + durata);
+    o.connect(v).connect(audio.destination);
+    o.start(t + inizio);
+    o.stop(t + inizio + durata);
+  };
+  colpo(140, 35, 0, 0.45, "sine", 0.6);                                   // botto
+  for (const f of [310, 467, 733]) colpo(f, f * 0.8, 0.03, 0.35, "square", 0.06);   // lamiere
+  for (let i = 0; i < 9; i++) {                                            // vetri
+    const f = 2200 + Math.random() * 3500;
+    colpo(f, f * 0.95, 0.08 + Math.random() * 0.4, 0.12, "sine", 0.07);
+  }
+}
+
 // Clacson a due toni, "pe-peee"
 function clacson() {
   for (const [ritardo, durata] of [[0, 0.14], [0.2, 0.45]])
@@ -606,6 +687,21 @@ function avviso(testo, durata = 1500) {
 const TEMPO_INIZIALE = 30, BONUS = 15, PENALITA = 5;   // secondi
 let s, scarto, velocita, residuo, prossimo, precedente, passati, stato, conto, urtato, urti, finita, premutiPrima = {}, ultimoNumero;
 let ambiente = "citta";
+const MARCE = [18, 30, 42, 52, 62, 72];          // velocità massima di ogni marcia, in metri al secondo
+let manuale = leggi("corsa.manuale", false), marcia = 1;
+function cambiaCambio() {
+  manuale = !manuale;
+  salva("corsa.manuale", manuale);
+  marcia = 1 + MARCE.findIndex(massima => velocita < massima * 0.95);
+  if (marcia < 1) marcia = MARCE.length;
+  avviso(manuale ? "Cambio MANUALE\nlevette: destra sale, sinistra scende" : "Cambio AUTOMATICO", 2000);
+}
+function cambiaMarcia(passo) {
+  if (!manuale) return;
+  const nuova = Math.max(1, Math.min(MARCE.length, marcia + passo));
+  if (nuova !== marcia) suona(passo > 0 ? 180 : 130, 0.08, 0, "triangle", 0.25);
+  marcia = nuova;
+}
 const tratto = () => Math.min(850, 650 + passati * 25);   // metri tra due traguardi
 function scriviGara() {
   const record = leggi("corsa.primato", 0);
@@ -614,6 +710,7 @@ function scriviGara() {
 }
 function nuovaGara() {
   stato = "attesa";
+  marcia = 1;
   s = 0; scarto = 0; velocita = 0; urtato = 0; urti = 0; passati = 0; finita = 0;
   residuo = TEMPO_INIZIALE;
   precedente = 0;
@@ -639,8 +736,10 @@ function leggiComandi() {
     gas = Math.max(gas, volante.buttons[7].value);
     freno = Math.max(freno, volante.buttons[6].value);
   }
-  for (const [n, azione] of [[0, clacson], [9, nuovaGara]]) {
-    const premuto = !!volante?.buttons[n]?.pressed || (n === 9 && !!tastiera.r);
+  // tasto del volante, tasto della tastiera, azione
+  for (const [n, tasto, azione] of [[0, null, clacson], [9, "r", nuovaGara], [11, "c", cambiaCambio],
+                                    [5, "a", () => cambiaMarcia(1)], [4, "z", () => cambiaMarcia(-1)]]) {
+    const premuto = !!volante?.buttons[n]?.pressed || !!tastiera[tasto];
     if (premuto && !premutiPrima[n]) azione();
     premutiPrima[n] = premuto;
   }
@@ -675,7 +774,14 @@ function aggiorna(istante) {
   const salita = (inPista(s + 8).y - inPista(s).y) / 8;
   const gas = corre ? comandi.gas : 0;
   const massima = fuori ? 25 : 67;                   // metri al secondo (circa 240 km/h)
-  velocita += (gas * 17 * (1 - velocita / 80) - comandi.freno * 35 - (gas ? 1 : 6) - salita * 9) * durata;
+  let spinta = gas * 17 * (1 - velocita / 80);
+  if (manuale) {
+    const limiteMarcia = MARCE[marcia - 1], minimo = marcia > 1 ? MARCE[marcia - 2] * 0.6 : 0;
+    if (velocita >= limiteMarcia) spinta = 0;                 // fuori giri: bisogna cambiare
+    else spinta *= velocita < minimo ? 0.3 : 1.2;             // marcia troppo alta: fiacca; giusta: più sprint
+    if (velocita > limiteMarcia + 0.5) velocita -= 12 * durata;   // freno motore scalando
+  }
+  velocita += (spinta - comandi.freno * 35 - (gas ? 1 : 6) - salita * 9) * durata;
   if (fuori && velocita > massima) velocita -= 30 * durata;
   velocita = Math.max(0, Math.min(72, velocita));
   if (stato === "fine" || stato === "pronto") velocita = Math.max(0, velocita - 25 * durata);
@@ -720,16 +826,17 @@ function aggiorna(istante) {
     if (t.s === null) { piazza(t); if (t.s === null) continue; }
     if (stato !== "attesa" && stato !== "conto") t.s += t.v * durata;
     if (t.s < s - 30 || t.s > limiteTraffico() + 100) { piazza(t); if (t.s === null) continue; }
-    t.d += (corsiaDi(t) - t.d) * Math.min(1, durata * 2);
+    const ondeggio = t.moto ? Math.sin(t.s / 30 + t.corsia) * 1.2 : 0;      // le moto zigzagano
+    t.d += (corsiaDi(t) + ondeggio - t.d) * Math.min(1, durata * 2);
     const lungo = t.s - s, largo = t.d - scarto;
-    if (corre && !urtato && Math.abs(lungo) < 4.3 && Math.abs(largo) < 2.1) {
+    if (corre && !urtato && Math.abs(lungo) < (t.moto ? 3.2 : 4.3) && Math.abs(largo) < (t.moto ? 1.5 : 2.1)) {
       urtato = 1.2;
       urti++;
       velocita = Math.min(velocita, t.v * 0.5);
       scarto -= Math.sign(largo || 1) * 1.5;
-      suona(1000, 0.45, 0, "square", 0.3);        // BEEP dell'incidente
+      schianto();
       residuo -= PENALITA;
-      avviso("BEEP!  −" + PENALITA + " secondi", 900);
+      avviso("CRASH!  −" + PENALITA + " secondi", 900);
     }
   }
   posaTraffico();
@@ -765,6 +872,8 @@ function aggiorna(istante) {
   crono.textContent = Math.max(0, residuo).toFixed(1) + " s";
   crono.style.color = residuo < 10 ? "#ff5a5a" : "#fff";
   document.getElementById("avanzamento").style.width = Math.min(100, (s - precedente) / (prossimo - precedente) * 100) + "%";
+  document.getElementById("cambio").textContent = !manuale ? "Automatico (R3)" :
+    `Manuale · ${marcia}ª` + (marcia < MARCE.length && velocita > MARCE[marcia - 1] * 0.93 ? "  ▲ CAMBIA" : "");
   suoniGuida(velocita, gas, comandi.freno, fuori);
   requestAnimationFrame(aggiorna);
 }
@@ -782,7 +891,8 @@ function fine() {
 nuovaGara();
 requestAnimationFrame(aggiorna);
 // Appigli per le prove automatiche
-window.prova = () => ({ amb: puntoA(s).amb, bivio, s, residuo, passati, stato, urti, blocchi: blocchi.size, traffico: traffico.length, geometrie: disegno.info.memory.geometries, chiamate: disegno.info.render.calls });
+window.marce = () => ({ manuale, marcia, velocita });
+window.prova = () => ({ ponte: puntoA(s).ponte, moto: traffico.filter(t => t.moto).length, amb: puntoA(s).amb, bivio, s, residuo, passati, stato, urti, blocchi: blocchi.size, traffico: traffico.length, geometrie: disegno.info.memory.geometries, chiamate: disegno.info.render.calls });
 window.salta = metri => { s = metri; };
 window.sposta = d => { scarto = d; };
 window.scadi = () => { residuo = 0.2; };
