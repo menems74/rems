@@ -20,6 +20,16 @@
   #abitacolo{position:fixed;left:0;bottom:0;width:100%;height:30vh;z-index:4;pointer-events:none}
   #volantino{position:fixed;z-index:6;left:50%;bottom:-17vh;width:36vh;margin-left:-18vh;pointer-events:none}
   a{color:#9cd1ff}
+  #garage{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#14181fee;color:#fff;overflow:auto}
+  #garage h1{margin:0;font-size:36px}
+  #schede{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
+  #schede button{width:290px;padding:14px;border:4px solid transparent;border-radius:20px;background:#2a313c;color:#fff;font:inherit;cursor:pointer}
+  #schede button.scelta{border-color:#ffb000;background:#38414f;transform:scale(1.05)}
+  #schede img{width:100%;border-radius:12px}
+  #schede h2{margin:8px 0 2px}
+  #schede p{margin:0 0 8px;color:#cbd3df;font-size:15px}
+  #schede dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0 0 8px;text-align:left}
+  #schede dd{margin:0;color:#ffb000;letter-spacing:2px}
   #consiglio{top:12px;left:calc(50% + 160px);display:none;min-width:200px;text-align:center;font-size:24px;font-weight:800;border:4px solid #555}
   #consiglio b{display:block;font-size:40px;line-height:1}
   #consiglio.su{background:#14803a;border-color:#fff}
@@ -49,6 +59,8 @@
 <div id="tempo" class="riquadro"><div id="cronometro">0.0</div><div id="barra"><div id="avanzamento"></div></div></div>
 <div id="cruscotto" class="riquadro"><span id="velocita">0</span> km/h<div id="cambio"></div><a href="./">← Scelta</a></div>
 <div id="avviso"></div>
+<div id="garage"><h1>Scegli la tua auto</h1><div id="schede"></div>
+  <div>Gira il volante per scegliere, premi il <b>gas</b> per confermare · <a href="./">← Scelta gioco</a></div></div>
 <div id="consiglio" class="riquadro"></div>
 <div id="sceltaBivio"><span id="latoSx"></span><span id="metriBivio"></span><span id="latoDx"></span></div>
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
@@ -103,6 +115,7 @@ function prossimoPunto(prima, q, t) {
     isola: t.biforca ? 1.3 * morbido((q - (t.biforca - 160)) / 150) : 0,
     verso: t.lato || 1,              // da che parte sta il mare
     svincolo: !!t.lato && d < 170,
+    libero: !(t.lato && d < 600) && (!t.biforca || q < t.biforca - 300),    // qui può stare una galleria
     x: prima.x + Math.sin(prima.angolo) * PASSO,
     z: prima.z - Math.cos(prima.angolo) * PASSO,
     y: t.quota0 * (1 - v) + a.quota(q) * attacco * v,
@@ -259,6 +272,15 @@ function arcata(p, i) {
   if (i % 6 === 0 && altezza(q) > 7)                       // traverse sopra la testa
     p.filo("#c0392b", inPista(q, -a.mezza - 2), altezza(q), inPista(q, a.mezza + 2), altezza(q), 0.6);
 }
+// Una galleria ogni 800 m (mai su ponti e bivi): sta tutta dentro un blocco
+function conGalleria(da) {
+  if (((da + 100) / BLOCCO) % 4 !== 1) return false;
+  for (let q = da + 30; q <= da + 170; q += PASSO) {
+    const p = puntoA(q);
+    if (!p.libero || p.ponte) return false;
+  }
+  return true;
+}
 function strada(gruppo, da) {
   const p = pennello(), primo = (da + 100) / PASSO;
   for (let i = primo; i < primo + BLOCCO / PASSO && i < punti.length - 1; i++) {
@@ -326,8 +348,11 @@ function casa(gruppo, p) {
   gruppo.add(muri, cima);
 }
 function scenario(gruppo, da) {
+  const galleriaQui = conGalleria(da);
+  if (galleriaQui) galleria(gruppo, punti, (da + 100 + 32) / PASSO, (da + 100 + 168) / PASSO);
   for (let s = Math.ceil(da / 26) * 26; s < da + BLOCCO && s < distanzaDi(punti.length - 1); s += 26) {
     const amb = puntoA(s).amb, mezza = puntoA(s).mezza;
+    if (galleriaQui && s > da + 15 && s < da + 185) continue;       // dentro la galleria niente alberi o case
     if (puntoA(s).svincolo) continue;                              // lì c'è la scenografia dello svincolo
     if (puntoA(s - 12).ponte || puntoA(s + 24).ponte) continue;   // niente case o alberi nel fiume
     for (const lato of [-1, 1]) {
@@ -456,7 +481,7 @@ function maglia(gruppo, colore, vertici) {
   gruppo.add(m);
 }
 function galleria(gruppo, elenco, dal, al) {
-  const RAGGIO = 8.6, ROCCIA = 12, SPICCHI = 14;
+  const RAGGIO = Math.max(8.6, elenco[dal].mezza + 2.8), ROCCIA = RAGGIO + 3.4, SPICCHI = 14;
   const punto = (i, k, raggio) => {
     const a = k / SPICCHI * Math.PI, q = inPista(i * PASSO, Math.cos(a) * raggio, elenco, 0);
     return [q.x, q.y + Math.sin(a) * raggio * 0.85 - 0.1, q.z];
@@ -476,7 +501,7 @@ function galleria(gruppo, elenco, dal, al) {
   maglia(gruppo, "#6e7a63", fuori);
   maglia(gruppo, "#d6c9ae", portali);
   maglia(gruppo, "#b3a389", archi);
-  for (let i = dal + 1; i < al; i += 2) for (const k of [4, 10]) {      // luci sulla volta
+  for (let i = dal + 1; i < al; i += 2) for (const k of [4, 7, 10]) {   // tre file di luci sopra
     const [x, y, z] = punto(i, k, RAGGIO - 0.15);
     const m = new THREE.Mesh(cubo, luce);
     m.position.set(x, y, z);
@@ -825,7 +850,7 @@ function suoniGuida(andatura, gas, freno, bordo) {
   // Finte marce: i giri salgono e ricadono ogni 45 km/h
   const marciaSuono = manuale ? marcia - 1 : Math.min(5, Math.floor(kmh / 45));
   const giri = manuale ? Math.min(1.3, andatura / MARCE[marcia - 1]) : Math.min(1.3, (kmh - marciaSuono * 45) / 45);
-  const tono = 45 + giri * 75 + marciaSuono * 9 + gas * 12;
+  const tono = (45 + giri * 75 + marciaSuono * 9 + gas * 12) * mia.tono;
   for (const { o, rapporto } of motore.toni) o.frequency.setTargetAtTime(tono * rapporto, t, 0.05);
   motore.filtro.frequency.setTargetAtTime(250 + gas * 900 + giri * 400, t, 0.08);
   motore.volume.gain.setTargetAtTime(muto ? 0 : 0.05 + gas * 0.07, t, 0.08);
@@ -905,7 +930,19 @@ function avviso(testo, durata = 1500) {
 const TEMPO_INIZIALE = 30, BONUS = 15, PENALITA = 5;   // secondi
 let s, scarto, velocita, residuo, prossimo, precedente, passati, stato, conto, urtato, urti, finita, premutiPrima = {}, ultimoNumero;
 let ambiente = "citta";
-const MARCE = [18, 30, 42, 52, 62, 72];          // velocità massima di ogni marcia, in metri al secondo
+const GARAGE = [
+  { nome: "Sportiva", nota: "Scatta e vola, ma va domata", tipo: 3, colore: "#c62828",
+    spinta: 21, massima: 78, sterzo: 17, sbandata: 0.46, occhio: 2.0, tono: 1.15, barre: [5, 5, 2] },
+  { nome: "SUV", nota: "Lento a partire, poi corre. Facile", tipo: 2, colore: "#1f4e8c",
+    spinta: 10, massima: 72, sterzo: 12.5, sbandata: 0.24, occhio: 2.8, tono: 0.75, barre: [2, 4, 5] },
+  { nome: "Compatta", nota: "Scattante, ma con meno velocità", tipo: 1, colore: "#f0a000",
+    spinta: 19, massima: 62, sterzo: 14, sbandata: 0.32, occhio: 2.2, tono: 1, barre: [4, 2, 4] }
+];
+let scelta = Math.min(2, Math.max(0, leggi("corsa.auto", 0))), mia = GARAGE[scelta];
+let gasLibero = false, sterzoLibero = true;
+const chiavePrimato = () => "corsa.primato." + mia.nome;
+let MARCE;                                      // velocità massima di ogni marcia, in metri al secondo
+const calcolaMarce = () => MARCE = [0.25, 0.42, 0.58, 0.72, 0.86, 1].map(quota => quota * mia.massima);
 let manuale = leggi("corsa.manuale", false), marcia = 1;
 function cambiaCambio() {
   manuale = !manuale;
@@ -922,12 +959,86 @@ function cambiaMarcia(passo) {
 }
 const tratto = () => Math.min(850, 650 + passati * 25);   // metri tra due traguardi
 function scriviGara() {
-  const record = leggi("corsa.primato", 0);
+  const record = leggi(chiavePrimato(), 0);
   document.getElementById("gara").innerHTML =
-    `<b>${AMBIENTI[puntoA(s).amb].nome}</b><br>Traguardi: ${passati}<br>Distanza: ${(s / 1000).toFixed(1)} km<br>Record: ${(record / 1000).toFixed(1)} km`;
+    `<b>${mia.nome} · ${AMBIENTI[puntoA(s).amb].nome}</b><br>Traguardi: ${passati}<br>Distanza: ${(s / 1000).toFixed(1)} km<br>Record: ${(record / 1000).toFixed(1)} km`;
 }
+// ---------- Scelta dell'auto ----------
+function fotografie() {                           // un ritratto 3D per ogni auto
+  const sala = new THREE.Scene();
+  sala.background = new THREE.Color("#8ecbff");
+  sala.add(new THREE.HemisphereLight("#ffffff", "#5a6a4a", 2));
+  const faro = new THREE.DirectionalLight("#fff2d0", 1.5);
+  faro.position.set(60, 100, 80);
+  sala.add(faro);
+  const occhio = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 100);
+  occhio.position.set(0, 3.2, 10.5);
+  occhio.lookAt(0, 0.8, 0);
+  const prima = disegno.getSize(new THREE.Vector2());
+  disegno.setSize(480, 270);
+  const immagini = GARAGE.map(g => {
+    const modello = creaAuto(g.colore, g.tipo);
+    modello.rotation.y = 0.95;
+    sala.add(modello);
+    disegno.render(sala, occhio);
+    sala.remove(modello);
+    return disegno.domElement.toDataURL();
+  });
+  disegno.setSize(prima.x, prima.y);
+  return immagini;
+}
+const schede = [];
+function creaSchede() {
+  const pallini = n => "●".repeat(n) + "○".repeat(5 - n);
+  fotografie().forEach((foto, i) => {
+    const g = GARAGE[i], scheda = document.createElement("button");
+    scheda.innerHTML = `<img src="${foto}" alt=""><h2>${g.nome}</h2><p>${g.nota}</p>
+      <dl><dt>Accelerazione</dt><dd>${pallini(g.barre[0])}</dd><dt>Velocità (${Math.round(g.massima * 3.6)})</dt><dd>${pallini(g.barre[1])}</dd>
+      <dt>Facilità</dt><dd>${pallini(g.barre[2])}</dd></dl><small></small>`;
+    scheda.onclick = () => { evidenzia(i); confermaScelta(); };
+    document.getElementById("schede").append(scheda);
+    schede.push(scheda);
+  });
+}
+function evidenzia(i) {
+  scelta = Math.max(0, Math.min(GARAGE.length - 1, i));
+  schede.forEach((scheda, n) => scheda.classList.toggle("scelta", n === scelta));
+}
+function apriScelta() {
+  nuovaGara();
+  stato = "scelta";
+  avviso("", 0);
+  schede.forEach((scheda, i) => {
+    const record = leggi("corsa.primato." + GARAGE[i].nome, 0);
+    scheda.querySelector("small").textContent = record ? `Record: ${(record / 1000).toFixed(1)} km` : "Nessun record";
+  });
+  evidenzia(scelta);
+  document.getElementById("garage").style.display = "flex";
+}
+function confermaScelta() {
+  if (stato !== "scelta") return;
+  mia = GARAGE[scelta];
+  salva("corsa.auto", scelta);
+  document.getElementById("garage").style.display = "none";
+  document.getElementById("cofano").setAttribute("fill", mia.colore);
+  suona(660, 0.15, 0, "triangle", 0.2);
+  nuovaGara();
+}
+// Volante o levette per scorrere, gas o tondo in basso per confermare
+function gestisciScelta(comandi, volante) {
+  if (Math.abs(comandi.sterzo) < 0.15) sterzoLibero = true;
+  else if (sterzoLibero && Math.abs(comandi.sterzo) > 0.3) {
+    sterzoLibero = false;
+    evidenzia(scelta + Math.sign(comandi.sterzo));
+    suona(330, 0.07, 0, "triangle", 0.2);
+  }
+  if ((comandi.gas > 0.6 && gasLibero) || volante?.buttons[0].pressed) confermaScelta();
+}
+
 function nuovaGara() {
   stato = "attesa";
+  gasLibero = false;
+  calcolaMarce();
   marcia = 1;
   s = 0; scarto = 0; velocita = 0; urtato = 0; urti = 0; passati = 0; finita = 0;
   residuo = TEMPO_INIZIALE;
@@ -956,11 +1067,17 @@ function leggiComandi() {
   }
   // tasto del volante, tasto della tastiera, azione
   for (const [n, tasto, azione] of [[0, null, clacson], [9, "r", nuovaGara], [11, "c", cambiaCambio],
-                                    [5, "a", () => cambiaMarcia(1)], [4, "z", () => cambiaMarcia(-1)]]) {
+                                    [5, "a", () => cambiaMarcia(1)], [4, "z", () => cambiaMarcia(-1)], [8, "v", apriScelta]]) {
     const premuto = !!volante?.buttons[n]?.pressed || !!tastiera[tasto];
-    if (premuto && !premutiPrima[n]) azione();
+    if (premuto && !premutiPrima[n]) {
+      if (stato !== "scelta") azione();
+      else if (n === 5 || n === 4) evidenzia(scelta + (n === 5 ? 1 : -1));
+    }
     premutiPrima[n] = premuto;
   }
+  if (stato === "scelta" && tastiera.enter) confermaScelta();
+  if (gas < 0.1) gasLibero = true;
+  if (stato === "scelta") gestisciScelta({ sterzo, gas, freno }, volante);
   return { sterzo, gas, freno };
 }
 
@@ -973,9 +1090,9 @@ function aggiorna(istante) {
   if (stato === "fine") {                          // nuova gara premendo di nuovo il gas
     finita += durata;
     if (finita > 2 && comandi.gas < 0.1) stato = "pronto";
-  } else if (stato === "pronto" && comandi.gas > 0.3) nuovaGara();
+  } else if (stato === "pronto" && comandi.gas > 0.3) apriScelta();
 
-  if (stato === "attesa" && comandi.gas > 0.3) { stato = "conto"; conto = 3; ultimoNumero = 0; }
+  if (stato === "attesa" && comandi.gas > 0.3 && gasLibero) { stato = "conto"; conto = 3; ultimoNumero = 0; }
   if (stato === "conto") {
     conto -= durata;
     const numero = Math.ceil(conto);
@@ -991,8 +1108,8 @@ function aggiorna(istante) {
   const fuori = Math.abs(scarto) > mezza - 1;
   const salita = (inPista(s + 8).y - inPista(s).y) / 8;
   const gas = corre ? comandi.gas : 0;
-  const massima = fuori ? 25 : 67;                   // metri al secondo (circa 240 km/h)
-  let spinta = gas * 17 * (1 - velocita / 80);
+  const limiteFuori = fuori ? 25 : mia.massima;
+  let spinta = gas * mia.spinta * (1 - velocita / (mia.massima * 1.2));
   if (manuale) {
     const limiteMarcia = MARCE[marcia - 1], minimo = marcia > 1 ? MARCE[marcia - 2] * 0.6 : 0;
     if (velocita >= limiteMarcia) spinta = 0;                 // fuori giri: bisogna cambiare
@@ -1000,13 +1117,13 @@ function aggiorna(istante) {
     if (velocita > limiteMarcia + 0.5) velocita -= 12 * durata;   // freno motore scalando
   }
   velocita += (spinta - comandi.freno * 35 - (gas ? 1 : 6) - salita * 9) * durata;
-  if (fuori && velocita > massima) velocita -= 30 * durata;
-  velocita = Math.max(0, Math.min(72, velocita));
+  if (fuori && velocita > limiteFuori) velocita -= 30 * durata;
+  velocita = Math.max(0, Math.min(mia.massima, velocita));
   if (stato === "fine" || stato === "pronto") velocita = Math.max(0, velocita - 25 * durata);
 
   // Sterzo, più la spinta verso l'esterno in curva
   const curva = (inPista(s + 10).angolo - inPista(s).angolo) / 10;
-  scarto += (comandi.sterzo * 13 * Math.min(1, velocita / 15) - curva * velocita * velocita * 0.35) * durata;
+  scarto += (comandi.sterzo * mia.sterzo * Math.min(1, velocita / 15) - curva * velocita * velocita * mia.sbandata) * durata;
   if (Math.abs(scarto) > mezza + 0.6) {              // contro il guardrail
     scarto = Math.sign(scarto) * (mezza + 0.6);
     velocita *= 1 - 0.9 * durata;
@@ -1048,7 +1165,7 @@ function aggiorna(istante) {
   urtato = Math.max(0, urtato - durata);
   for (const t of traffico) {
     if (t.s === null) { piazza(t); if (t.s === null) continue; }
-    if (stato !== "attesa" && stato !== "conto") t.s += t.v * durata;
+    if (stato !== "attesa" && stato !== "conto" && stato !== "scelta") t.s += t.v * durata;
     if (t.s < s - 30 || (bivio !== null && t.s > bivio - 5)) { piazza(t); if (t.s === null) continue; }
     const ondeggio = t.moto ? Math.sin(t.s / 30 + t.corsia) * 1.2 : 0;      // le moto zigzagano
     let meta = corsiaDi(t) + ondeggio;
@@ -1086,7 +1203,7 @@ function aggiorna(istante) {
   const qui = inPista(s, scarto), avanti = inPista(s + 18, scarto);
   const scossa = urtato > 0.8 || (fuori && velocita > 5) ? (Math.random() - 0.5) * 0.15 : 0;
   const rialzo = anteprima ? 2.6 * morbido(1 - Math.abs(s - anteprima.distanza + 60) / 280) : 0;   // si guarda lo svincolo dall'alto
-  camera.position.set(qui.x, qui.y + 2.2 + rialzo + scossa, qui.z);
+  camera.position.set(qui.x, qui.y + mia.occhio + rialzo + scossa, qui.z);
   camera.lookAt(avanti.x, avanti.y + 1.3, avanti.z);
   camera.fov = 68 + velocita * 0.22;                 // più veloce, più effetto velocità
   camera.updateProjectionMatrix();
@@ -1124,17 +1241,19 @@ function consigliaMarcia() {
 function fine() {
   stato = "fine";
   residuo = 0;
-  const record = leggi("corsa.primato", 0);
-  if (s > record) salva("corsa.primato", Math.round(s));
+  const record = leggi(chiavePrimato(), 0);
+  if (s > record) salva(chiavePrimato(), Math.round(s));
   musichetta(s > record ? [523, 659, 784, 1047] : [392, 330, 262]);
   avviso(`TEMPO SCADUTO!\n${(s / 1000).toFixed(2)} km, traguardi: ${passati}, urti: ${urti}\n` +
-    (s > record ? "Nuovo record!\n" : "") + "Premi il gas per rigiocare", 0);
+    (s > record ? "Nuovo record!\n" : "") + "Premi il gas per continuare", 0);
 }
 
-nuovaGara();
+creaSchede();
+apriScelta();
 requestAnimationFrame(aggiorna);
 // Appigli per le prove automatiche
 window.lati = () => ({ latoMonte, bivio });
+window.mia = () => ({ nome: mia.nome, stato, velocita, galleria: [...Array(30).keys()].filter(i => conGalleria(i * 200 - 100)) });
 window.marce = () => ({ manuale, marcia, velocita });
 window.prova = () => ({ ponte: puntoA(s).ponte, moto: traffico.filter(t => t.moto).length, amb: puntoA(s).amb, bivio, s, residuo, passati, stato, urti, blocchi: blocchi.size, traffico: traffico.length, geometrie: disegno.info.memory.geometries, chiamate: disegno.info.render.calls });
 window.salta = metri => { s = metri; };
