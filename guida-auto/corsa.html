@@ -71,13 +71,15 @@
 <div id="scia"></div>
 <div id="furia"></div>
 <div id="garage"><h1>Scegli la tua auto</h1><div id="schede"></div>
-  <div>Gira il volante per scegliere, premi il <b>gas</b> per confermare · <a href="./">← Scelta gioco</a></div></div>
+  <button id="cambiaGiocatore" style="padding:8px 16px;border:0;border-radius:12px;background:#2a313c;color:#fff;font:inherit;cursor:pointer"></button>
+  <div>Volante o frecce per scegliere, <b>gas</b> per confermare, <b>freccia su</b> per cambiare giocatore · <a href="./">← Scelta gioco</a></div></div>
 <div id="consiglio" class="riquadro"></div>
 <div id="sceltaBivio"><span id="latoSx"></span><span id="metriBivio"></span><span id="latoDx"></span></div>
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
 
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
+import * as Giocatori from "./giocatori.js";
 
 // ---------- Salvataggio del record ----------
 function leggi(chiave, predefinito) {
@@ -1213,6 +1215,7 @@ for (const evento of ["pointerdown", "keydown"])
 addEventListener("pointerdown", preparaAudio);
 addEventListener("keydown", e => {
   preparaAudio();
+  if (stato === "giocatore") { Giocatori.digita(e.key); return; }
   if (e.key.toLowerCase() === "m") muto = !muto;
 });
 document.addEventListener("visibilitychange", () => document.hidden ? audio?.suspend() : audio?.resume());
@@ -1416,7 +1419,7 @@ const GARAGE = [
 ];
 let scelta = Math.min(2, Math.max(0, leggi("corsa.auto", 0))), mia = GARAGE[scelta];
 let gasLibero = false, sterzoLibero = true;
-const chiavePrimato = () => "corsa.primato." + mia.nome;
+let giocatore = "";
 let MARCE;                                      // velocità massima di ogni marcia, in metri al secondo
 const calcolaMarce = () => MARCE = [0.25, 0.42, 0.58, 0.72, 0.86, 1].map(quota => quota * mia.massima);
 let manuale = leggi("corsa.manuale", false), marcia = 1;
@@ -1435,9 +1438,9 @@ function cambiaMarcia(passo) {
 }
 const tratto = () => Math.min(850, 650 + passati * 25);   // metri tra due traguardi
 function scriviGara() {
-  const record = leggi(chiavePrimato(), 0);
+  const record = Giocatori.record(giocatore, mia.nome);
   document.getElementById("gara").innerHTML =
-    `<b>${mia.nome} · ${AMBIENTI[puntoA(s).amb].nome}</b><br>Traguardi: ${passati}<br>Distanza: ${(s / 1000).toFixed(1)} km<br>Record: ${(record / 1000).toFixed(1)} km`;
+    `<b>${giocatore}</b><br><b>${mia.nome} · ${AMBIENTI[puntoA(s).amb].nome}</b><br>Traguardi: ${passati}<br>Distanza: ${(s / 1000).toFixed(1)} km<br>Record: ${(record / 1000).toFixed(1)} km`;
 }
 // ---------- Scelta dell'auto ----------
 function fotografie() {                           // un ritratto 3D per ogni auto
@@ -1480,14 +1483,24 @@ function evidenzia(i) {
   scelta = Math.max(0, Math.min(GARAGE.length - 1, i));
   schede.forEach((scheda, n) => scheda.classList.toggle("scelta", n === scelta));
 }
+function apriGiocatore() {
+  nuovaGara();
+  stato = "giocatore";
+  avviso("", 0);
+  document.getElementById("garage").style.display = "none";
+  Giocatori.scegliGiocatore(nome => { giocatore = nome; apriScelta(); });
+}
+document.getElementById("cambiaGiocatore").onclick = apriGiocatore;
 function apriScelta() {
+  Giocatori.chiudi();
   nuovaGara();
   stato = "scelta";
   avviso("", 0);
   schede.forEach((scheda, i) => {
-    const record = leggi("corsa.primato." + GARAGE[i].nome, 0);
+    const record = Giocatori.record(giocatore, GARAGE[i].nome);
     scheda.querySelector("small").textContent = record ? `Record: ${(record / 1000).toFixed(1)} km` : "Nessun record";
   });
+  document.getElementById("cambiaGiocatore").textContent = `👤 ${giocatore} · cambia giocatore`;
   evidenzia(scelta);
   document.getElementById("garage").style.display = "flex";
 }
@@ -1500,15 +1513,40 @@ function confermaScelta() {
   suona(660, 0.15, 0, "triangle", 0.2);
   nuovaGara();
 }
-// Volante o levette per scorrere, gas o tondo in basso per confermare
-function gestisciScelta(comandi, volante) {
-  if (Math.abs(comandi.sterzo) < 0.15) sterzoLibero = true;
-  else if (sterzoLibero && Math.abs(comandi.sterzo) > 0.3) {
+// Il volante scorre le auto, il pedale del gas conferma
+function gestisciScelta(volante) {
+  const sterzo = volante?.axes[0] ?? 0;
+  if (Math.abs(sterzo) < 0.15) sterzoLibero = true;
+  else if (sterzoLibero && Math.abs(sterzo) > 0.3) {
     sterzoLibero = false;
-    evidenzia(scelta + Math.sign(comandi.sterzo));
+    evidenzia(scelta + Math.sign(sterzo));
     suona(330, 0.07, 0, "triangle", 0.2);
   }
-  if ((comandi.gas > 0.6 && gasLibero) || volante?.buttons[0].pressed) confermaScelta();
+}
+
+// Frecce, conferma e cancella nelle schermate di scelta (croce del volante o tastiera)
+const TASTI_MENU = [["su", 12, "arrowup"], ["giu", 13, "arrowdown"], ["sx", 14, "arrowleft"], ["dx", 15, "arrowright"],
+                    ["ok", 0, "enter"], ["canc", 1, null]];
+const inMenu = () => stato === "giocatore" || stato === "scelta" || stato === "risultati";
+let gasMenu = false;                              // il pedale deve essere rilasciato prima di confermare
+function leggiMenu(volante) {
+  const premuti = [];
+  for (const [nome, n, tasto] of TASTI_MENU) {
+    const premuto = !!volante?.buttons[n]?.pressed || !!tastiera[tasto];
+    if (premuto && !premutiPrima[nome]) premuti.push(nome);
+    premutiPrima[nome] = premuto;
+  }
+  const pedale = volante?.buttons[7].value ?? 0;
+  if (pedale < 0.1) gasMenu = true;
+  else if (pedale > 0.6 && gasMenu) { gasMenu = false; premuti.push("ok"); }
+  if (!inMenu()) return;
+  const comando = premuti[0];
+  if (stato === "scelta") {
+    if (comando === "sx" || comando === "dx") evidenzia(scelta + (comando === "sx" ? -1 : 1));
+    else if (comando === "su") apriGiocatore();
+    else if (comando === "ok") confermaScelta();
+    else gestisciScelta(volante);
+  } else if (comando) Giocatori.comando(comando);
 }
 
 function nuovaGara() {
@@ -1550,14 +1588,13 @@ function leggiComandi() {
                                     [5, "a", () => cambiaMarcia(1)], [4, "z", () => cambiaMarcia(-1)], [8, "v", apriScelta], [1, "n", usaNitro]]) {
     const premuto = !!volante?.buttons[n]?.pressed || !!tastiera[tasto];
     if (premuto && !premutiPrima[n]) {
-      if (stato !== "scelta") azione();
-      else if (n === 5 || n === 4) evidenzia(scelta + (n === 5 ? 1 : -1));
+      if (!inMenu()) azione();
+      else if (stato === "scelta" && (n === 5 || n === 4)) evidenzia(scelta + (n === 5 ? 1 : -1));
     }
     premutiPrima[n] = premuto;
   }
-  if (stato === "scelta" && tastiera.enter) confermaScelta();
   if (gas < 0.1) gasLibero = true;
-  if (stato === "scelta") gestisciScelta({ sterzo, gas, freno }, volante);
+  leggiMenu(volante);
   return { sterzo, gas, freno };
 }
 
@@ -1569,8 +1606,8 @@ function aggiorna(istante) {
   const comandi = leggiComandi();
   if (stato === "fine") {                          // nuova gara premendo di nuovo il gas
     finita += durata;
-    if (finita > 2 && comandi.gas < 0.1) stato = "pronto";
-  } else if (stato === "pronto" && comandi.gas > 0.3) apriScelta();
+    if (finita > 2) mostraRisultati();
+  }
 
   if (stato === "attesa" && comandi.gas > 0.3 && gasLibero) { stato = "conto"; conto = 3; ultimoNumero = 0; }
   if (stato === "conto") {
@@ -1601,7 +1638,7 @@ function aggiorna(istante) {
   if (fuori && velocita > limiteFuori) velocita -= 30 * durata;
   if (!nitro && velocita > mia.massima) velocita -= 14 * durata;      // finita la nitro si rallenta piano
   velocita = Math.max(0, Math.min(mia.massima * NITRO_EXTRA, velocita));
-  if (stato === "fine" || stato === "pronto") velocita = Math.max(0, velocita - 25 * durata);
+  if (stato === "fine" || stato === "risultati") velocita = Math.max(0, velocita - 25 * durata);
 
   // Sterzo, più la spinta verso l'esterno in curva
   const curva = (inPista(s + 10).angolo - inPista(s).angolo) / 10;
@@ -1648,7 +1685,7 @@ function aggiorna(istante) {
   urtato = Math.max(0, urtato - durata);
   for (const t of traffico) {
     if (t.s === null) { piazza(t); if (t.s === null) continue; }
-    if (!t.volo && stato !== "attesa" && stato !== "conto" && stato !== "scelta") t.s += t.v * durata;
+    if (!t.volo && stato !== "attesa" && stato !== "conto" && !inMenu()) t.s += t.v * durata;
     if (t.volo) {
       vola(t, durata);
       if (t.s < s - 30) piazza(t);
@@ -1734,18 +1771,27 @@ function consigliaMarcia() {
   if (riquadro.innerHTML !== testo) riquadro.innerHTML = testo;
 }
 
+let ultimoRisultato, nuovoRecord;
 function fine() {
   stato = "fine";
   residuo = 0;
-  const record = leggi(chiavePrimato(), 0);
-  if (s > record) salva(chiavePrimato(), Math.round(s));
-  musichetta(s > record ? [523, 659, 784, 1047] : [392, 330, 262]);
-  avviso(`TEMPO SCADUTO!\n${(s / 1000).toFixed(2)} km, traguardi: ${passati}, urti: ${urti}\n` +
-    (s > record ? "Nuovo record!\n" : "") + "Premi il gas per continuare", 0);
+  nuovoRecord = s > Giocatori.record(giocatore, mia.nome);
+  ultimoRisultato = Giocatori.registra({ giocatore, auto: mia.nome, metri: Math.round(s), traguardi: passati, urti });
+  musichetta(nuovoRecord ? [523, 659, 784, 1047] : [392, 330, 262]);
+  avviso("TEMPO SCADUTO!", 0);
+}
+function mostraRisultati() {
+  stato = "risultati";
+  avviso("", 0);
+  gasMenu = false;
+  Giocatori.risultati(giocatore, ultimoRisultato, [
+    ["🔁 Gioca ancora", () => { Giocatori.chiudi(); nuovaGara(); }],
+    ["🚗 Cambia auto", apriScelta],
+    ["👤 Cambia giocatore", apriGiocatore]], nuovoRecord);
 }
 
 creaSchede();
-apriScelta();
+apriGiocatore();
 requestAnimationFrame(aggiorna);
 // Appigli per le prove automatiche
 window.lati = () => ({ latoMonte, bivio });
@@ -1753,7 +1799,7 @@ window.nitroStato = () => ({ carica, nitro, furia, urti, volanti: traffico.filte
 window.davanti = m => { const t = traffico.find(t => !t.volo && !t.moto); t.s = s + m; t.d = scarto + 0.5; t.corsia = 0; };
 window.aBoccetta = (m, rossa = false) => { const b = boccette.filter(b => b.s > s && b.rossa === rossa).sort((x, y) => x.s - y.s)[0]; s = b.s - m; scarto = b.d; };
 window.peso = () => ({ chiamate: disegno.info.render.calls, triangoli: disegno.info.render.triangles });
-window.mia = () => ({ nome: mia.nome, stato, velocita, galleria: [...Array(30).keys()].filter(i => conGalleria(i * 200 - 100)) });
+window.mia = () => ({ nome: mia.nome, giocatore, stato, velocita, galleria: [...Array(30).keys()].filter(i => conGalleria(i * 200 - 100)) });
 window.marce = () => ({ manuale, marcia, velocita });
 window.prova = () => ({ ponte: puntoA(s).ponte, moto: traffico.filter(t => t.moto).length, amb: puntoA(s).amb, bivio, s, residuo, passati, stato, urti, blocchi: blocchi.size, traffico: traffico.length, geometrie: disegno.info.memory.geometries, chiamate: disegno.info.render.calls });
 window.salta = metri => { s = metri; };
