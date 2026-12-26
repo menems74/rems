@@ -155,7 +155,7 @@ function centraMini() {
 
 // ---------- Strade: l'auto può stare solo sull'asfalto ----------
 // Mezza larghezza in metri per ogni tipo di strada
-const larghezze = { motorway: 11, trunk: 10, primary: 9, secondary: 8, tertiary: 7, minor: 6, service: 5 };
+const larghezze = { motorway: 15, trunk: 14, primary: 13, secondary: 11, tertiary: 10, minor: 8.5, service: 7 };
 let tratti = [];             // segmenti di strada vicini all'auto
 let prossimaLettura = 0;
 
@@ -200,18 +200,58 @@ function fuoriStrada(p) {
   return { angolo: migliore.angolo, punto: [p[0] + (migliore.punto[0] - p[0]) * quota, p[1] + (migliore.punto[1] - p[1]) * quota] };
 }
 
+// Facciate disegnate sul momento: ogni riquadro è un piano con una finestra
+function vestiPalazzi() {
+  if (!mappa.getLayer("building-3d")) return;
+  //             muro       persiane    vetro
+  const stili = [["#e8b04b", "#3f6b45", "#5d87a8"],   // giallo lombardo
+                 ["#c8674a", "#4a5b3c", "#6c93ad"],   // terracotta
+                 ["#e9a9a0", "#7a4a3a", "#55809f"],   // rosa
+                 ["#f1e6cf", "#8a5a36", "#4f7795"],   // crema
+                 ["#a9503f", null,      "#cfe3ee"],   // mattoni
+                 ["#d5dde3", null,      "#3f7fb0"]];  // moderno a vetri
+  stili.forEach(([muro, persiana, vetro], n) => {
+    const tela = document.createElement("canvas");
+    tela.width = tela.height = 64;
+    const c = tela.getContext("2d");
+    const riquadro = (colore, x, y, l, a) => { c.fillStyle = colore; c.fillRect(x, y, l, a); };
+    riquadro(muro, 0, 0, 64, 64);
+    if (n === 4) for (let y = 0; y < 64; y += 8) {       // fughe dei mattoni
+      riquadro("#c98a7b", 0, y, 64, 1);
+      for (let x = (y % 16) / 2; x < 64; x += 16) riquadro("#c98a7b", x, y, 1, 8);
+    }
+    if (n === 5) {                                       // vetrata continua
+      riquadro(vetro, 2, 8, 60, 48);
+      riquadro("#ffffff55", 8, 10, 10, 44);
+      riquadro(muro, 31, 8, 3, 48);
+    } else {
+      riquadro("#f7f3ea", 20, 12, 24, 38);               // cornice
+      riquadro(vetro, 23, 15, 18, 32);
+      riquadro("#f7f3ea", 31, 15, 2, 32);
+      if (persiana) { riquadro(persiana, 9, 12, 10, 38); riquadro(persiana, 45, 12, 10, 38); }
+      riquadro("#8d8478", 16, 50, 32, 4);                // davanzale
+    }
+    riquadro("#00000022", 0, 61, 64, 3);                 // marcapiano
+    mappa.addImage("facciata" + n, c.getImageData(0, 0, 64, 64));
+  });
+  const quale = ["%", ["+", ["to-number", ["id"], 0], ["round", ["to-number", ["get", "render_height"], 0]]], 6];
+  mappa.setPaintProperty("building-3d", "fill-extrusion-pattern",
+    ["match", quale, 0, "facciata0", 1, "facciata1", 2, "facciata2", 3, "facciata3", 4, "facciata4", "facciata5"]);
+}
+
 // Disegna asfalto e mezzeria, toglie le scritte e prepara il faro della destinazione
 function preparaStrade() {
+  vestiPalazzi();
   const tipo = fattore => ["*", ["match", ["get", "class"], ["motorway", "trunk", "primary"], 1.6, ["secondary", "tertiary"], 1.3, 1], fattore];
   const larghezza = fattore => ["interpolate", ["exponential", 2], ["zoom"], 14, tipo(fattore), 22, tipo(fattore * 256)];
   const filtro = ["match", ["get", "class"], Object.keys(larghezze), true, false];
   const prima = mappa.getLayer("building-3d") ? "building-3d" : undefined;
-  for (const [id, colore, fattore] of [["bordo", "#ffffff", 3.9], ["asfalto", "#555b66", 3.6]])
+  for (const [id, colore, fattore] of [["bordo", "#ffffff", 5.4], ["asfalto", "#555b66", 5]])
     mappa.addLayer({ id, type: "line", source: "openmaptiles", "source-layer": "transportation", filter: filtro,
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": colore, "line-width": larghezza(fattore) } }, prima);
   mappa.addLayer({ id: "mezzeria", type: "line", source: "openmaptiles", "source-layer": "transportation", filter: filtro,
-    paint: { "line-color": "#ffffff", "line-width": larghezza(0.08), "line-dasharray": [14, 14] } }, prima);
+    paint: { "line-color": "#ffffff", "line-width": larghezza(0.11), "line-dasharray": [14, 14] } }, prima);
   for (const strato of mappa.getStyle().layers)
     if (strato.type === "symbol") mappa.setLayoutProperty(strato.id, "visibility", "none");
 
@@ -238,7 +278,7 @@ function cambiaVista(interna) {
   document.getElementById("abitacolo").style.display = dentro ? "" : "none";
   document.getElementById("volantino").style.display = dentro ? "" : "none";
   mappa.setVerticalFieldOfView(dentro ? 55 : 36.87);
-  if (mappa.getLayer("building-3d")) mappa.setPaintProperty("building-3d", "fill-extrusion-opacity", dentro ? 0.95 : 0.55);
+  if (mappa.getLayer("building-3d")) mappa.setPaintProperty("building-3d", "fill-extrusion-opacity", dentro ? 1 : 0.6);
 }
 
 // Punto a una certa distanza (metri) nella direzione data
