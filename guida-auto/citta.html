@@ -263,6 +263,37 @@ monte(vaB, cima, "Vicolo del Rifugio", [500, -425], [560, -500], [470, -540], [4
 monte(sella, M0, "Vicolo del Mulino", [-40, -390], [-60, -300], [20, -215], [-10, -165]);
 monte(passo, ovest.casello(1500, -115), "Vicolo degli Stambecchi", [1500, -320], [1590, -270], [1470, -200], [1500, -160]);
 
+// --- stradine che portano alle autostrade di montagna e del mare ---
+// taglia una strada nel punto più vicino a (x, z) e ci mette un incrocio
+function spezza(nome, x, z) {
+  let meglio;
+  for (const e of strade) if (e.nome === nome) for (let k = 6; k < e.punti.length - 6; k++) {
+    const d = Math.hypot(e.punti[k].x - x, e.punti[k].z - z);
+    if (!meglio || d < meglio.d) meglio = { e, k, d };
+  }
+  const { e, k } = meglio;
+  for (const lista of [strade, nodi[e.a].vie, nodi[e.b].vie]) lista.splice(lista.indexOf(e), 1);
+  const n = nodo(e.punti[k].x, e.punti[k].z);
+  strada(e.a, n, e.tipo, nome, e.punti.slice(0, k + 1));
+  strada(n, e.b, e.tipo, nome, e.punti.slice(k));
+  return n;
+}
+monte(cima, spezza("Autostrada del Monte Rosa", 320, -645), "Stradina della Vetta", [345, -595]);
+monte(sella, spezza("Autostrada del Monte Rosa", -100, -500), "Stradina dei Pascoli", [-10, -465]);
+monte(vaB, spezza("Autostrada del Monte Rosa", 750, -460), "Stradina delle Baite", [590, -385]);
+monte(ovest.casello(1300, -115), spezza("Autostrada del Sempione", 1230, -490), "Stradina del Lago", [1305, -250], [1250, -380]);
+monte(ovest.casello(1720, -115), spezza("Autostrada del Sempione", 1880, -300), "Stradina degli Abeti", [1730, -250], [1800, -300]);
+for (const [anello, nome] of [[est, "Autostrada del Sole"], [ovest, "Autostrada Azzurra"]]) {
+  const o = anello.ox;
+  monte(anello.casello(o + 130, 745), spezza(nome, o + 40, 1038), "Stradina delle Dune", [o + 105, 890]);
+  monte(anello.casello(o + 520, 745), spezza(nome, o + 590, 1038), "Stradina dei Pini", [o + 550, 890]);
+  // dalle due punte del lungomare si risale in autostrada
+  for (const [x, lato] of [[o + 130, -1], [o + 500, 1]]) {
+    const punta = nodi.findIndex(n => Math.abs(n.x - x) < 1 && Math.abs(n.z - 1100) < 1);
+    monte(punta, spezza(nome, x + lato * 25, 1044), "Stradina dei Bagni", [x + lato * 32, 1076]);
+  }
+}
+
 // --- gli anelli si spezzano nei punti dei caselli ---
 for (const { punti, caselli } of anelli) {
   caselli.sort((a, b) => a.dove - b.dove);
@@ -1450,8 +1481,8 @@ function fischio(durata) {
   forza.gain.value = 45;
   trillo.connect(forza).connect(o.frequency);
   v.gain.setValueAtTime(0.001, t);
-  v.gain.linearRampToValueAtTime(0.12, t + 0.1);
-  v.gain.exponentialRampToValueAtTime(0.01, t + durata);
+  v.gain.linearRampToValueAtTime(0.035, t + 0.1);
+  v.gain.exponentialRampToValueAtTime(0.004, t + durata);
   o.connect(v).connect(audio.destination);
   for (const s of [o, trillo]) { s.start(t); s.stop(t + durata); }
 }
@@ -1468,13 +1499,13 @@ function botto() {
   filtro.type = "lowpass";
   filtro.frequency.setValueAtTime(7000, t);
   filtro.frequency.exponentialRampToValueAtTime(1500, t + 1.4);
-  v.gain.value = 0.9;
+  v.gain.value = 0.25;
   rumore.connect(filtro).connect(v).connect(audio.destination);
   rumore.start(t);
   const basso = audio.createOscillator(), vb = audio.createGain();
   basso.frequency.setValueAtTime(110, t);
   basso.frequency.exponentialRampToValueAtTime(35, t + 0.5);
-  vb.gain.setValueAtTime(0.7, t);
+  vb.gain.setValueAtTime(0.22, t);
   vb.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
   basso.connect(vb).connect(audio.destination);
   basso.start(t);
@@ -1485,12 +1516,18 @@ function fuochi() {
   cielofuochi.width = innerWidth;
   cielofuochi.height = innerHeight;
   spettacolo = 0.001;
-  razzi = [0, 0.5, 0.9, 1.5, 1.8].map((attesa, i) => ({ attesa, eta: 0, durata: caso(0.85, 1.1), x0: innerWidth * caso(0.3, 0.7), x1: innerWidth * (0.15 + 0.7 * ((i * 0.37) % 1)), y1: innerHeight * caso(0.14, 0.4), tinta: (i * 77 + caso(0, 40)) % 360 }));
+  // il punto dello schermo in cui si vede il tetto del furgone
+  camera.updateMatrixWorld();
+  const tetto = miaAuto.position.clone();
+  tetto.y += 3;
+  tetto.project(camera);
+  const x0 = (tetto.x + 1) / 2 * innerWidth, y0 = (1 - tetto.y) / 2 * innerHeight;
+  razzi = [{ attesa: 0.01, eta: 0, durata: 0.9, x0, y0, x1: x0 + innerWidth * caso(-0.08, 0.08), y1: innerHeight * caso(0.18, 0.28), tinta: caso(0, 360) }];
   faville = [];
 }
 function scoppia(r) {
   botto();
-  const forza = Math.min(innerWidth, innerHeight) * 0.42, seconda = r.tinta + 150;
+  const forza = Math.min(innerWidth, innerHeight) * 0.34, seconda = r.tinta + 150;
   for (let i = 0; i < 150; i++) {
     const a = Math.random() * 6.283, v = forza * (i < 110 ? caso(0.75, 1) : caso(0.25, 0.5));
     faville.push({ x: r.x1, y: r.y1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, eta: 0, vita: caso(1.1, 1.9), tinta: i < 110 ? r.tinta : seconda });
@@ -1501,7 +1538,7 @@ function animaFuochi(durata) {
   if (!spettacolo) { cielofuochi.style.display = "none"; return; }
   spettacolo += durata;
   cielofuochi.style.display = "block";
-  cielofuochi.style.background = `rgba(6,10,40,${0.55 * Math.min(1, spettacolo * 3, Math.max(0, 5 - spettacolo))})`;   // il cielo si fa sera
+  cielofuochi.style.background = `rgba(6,10,40,${0.22 * Math.min(1, spettacolo * 3, Math.max(0, 3.5 - spettacolo))})`;   // il cielo si scurisce appena
   const c = pennello;
   c.globalCompositeOperation = "destination-out";   // le scie svaniscono piano
   c.fillStyle = `rgba(0,0,0,${Math.min(1, durata * 9)})`;
@@ -1520,7 +1557,7 @@ function animaFuochi(durata) {
     if (r.eta > r.durata) continue;
     r.eta += durata;
     const k = Math.min(1, r.eta / r.durata), s = 1 - (1 - k) * (1 - k);
-    const x = r.x0 + (r.x1 - r.x0) * s + Math.sin(r.eta * 30) * 2, y = innerHeight + (r.y1 - innerHeight) * s;
+    const x = r.x0 + (r.x1 - r.x0) * s + Math.sin(r.eta * 30) * 2, y = r.y0 + (r.y1 - r.y0) * s;
     luce(x, y, 9, 45, 1);
     for (let i = 0; i < 3; i++) luce(x + caso(-6, 6), y + caso(5, 30), 3, 35, 0.7);
     if (r.eta > r.durata) scoppia(r);
@@ -1536,7 +1573,7 @@ function animaFuochi(durata) {
     const resta = 1 - f.eta / f.vita;
     if (resta > 0.4 || Math.random() < 0.6) luce(f.x, f.y, 3 + resta * 6, f.tinta, Math.min(1, resta * 1.6));
   }
-  if (spettacolo > 5) { spettacolo = 0; c.clearRect(0, 0, cielofuochi.width, cielofuochi.height); }
+  if (spettacolo > 3.5) { spettacolo = 0; c.clearRect(0, 0, cielofuochi.width, cielofuochi.height); }
 }
 function animaPoteri(durata) {
   animaFuochi(stato === "negozio" ? 0 : durata);
