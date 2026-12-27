@@ -74,6 +74,7 @@ export function creaTablet(gioco) {
   #chiamata button{margin:12px 5px 0;padding:12px 18px;border:0;border-radius:30px;font:800 17px system-ui,sans-serif;color:#fff;background:#15803d;box-shadow:0 4px 0 #0b5227;touch-action:none}
   #chiamata button.no{background:#e11d48;box-shadow:0 4px 0 #8f0d2e}
   #apriTablet{position:fixed;z-index:60;left:14px;top:calc(104px + 27vh);width:60px;height:60px;display:none;border:3px solid #fff;border-radius:18px;background:linear-gradient(150deg,#fbbf24,#db2777);box-shadow:0 4px 10px #0006;font-size:29px;touch-action:none}
+  @media (max-height:480px){#chiamata{top:62px;width:min(370px,46vw);padding:8px 10px 10px;border-width:3px;border-radius:22px;font-size:15px;line-height:1.25} #chiamata>div:first-child{position:relative;padding-left:50px;min-height:44px;text-align:left} #chiamata .faccia{position:absolute;left:0;top:2px;width:42px;height:42px;font-size:21px} #chiamata b{font-size:17px!important} #chiamata br+.bonus{margin-top:3px;padding:1px 10px} #chiamata button{margin-top:7px;padding:9px 15px;font-size:16px}}
   @media (prefers-reduced-motion:reduce){#tablet *,#chiamata *{animation:none!important}}`;
   document.head.append(stile);
 
