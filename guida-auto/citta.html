@@ -50,7 +50,7 @@
   #fuochi{position:fixed;inset:0;z-index:9;pointer-events:none;display:none}
 </style>
 </head>
-<body>
+<body data-gioco="citta">
 <a id="tornaMenu" href="./" style="position:fixed;top:12px;left:12px;z-index:100;padding:12px 20px;border-radius:14px;background:#d92b2b;color:#fff;font:800 18px system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 12px #0006">⬅ Menu giochi</a>
 <svg id="abitacolo" viewBox="0 0 1000 300" preserveAspectRatio="none">
   <path id="cofano" d="M140 215 Q260 95 500 85 Q740 95 860 215 Z" fill="#d92b2b"/>
@@ -2030,5 +2030,6 @@ apriGiocatore();
 requestAnimationFrame(aggiorna);
 </script>
 <script type="module" src="abbandona.js"></script>
+<script type="module" src="cellulare.js"></script>
 </body>
 </html>
