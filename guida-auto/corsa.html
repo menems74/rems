@@ -24,7 +24,6 @@
   #nitroCarica{height:100%;width:0;background:linear-gradient(#7fe9ff,#149ad6)}
   #nitroTacche{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 2px),#14181f calc(12.5% - 2px) 12.5%)}
   #nitroSecondi{position:absolute;inset:0;font-size:13px;line-height:18px;font-weight:800;text-shadow:0 1px 3px #000}
-  #saluta{position:fixed;top:36%;left:50%;transform:translateX(-50%);z-index:12;display:none;pointer-events:none;padding:10px 24px;border-radius:30px;background:#ffd600;color:#222;font-size:30px;font-weight:800;white-space:nowrap;animation:pulsa .4s infinite alternate}
   #furia{position:fixed;inset:0;z-index:8;pointer-events:none;display:none;border:12px solid #ff1744;box-shadow:inset 0 0 70px 20px #ff1744bb;animation:pulsa .5s infinite alternate}
   @keyframes pulsa{from{opacity:.65}to{opacity:1}}
   #nitroScritta{font-size:14px;font-weight:800;color:#9fe0ff}
@@ -72,7 +71,6 @@
 <div id="avviso"></div>
 <div id="scia"></div>
 <div id="furia"></div>
-<div id="saluta">📣 Suona il clacson!</div>
 <div id="garage"><h1>Scegli la tua auto</h1><div id="schede"></div>
   <button id="cambiaGiocatore" style="padding:8px 16px;border:0;border-radius:12px;background:#2a313c;color:#fff;font:inherit;cursor:pointer"></button>
   <div>Volante o frecce per scegliere, <b>gas</b> per confermare, <b>freccia su</b> per cambiare giocatore · <a href="./">← Scelta gioco</a></div></div>
@@ -1400,7 +1398,6 @@ function azzeraSbandieratori() {
 // Il saluto vale da 80 m prima fino a quando lo si è appena superato
 const vicinoA = p => p.s !== null && p.s - s < 80 && p.s - s > -8;
 function aggiornaSbandieratori() {
-  let invito = false;
   for (const p of sbandieratori) {
     if (p.s === null || p.s < s - 30) piazzaSbandieratore(p);
     p.modello.visible = p.s !== null && p.s - s < 500;
@@ -1411,9 +1408,7 @@ function aggiornaSbandieratori() {
     p.braccio.rotation.z = Math.sin(t * 5) * 0.55;
     p.braccio.scale.x = -p.lato;                           // la bandiera sventola verso la strada
     p.telo.rotation.y = Math.sin(t * 11) * 0.3;
-    if (!p.salutato && vicinoA(p)) invito = true;
   }
-  document.getElementById("saluta").style.display = invito && stato === "corsa" ? "block" : "none";
 }
 function saluta() {
   clacson();
