@@ -14,7 +14,7 @@
   .hud{position:fixed;z-index:12;pointer-events:none;display:none}
   body.vola .hud{display:block}
   #radio{top:10px;left:50%;transform:translateX(-50%);width:min(700px,60vw);display:none!important}
-  body.vola #radio.parla{display:flex!important}
+  body.vola #radio.parla,body.festa #radio.parla{display:flex!important}
   #radio{align-items:center;gap:14px;padding:10px 16px 10px 10px;border-radius:22px;background:#0e1a2be8;border:3px solid #3db7ff;box-shadow:0 8px 26px #0007;box-sizing:border-box}
   #radio.marco{border-color:#ffb020} #radio.urgente{border-color:#ff3b30;background:#3a0f12ee}
   #radio svg{flex:none;width:66px;height:66px;border-radius:50%;background:#bfe3ff}
@@ -39,13 +39,20 @@
   #bravo.su{animation:salta 1s ease-out} @keyframes salta{0%{opacity:0;scale:.5}20%{opacity:1;scale:1.1}70%{opacity:1;scale:1}100%{opacity:0;translate:0 -30px}}
   #velo{position:fixed;inset:0;z-index:18;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s;display:grid;place-items:center;color:#1c3c66;font-size:clamp(28px,4.5vw,56px);font-weight:900;text-align:center}
   #audioOff{position:fixed;z-index:25;top:12px;right:12px;padding:10px 18px;border-radius:14px;background:#0e1a2be8;font-weight:700}
+  body.vola #tasti{display:grid}
+  #tasti{right:12px;top:284px;grid-template-columns:78px 78px;gap:7px;pointer-events:auto;touch-action:none}
+  #tasti button{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;height:62px;padding:0;border:2px solid #ffffff33;border-radius:14px;background:#0e1a2be0;color:#dce8f6;font:700 12px system-ui,sans-serif;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+  #tasti i{font:normal 25px/1 system-ui,sans-serif} #tasti u{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#4a5668}
+  #tasti .acceso u{background:#2eea6a;box-shadow:0 0 8px #2eea6a} #tasti .scelto{outline:3px solid #fff;outline-offset:1px} #tasti .brucia{background:#8f1414}
+  #tasti .serve{background:#ffcf33;color:#201500;border-color:#fff;animation:chiama .55s ease-in-out infinite alternate} @keyframes chiama{from{box-shadow:0 0 0 0 #ffcf3300;scale:1}to{box-shadow:0 0 0 9px #ffcf3366;scale:1.07}}
   #aiutoTasti{left:12px;bottom:10px;font-size:15px;font-weight:600;text-shadow:0 1px 4px #000;background:#0e1a2b99;padding:6px 12px;border-radius:12px}
   .tasto.accendi{animation:accendi .5s infinite alternate} @keyframes accendi{from{background:#14181fb0}to{background:#ffcf33;color:#201500;box-shadow:0 0 0 7px #ffcf3366}}
+  body.cellulare #tasti{right:auto;left:50%;top:auto;bottom:8px;transform:translateX(-50%);grid-template-columns:repeat(5,62px);gap:5px} body.cellulare #tasti button{height:50px;font-size:10.5px;gap:1px} body.cellulare #tasti i{font-size:20px}
   body.cellulare #aiutoTasti{display:none} body.cellulare #radio{width:56vw;padding:5px 12px 5px 6px;gap:9px;top:6px;border-radius:18px} body.cellulare #radio svg{width:44px;height:44px} body.cellulare #radio b{font-size:12px} body.cellulare #frase{font-size:15px;line-height:1.18}
   body.cellulare #compito{top:80px} body.cellulare #compito>div{font-size:17px;padding:6px 16px} body.cellulare #compito svg,body.cellulare #compito .tasti{display:none} body.cellulare #barra{height:7px}
   body.cellulare .dato{min-width:80px;padding:4px 10px} body.cellulare .dato b{font-size:25px} body.cellulare .dato span,body.cellulare .dato small{font-size:12px} body.cellulare #destra{top:45%;right:auto;left:12px} body.cellulare #sinistra{transform:none;top:8px} body.cellulare #destra{transform:none;top:119px} body.cellulare #destra .dato+.dato{display:none}
   body.cellulare .freccia svg{scale:.68} body.cellulare #abbandona{top:8px!important;font-size:13px!important;padding:8px 10px!important}
-  @media (prefers-reduced-motion:reduce){.freccia.si,#allarme{animation:none}}
+  @media (prefers-reduced-motion:reduce){.freccia.si,#allarme,#tasti .serve{animation:none}}
 </style>
 </head>
 <body data-gioco="volo">
@@ -56,18 +63,19 @@
 <div id="sinistra" class="hud"><div class="dato"><span>Velocità</span><b id="vel">0</b> <small>km/h</small></div><div class="dato"><span>Motore</span><div class="livello"><i id="mot"></i></div></div></div>
 <div id="destra" class="hud"><div class="dato"><span>Altezza</span><b id="alt">0</b> <small>metri</small></div><div class="dato"><span id="visi">😀 Passeggeri</span><div class="livello"><i id="calma" style="background:#3dff7a"></i></div></div></div>
 <div id="frecce" class="hud"></div>
+<div id="tasti" class="hud"></div>
 <div id="aiutoTasti" class="hud"></div>
 <div id="allarme"></div><div id="bravo"></div><div id="velo"></div>
-<div id="audioOff">🔈 Clicca qui per sentire la radio</div>
+<div id="audioOff">🔈 Clicca qui per attivare i suoni</div>
 
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as Giocatori from "./giocatori.js?v=2";
 import { creaGrafica } from "./grafica.js?v=3";
 import { comuni } from "./trame.js?v=3";
-import { creaMondo, quota, acqua, nuvole } from "./volo-mondo.js?v=1";
-import { creaAereo, creaCabina } from "./volo-aereo.js?v=1";
-import { creaVolo, MISSIONI, COMANDI, planata } from "./volo-pilota.js?v=1";
+import { creaMondo, quota, acqua, nuvole } from "./volo-mondo.js?v=2";
+import { creaAereo, creaCabina } from "./volo-aereo.js?v=2";
+import { creaVolo, MISSIONI } from "./volo-pilota.js?v=2";
 
 const $ = id => document.getElementById(id), stringi = (v, a, b) => Math.min(b, Math.max(a, v)), G = Math.PI / 180;
 const leggi = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch { return v; } }, salva = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -97,15 +105,8 @@ function clima(brutto) {
   luci.forEach(([l, i]) => l.intensity = i * (brutto ? (l.isDirectionalLight ? 0.22 : 0.62) : 1));
   if (brutto) cabina.tempesta(); else cabina.sereno();
 }
-// gli anelli verdi da attraversare
-const formaAnello = new THREE.TorusGeometry(1, 0.065, 8, 48), anelli = [];
-function metti(strada) {
-  anelli.splice(0).forEach(a => { scena.remove(a.o); a.o.material.dispose(); });
-  strada.forEach((p, i) => { const o = new THREE.Mesh(formaAnello, new THREE.MeshBasicMaterial({ color: "#2dff74", fog: false, transparent: true, opacity: 0.9, depthWrite: false })), q = strada[i + 1] ?? { x: p.x, z: p.z - 100 }; o.position.set(p.x, p.y, p.z); o.scale.setScalar(p.r); o.rotation.y = -Math.atan2(q.x - p.x, -(q.z - p.z)); scena.add(o); anelli.push({ o, p }); });
-}
-
-// ---------- suoni e voce ----------
-let audio, motori, vento, volumeMotori = 1, muto = leggi("volo.muto", false);
+// ---------- suoni ----------
+let audio, motori, vento, muto = leggi("volo.muto", false);
 function preparaAudio() {
   if (audio) return audio.resume();
   audio = new AudioContext();
@@ -126,16 +127,6 @@ function soffio(d, f, forza, tipo = "bandpass", ritardo = 0) {   // gracchio del
   s.buffer = motori.campioni; s.loop = true; b.type = tipo; b.frequency.value = f; v.gain.setValueAtTime(forza, t); v.gain.exponentialRampToValueAtTime(0.0008, t + d); s.connect(b).connect(v).connect(audio.destination); s.start(t, Math.random()); s.stop(t + d);
 }
 for (const e of ["pointerdown", "keydown"]) addEventListener(e, () => { preparaAudio(); $("audioOff").style.display = "none"; });
-let voci = []; const caricaVoci = () => voci = (window.speechSynthesis?.getVoices() ?? []).filter(v => v.lang.replace("_", "-").startsWith("it")); caricaVoci(); window.speechSynthesis?.addEventListener?.("voiceschanged", caricaVoci);
-function parla(testo, marco, urgente) {
-  soffio(0.09, 2200, 0.16);
-  if (muto || !window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const f = new SpeechSynthesisUtterance(testo), uomo = voci.find(v => /cosimo|diego|luca|giuseppe|male\b/i.test(v.name)), donna = voci.find(v => /elsa|isabella|alice|federica|google|female/i.test(v.name));
-  f.lang = "it-IT"; f.voice = (marco ? uomo ?? donna : donna) ?? voci[0] ?? null; f.pitch = marco && !uomo ? 0.7 : marco ? 1 : 1.08; f.rate = urgente ? 1.18 : 1.06;
-  f.onstart = () => volumeMotori = 0.45; f.onend = f.onerror = () => { volumeMotori = 1; soffio(0.06, 1800, 0.1); };
-  speechSynthesis.speak(f);
-}
 
 // ---------- scritte e disegni ----------
 const VISI = {
@@ -146,20 +137,20 @@ function radio({ chi, testo, urgente }) {
   const marco = chi.startsWith("Marco"), r = $("radio");
   $("faccia").innerHTML = marco ? VISI.marco : VISI.sara; $("chi").textContent = chi; $("frase").textContent = testo;
   r.className = "hud parla" + (marco ? " marco" : "") + (urgente && !volo?.passo?.subito ? " urgente" : "");
-  spegniRadio = tempo + Math.max(3.5, testo.length / 12 + 2.5);
-  parla(testo, marco, urgente);
+  spegniRadio = tempo + Math.max(4.5, testo.length / 11 + 3);
+  soffio(0.09, 2200, 0.16); suona(marco ? 520 : 700, 0.05, 0.06, "sine", 0.05);      // il gracchio della radio: adesso c'è da leggere
 }
 // il disegno del comando da usare: volante con la parte giusta accesa, oppure i tasti
 function disegnaComando(luce) {
   const l = (luce ?? "").split(" ").filter(Boolean), ha = x => l.includes(x), Y = "#ff2d55", N = "#fff";
   if (!l.length) return "";
-  if (mezzo === "tastiera") { const T = { destra: "→", sinistra: "←", dritto: "← →", su: "↑", giu: "↓", piu: "W", meno: "S", carrello: "G", flap: "F", ok: "Invio" }; return `<span class="tasti">${l.map(x => `<kbd>${T[x]}</kbd>`).join("")}</span>`; }
+  if (mezzo === "tastiera") { const T = { destra: "→", sinistra: "←", dritto: "← →", su: "↑", giu: "↓", piu: "W", meno: "S", muso: "↑ ↓", tasto: "Invio" }; return `<span class="tasti">${l.map(x => `<kbd>${T[x]}</kbd>`).join("")}</span>`; }
   if (mezzo === "cellulare") return "";
-  if (ha("piu") || ha("meno")) return `<svg viewBox="0 0 62 62"><rect width="62" height="62" rx="14" fill="#201500"/><rect x="8" y="20" width="18" height="26" rx="5" fill="${ha("meno") ? Y : "#8b8f96"}"/><rect x="37" y="12" width="15" height="38" rx="5" fill="${ha("piu") ? Y : "#8b8f96"}"/><path d="M17 ${ha("meno") ? "4v10m-5-5 5 6 5-6" : ""}" stroke="${N}" stroke-width="3" fill="none"/>${ha("piu") ? `<path d="M44 1v7m-4-3 4 4 4-4" stroke="${N}" stroke-width="3" fill="none"/>` : ""}</svg>`;
+  if (ha("piu") || ha("meno")) return `<svg viewBox="0 0 62 62"><rect width="62" height="62" rx="14" fill="#201500"/><rect x="8" y="20" width="18" height="26" rx="5" fill="${ha("meno") ? Y : "#8b8f96"}"/><rect x="37" y="12" width="15" height="38" rx="5" fill="${ha("piu") ? Y : "#8b8f96"}"/>${ha("meno") ? `<path d="M17 4v10m-5-5 5 6 5-6" stroke="${N}" stroke-width="3" fill="none"/>` : ""}${ha("piu") ? `<path d="M44 1v7m-4-3 4 4 4-4" stroke="${N}" stroke-width="3" fill="none"/>` : ""}</svg>`;
   const b = (x, y, chi) => `<circle cx="${x}" cy="${y}" r="${ha(chi) ? 5.5 : 3}" fill="${ha(chi) ? Y : "#8b8f96"}"/>`, giro = ha("destra") ? 28 : ha("sinistra") ? -28 : 0;
-  return `<svg viewBox="0 0 62 62"><rect width="62" height="62" rx="14" fill="#201500"/><path d="M4 20l6-6v16l-6-3Z" fill="${ha("giu") ? Y : "#8b8f96"}"/><path d="M58 20l-6-6v16l6-3Z" fill="${ha("su") ? Y : "#8b8f96"}"/><g transform="rotate(${giro} 31 31)"><circle cx="31" cy="31" r="18" fill="none" stroke="${giro || ha("dritto") ? Y : N}" stroke-width="6"/><path d="M14 31h34M31 31v17" stroke="${N}" stroke-width="5"/>${b(31, 25, "")}${b(39, 31, "carrello")}${b(23, 31, "flap")}${b(31, 38, "ok")}</g></svg>`;
+  return `<svg viewBox="0 0 62 62"><rect width="62" height="62" rx="14" fill="#201500"/><path d="M4 20l6-6v16l-6-3Z" fill="${ha("giu") || ha("muso") ? Y : "#8b8f96"}"/><path d="M58 20l-6-6v16l6-3Z" fill="${ha("su") || ha("muso") ? Y : "#8b8f96"}"/><g transform="rotate(${giro} 31 31)"><circle cx="31" cy="31" r="18" fill="none" stroke="${giro || ha("dritto") ? Y : N}" stroke-width="6"/><path d="M14 31h34M31 31v17" stroke="${N}" stroke-width="5"/>${b(31, 25, "")}${b(39, 31, "")}${b(23, 31, "")}${b(31, 38, "tasto")}</g></svg>`;
 }
-const NUMERI = { ok: 0, carrello: 1, flap: 2, giu: 4, su: 5, meno: 6, piu: 7, destra: "dx", sinistra: "sx" };
+const NUMERI = { giu: 4, su: 5, meno: 6, piu: 7, destra: "dx", sinistra: "sx" };
 function compito(passo) {
   $("compito").firstElementChild.innerHTML = `${disegnaComando(passo.luce)}<span></span>`; $("compito").querySelector("span:last-child").textContent = passo.breve;
   const accesi = (passo.luce ?? "").split(" ").map(l => String(NUMERI[l]));
@@ -167,6 +158,17 @@ function compito(passo) {
 }
 $("frecce").innerHTML = ["sx", "dx", "su", "giu"].map((n, i) => `<div class="freccia" id="f-${n}" style="left:${[30, 70, 50, 50][i]}%;top:${[48, 48, 37, 60][i]}%"><svg viewBox="0 0 92 92" style="rotate:${[180, 0, -90, 90][i]}deg"><path d="M14 32h34V12l34 34-34 34V60H14Z" fill="#3dff7a" stroke="#0a3a1c" stroke-width="5" stroke-linejoin="round"/></svg></div>`).join("") + '<div id="okLinea"></div>';
 function bravo(testo) { const b = $("bravo"); b.textContent = testo; b.classList.remove("su"); void b.offsetWidth; b.classList.add("su"); }
+
+// ---------- i tasti dell'aereo: si toccano, si cliccano, o si scelgono con la croce e si premono col tondo in basso ----------
+const TASTI = [["radio", "📻", "Radio"], ["ruote", "🛞", "Ruote"], ["flap", "🪽", "Flap"], ["cinture", "💺", "Cinture"], ["luci", "💡", "Luci"], ["mascherine", "😷", "Mascherine"], ["tergi", "🌧️", "Tergi"], ["motore1", "1️⃣", "Mot. sin."], ["motore2", "2️⃣", "Mot. des."], ["estintore", "🧯", "Estintore"]];
+let scelto = 0, ditoSu = null;
+$("tasti").innerHTML = TASTI.map(([id, icona, nome]) => `<button data-id="${id}"><i>${icona}</i>${nome}<u></u></button>`).join("");
+const bottoni = [...$("tasti").children];
+bottoni.forEach((b, i) => { b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); scelto = i; ditoSu = TASTI[i][0]; if (stato === "volo") volo.premi(ditoSu); }); for (const f of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(f, () => ditoSu = null); b.addEventListener("contextmenu", e => e.preventDefault()); });
+function accesi(s) {
+  const su = { ruote: s.carrelloVoluto, flap: s.flapVoluto, motore1: s.motori[0], motore2: s.motori[1], ...s.tasti };
+  bottoni.forEach((b, i) => { const id = TASTI[i][0]; b.className = (su[id] ? "acceso " : "") + (volo.passo?.tasto === id ? "serve " : "") + (s.fuoco && id === "motore1" ? "brucia " : "") + (i === scelto && mezzo !== "cellulare" ? "scelto" : ""); });
+}
 
 // ---------- giocatore, missione, risultati ----------
 let stato = "giocatore", giocatore = "", mezzo = "tastiera", volo = null, tempo = 0, scossa = 0, vista = leggi("volo.vista", 0), missione = null, finale = null, lampo = 0, prossimoLampo = 9;
@@ -188,31 +190,31 @@ function classifica(indietro) {
 Giocatori.impostaClassifica(classifica);
 function apriGiocatore() { stato = "giocatore"; document.body.classList.remove("vola"); Giocatori.scegliGiocatore(n => { giocatore = n; apriMissioni(); }, "Chi pilota?"); }
 function apriMissioni() {
-  stato = "scelta"; document.body.classList.remove("vola"); window.speechSynthesis?.cancel();
+  stato = "scelta"; document.body.classList.remove("vola");
   Giocatori.schermata(`✈️ Emergenza Volo`, [riga(`<div>Il pilota sta male e l'aereo è nelle tue mani, <b>${primo(giocatore)}</b>. La torre di controllo ti dice cosa fare.</div>`, "voli")],
-    [...MISSIONI.map(m => { const r = record(giocatore, m.id); return [`${m.icona} ${m.nome}\n${m.nota}\n${m.livello}${r ? ` · record ${r}` : ""}`, () => parti(m.id)]; }), [`${muto ? "🔇 Voce e suoni spenti" : "🔊 Voce e suoni accesi"}`, () => { muto = !muto; salva("volo.muto", muto); apriMissioni(); }], ["👤 Cambia pilota", apriGiocatore], ["🏆 Classifica", () => classifica(apriMissioni)]]);
+    [...MISSIONI.map(m => { const r = record(giocatore, m.id); return [`${m.icona} ${m.nome}\n${m.nota}\n${m.livello}${r ? ` · record ${r}` : ""}`, () => parti(m.id)]; }), [`${muto ? "🔇 Suoni spenti" : "🔊 Suoni accesi"}`, () => { muto = !muto; salva("volo.muto", muto); apriMissioni(); }], ["👤 Cambia pilota", apriGiocatore], ["🏆 Classifica", () => classifica(apriMissioni)]]);
 }
 function parti(id) {
-  Giocatori.chiudi(); missione = id; stato = "volo"; finale = null; scossa = 0; metti([]);
+  Giocatori.chiudi(); missione = id; stato = "volo"; finale = null; scossa = 0; document.body.classList.remove("festa");
   mezzo = document.body.classList.contains("cellulare") ? "cellulare" : [...navigator.getGamepads()].some(g => g) ? "volante" : "tastiera";
-  $("aiutoTasti").textContent = mezzo === "volante" ? "Volante: gira · Leve: muso su e giù · Pedali: motore · Tondo in alto: cambia vista" : "← → gira · ↑ ↓ muso · W S motore · G carrello · F flap · V cambia vista";
+  $("aiutoTasti").textContent = mezzo === "volante" ? "Volante: gira · Leve: muso su e giù · Pedali: motore · Tondo in basso: premi il tasto scelto · Croce: scegli un tasto · Tondo in alto: vista" : "← → gira · ↑ ↓ muso · W S motore · Invio (o clic): tasto giallo · V vista";
   clima(id === "temporale"); $("velo").style.opacity = 0;
-  volo = creaVolo({ missione: id, nome: primo(giocatore), comandi: COMANDI[mezzo], quota, acqua, evento });
+  volo = creaVolo({ missione: id, mezzo, quota, acqua, evento });
   mondo.mezzi.forEach((m, i) => { m.position.set(66 + i * 9, 0, 420); m.rotation.y = Math.PI / 2; });
   volo.avvia(); document.body.classList.add("vola");
 }
 function evento(nome, d) {
   if (nome === "radio") radio(d);
-  else if (nome === "passo") compito(d);
+  else if (nome === "passo") { compito(d); chiaveMostrata = ""; if (d.tasto) scelto = TASTI.findIndex(t => t[0] === d.tasto); }
   else if (nome === "bravo") { if (volo.s.tempo > 9 && !volo.passo?.subito) { bravo(["Bravo!", "Perfetto!", "Così!", "Grande!"][Math.floor(Math.random() * 4)]); suona(880, 0.1); suona(1320, 0.16, 0.1); } }
-  else if (nome === "strada") metti(d);
-  else if (nome === "anello") { const a = anelli.shift(); if (a) { scena.remove(a.o); a.o.material.dispose(); } if (d.preso) { suona(1046, 0.09); suona(1568, 0.2, 0.08); } else suona(300, 0.15, 0, "triangle"); }
-  else if (nome === "carrello" || nome === "flap") soffio(1.6, 420, 0.12);
+  else if (nome === "tasto") { suona(d.acceso ? 1180 : 760, 0.07, 0, "square", 0.05); if (d.id === "ruote" || d.id === "flap") soffio(1.6, 420, 0.12); if (d.id === "cinture") { suona(880, 0.35, 0.1); suona(660, 0.5, 0.45); } if (d.id === "estintore") soffio(1.8, 3000, 0.4, "highpass"); if (d.id === "mascherine" && d.acceso) soffio(0.5, 900, 0.3); }
+  else if (nome === "salto") { $("velo").textContent = "Poco dopo…"; $("velo").style.transition = "none"; $("velo").style.opacity = 1; dietro.rotta = 0; setTimeout(() => { $("velo").style.transition = ""; $("velo").style.opacity = 0; }, 1300); }
+  else if (nome === "allarme") [0, 0.35, 0.7].forEach(t => suona(940, 0.2, t, "square", 0.07));
   else if (nome === "bloccato") suona(180, 0.25, 0, "square", 0.08);
   else if (nome === "tocco") { scossa = stringi(d.colpo * 0.09, 0.12, 0.7); soffio(0.7, 1900, 0.35); soffio(0.5, 120, 0.5, "lowpass"); bravo(d.colpo < 2 ? "Morbidissimo!" : d.colpo < 3.6 ? "Bella botta, ma va bene!" : "Che colpo!"); }
-  else if (nome === "fulmine") tuono(0.05);
+  else if (nome === "fulmine") { tuono(0.05); [0.4, 0.75, 1.1].forEach(t => suona(940, 0.2, t, "square", 0.07)); }
   else if (nome === "schianto") {
-    window.speechSynthesis?.cancel(); $("velo").textContent = d.dove === "acqua" ? "Splash! Riproviamo da poco fa" : "Ops! Riproviamo da poco fa"; $("velo").style.opacity = 1; soffio(1, 200, 0.4, "lowpass");
+    $("velo").textContent = d.dove === "acqua" ? "Splash! Riproviamo da poco fa" : "Ops! Riproviamo da poco fa"; $("velo").style.opacity = 1; soffio(1, 200, 0.4, "lowpass");
     const questo = volo; setTimeout(() => { if (volo !== questo || stato !== "volo") return; questo.riprova(); scossa = 0; $("velo").style.opacity = 0; }, 2400);
   } else if (nome === "fine") festa(d);
 }
@@ -228,13 +230,13 @@ function festa(esito) {
   tutti.push({ giocatore, missione, punti: esito.punti, stelle: esito.stelle, quando: Date.now() }); salva("volo.risultati", tutti.slice(-500));
   finale.nuovo = esito.punti > prima && prima > 0;
   bravo("Siete tutti salvi!");
-  parla(`Evviva ${primo(giocatore)}! Siamo tutti salvi! E il comandante si è svegliato: dice che sei un pilota nato!`, true);
+  document.body.classList.add("festa"); radio({ chi: "Marco, assistente di volo", testo: `Evviva ${primo(giocatore)}! Siamo tutti salvi! E il comandante si è svegliato: dice che sei un pilota nato!` });
 }
 function risultati() {
-  stato = "risultati"; const { esito, nuovo } = finale, v = esito.voci;
+  document.body.classList.remove("festa"); stato = "risultati"; const { esito, nuovo } = finale, v = esito.voci;
   const frase = esito.esito === "ammaraggio" ? "Atterraggio sull'acqua: tutti sugli scivoli gonfiabili!" : esito.esito === "prato" ? "Fuori pista, ma tutti salvi!" : esito.stelle === 3 ? "Atterraggio da comandante!" : esito.stelle === 2 ? "Ottimo atterraggio!" : "Ce l'hai fatta: tutti salvi!";
   Giocatori.schermata(`${nuovo ? "🎉 Nuovo record, " : "Bravo "}${giocatore}!`, [riga(stelle(esito.stelle)), riga(`<h1>${esito.punti} punti</h1>${frase}`, "voli"),
-    riga(`<span>🛬 Dolcezza</span><b>${v.dolce} / 40</b><span>🎯 Centro pista</span><b>${v.centro} / 20</b><span>🟢 Anelli</span><b>${v.anelli} / 20</b><span>😀 Passeggeri tranquilli</span><b>${v.calma} / 20</b>`, "voci")],
+    riga(`<span>🛬 Dolcezza</span><b>${v.dolce} / 40</b><span>🎯 Centro pista</span><b>${v.centro} / 20</b><span>📐 Discesa dritta</span><b>${v.linea} / 20</b><span>😀 Passeggeri tranquilli</span><b>${v.calma} / 20</b>`, "voci")],
     [["🔁 Riprova", () => parti(missione)], ["✈️ Altri voli", apriMissioni], ["👤 Cambia pilota", apriGiocatore]]);
 }
 
@@ -245,16 +247,25 @@ addEventListener("keyup", e => tastiera[e.key.toLowerCase()] = false);
 addEventListener("blur", () => Object.keys(tastiera).forEach(k => tastiera[k] = false));
 function leggiComandi(dt) {
   const v = [...navigator.getGamepads()].find(d => d), b = n => !!v?.buttons[n]?.pressed, menu = stato === "giocatore" || stato === "scelta" || stato === "risultati", nuovi = [];
-  for (const [nome, n, t] of [["su", 12, "arrowup"], ["giu", 13, "arrowdown"], ["sx", 14, "arrowleft"], ["dx", 15, "arrowright"], ["ok", 0, "enter"], ["canc", 1, "backspace"], ["vista", 3, "v"]]) { const ora = b(n) || !!tastiera[t]; if (ora && !prima[nome]) nuovi.push(nome); prima[nome] = ora; }
+  for (const [nome, n, t] of [["su", 12, "arrowup"], ["giu", 13, "arrowdown"], ["sx", 14, "arrowleft"], ["dx", 15, "arrowright"], ["ok", 0, "enter"], ["canc", 1, "backspace"], ["vista", 3, "v"], ["ruote", 1, "g"], ["flap", 2, "f"]]) { const ora = b(n) || !!tastiera[t]; if (ora && !prima[nome]) nuovi.push(nome); prima[nome] = ora; }
   const gas = v?.buttons[7]?.value ?? 0;
   if (gas < 0.1) gasMenu = true; else if (gas > 0.6 && gasMenu) { gasMenu = false; if (menu) nuovi.push("ok"); }
   if (menu && nuovi[0] && nuovi[0] !== "vista") Giocatori.comando(nuovi[0]);
   if (stato === "festa" && nuovi.includes("ok") && tempo - finale.da > 2) risultati();
   if (stato === "volo" && nuovi.includes("vista")) { vista = 1 - vista; salva("volo.vista", vista); }
+  let tenuto = ditoSu;
+  if (stato === "volo") {
+    if (nuovi.includes("ruote")) volo.premi("ruote"); if (nuovi.includes("flap")) volo.premi("flap");
+    if (mezzo !== "cellulare") {
+      if (b(14) && nuovi.includes("sx")) scelto = (scelto + TASTI.length - 1) % TASTI.length; if (b(15) && nuovi.includes("dx")) scelto = (scelto + 1) % TASTI.length;
+      if (nuovi.includes("ok")) volo.premi(TASTI[scelto][0]);
+      if (b(0) || tastiera.enter) tenuto = TASTI[scelto][0]; else if (b(1) || tastiera.g) tenuto = "ruote";
+    }
+  }
   const voluto = (tastiera.arrowright ? 1 : 0) - (tastiera.arrowleft ? 1 : 0); sterzoTasti += (voluto * 0.8 - sterzoTasti) * Math.min(1, dt * 5);
   const asse = v?.axes[0] ?? 0;
   return { sterzo: stringi(Math.abs(asse) > 0.03 ? asse * (mezzo === "volante" ? 1.7 : 1.15) : sterzoTasti, -1, 1), su: b(5) || b(12) || !!tastiera.arrowup, giu: b(4) || b(13) || !!tastiera.arrowdown,
-    piu: Math.max(gas, tastiera.w ? 1 : 0), meno: Math.max(v?.buttons[6]?.value ?? 0, tastiera.s ? 1 : 0), carrello: b(1) || !!tastiera.g, flap: b(2) || !!tastiera.f, ok: b(0) || !!tastiera.enter };
+    piu: Math.max(gas, tastiera.w ? 1 : 0), meno: Math.max(v?.buttons[6]?.value ?? 0, tastiera.s ? 1 : 0), tenuto };
 }
 
 // ---------- ciclo ----------
@@ -291,18 +302,18 @@ function mostra(s, c, dt, vera) {
   camera.updateMatrixWorld();
   // fulmini
   if (tempesta) { if ((prossimoLampo -= dt) < 0) { prossimoLampo = 7 + Math.random() * 12; tuono(0.6 + Math.random() * 1.5); } lampo = Math.max(0, lampo - dt * 3.2); const l = lampo * (Math.random() * 0.5 + 0.5); luci.forEach(([q, i]) => q.intensity = i * ((q.isDirectionalLight ? 0.22 : 0.62) + l * 1.6)); cabina.lampo(l * 0.7); }
-  anelli.forEach(({ o }, i) => { o.material.opacity = i ? Math.max(0.12, 0.55 - i * 0.12) : 0.75 + 0.25 * Math.sin(tempo * 7); o.visible = i < 5; });
   mondo.campo.aggiorna(tempo, s.x, s.y, s.z);
   // i soccorsi corrono verso l'aereo fermo
   const acceso = tempo % 0.5 < 0.25; mondo.mezzi.forEach((m, i) => { m.userData.luce.visible = acceso !== (i % 2 === 0); if (stato === "festa" || stato === "risultati") { const tx = finale.x + 15 + i * 4.5, tz = finale.z - 9 + i * 7, ax = tx - m.position.x, az = tz - m.position.z, d = Math.hypot(ax, az); if (d > 1) { const p = Math.min(d, dt * Math.min(70, d * 0.9 + 4)); m.position.x += ax / d * p; m.position.z += az / d * p; m.position.y = quota(m.position.x, m.position.z); m.rotation.y = Math.atan2(-ax, -az); } } });
   grafica.aggiorna(dt, vera, s.x, s.y, s.z, s.rotta);
   disegno.clear(); disegno.render(scena, camera);
-  if (interno) { cabina.aggiorna(s, c, dt, tempo, volo.strada, leggero, trema); disegno.clearDepth(); const ombre = disegno.shadowMap.needsUpdate; disegno.render(cabina.scena, cabina.camera); disegno.shadowMap.needsUpdate = ombre; }
+  if (interno) { cabina.aggiorna(s, c, dt, tempo, leggero, trema); disegno.clearDepth(); const ombre = disegno.shadowMap.needsUpdate; disegno.render(cabina.scena, cabina.camera); disegno.shadowMap.needsUpdate = ombre; }
   scritte(s); suoni(s);
 }
-let prossimeScritte = 0;
+let prossimeScritte = 0, chiaveMostrata = "";
+const BREVI = { su: ["Alza il muso", "su"], giu: ["Abbassa il muso", "giu"], destra: ["Gira a destra", "destra"], sinistra: ["Gira a sinistra", "sinistra"], piu: ["Più motore", "piu"], meno: ["Meno motore", "meno"], stallo: ["Dai motore!", "piu"], terreno: ["Su il muso!", "su"], ok: ["Così, perfetto!", ""] };
 function scritte(s) {
-  $("allarme").style.display = stato === "volo" && (s.stallo || s.consiglio?.urgente) ? "block" : "none";
+  $("allarme").style.display = stato === "volo" && (s.stallo || s.fuoco || s.aria === false && !s.tasti.mascherine || s.consiglio?.urgente) ? "block" : "none";
   if (stato !== "volo" || tempo < prossimeScritte) return;
   prossimeScritte = tempo + 0.08;
   $("vel").textContent = Math.round(s.v * 3.6); $("alt").textContent = Math.max(0, Math.round(s.y - quota(s.x, s.z))); $("mot").style.width = s.manetta * 100 + "%"; $("calma").style.width = s.calma + "%"; $("calma").style.background = s.calma > 60 ? "#3dff7a" : s.calma > 30 ? "#ffcf33" : "#ff3b30"; $("visi").textContent = (s.calma > 75 ? "😀" : s.calma > 50 ? "😐" : s.calma > 25 ? "😨" : "😱") + " Passeggeri";
@@ -310,14 +321,16 @@ function scritte(s) {
   $("compito").style.top = Math.max(mezzo === "cellulare" ? 66 : 118, $("radio").getBoundingClientRect().bottom + 10) + "px";
   $("aiutoTasti").style.opacity = s.tempo > 40 ? 0 : 1;
   if (tempo > spegniRadio) $("radio").classList.remove("parla");
+  accesi(s);
   const p = volo.passo, k = p.naviga || s.consiglio?.urgente ? s.consiglio : null, l = p.naviga ? [] : (p.luce ?? "").split(" ");
-  const x = k ? k.x : l.includes("destra") && s.rollio < 9 * G ? 1 : l.includes("sinistra") && s.rollio > -9 * G ? -1 : l.includes("dritto") && Math.abs(s.rollio) > 5 * G ? -Math.sign(s.rollio) : 0, y = k ? k.y : l.includes("su") ? 1 : l.includes("giu") ? -1 : 0;
+  const x = k ? k.x : l.includes("destra") && s.rollio < 9 * G ? 1 : l.includes("sinistra") && s.rollio > -9 * G ? -1 : l.includes("dritto") && Math.abs(s.rollio) > 5 * G ? -Math.sign(s.rollio) : 0, y = k ? k.y : l.includes("muso") ? (Math.abs(s.gamma) < 1.2 * G ? 0 : s.gamma < 0 ? 1 : -1) : l.includes("su") ? 1 : l.includes("giu") ? -1 : 0;
   for (const [n, si] of [["sx", x < 0], ["dx", x > 0], ["su", y > 0], ["giu", y < 0]]) $("f-" + n).classList.toggle("si", si);
+  if (k && k.chiave !== chiaveMostrata) { chiaveMostrata = k.chiave; const [breve, luce] = BREVI[k.chiave]; compito({ breve, luce }); }
   $("okLinea").style.opacity = k && !x && !y ? 1 : 0;
 }
 function suoni(s) {
   if (!audio) return;
-  const t = audio.currentTime, su = (stato === "volo" || stato === "festa") && !muto ? volumeMotori : 0, m = s.manetta ?? 0, dentro = vista ? 1 : 0.6;
+  const t = audio.currentTime, su = (stato === "volo" || stato === "festa") && !muto ? 1 : 0, m = s.manetta ?? 0, dentro = vista ? 1 : 0.6;
   motori.v.gain.setTargetAtTime(su * (0.05 + m * 0.2) * dentro, t, 0.15); motori.b.frequency.setTargetAtTime(170 + m * 620, t, 0.2); motori.fischio.frequency.setTargetAtTime(240 + m * 560, t, 0.3); motori.vf.gain.setTargetAtTime(su * (0.004 + m * 0.012), t, 0.2);
   vento.v.gain.setTargetAtTime(s.terra ? 0 : su * stringi(s.v / 1100, 0, 0.14), t, 0.2); motori.pioggia.v.gain.setTargetAtTime(tempesta ? su * 0.03 : 0, t, 0.3);
   if (s.stallo && stato === "volo" && Math.floor(tempo * 4) !== Math.floor((tempo - 0.02) * 4)) suona(620, 0.12, 0, "square", 0.05);
@@ -330,6 +343,6 @@ $("carica").remove();
 Object.assign(window, { prova: () => ({ stato, passo: volo?.passo?.breve, luce: volo?.passo?.luce, naviga: volo?.passo?.naviga, ...volo?.s }), voloVero: () => volo, peso: () => { disegno.render(scena, camera); return { ...disegno.info.render, texture: disegno.info.memory.textures }; }, avantiDi: n => { for (let i = 0; i < n * 60; i++) volo.aggiorna(1 / 60, window.pilotaFinto?.() ?? NIENTE); }, parti });
 </script>
 <script type="module" src="abbandona.js"></script>
-<script type="module" src="cellulare.js?v=3"></script>
+<script type="module" src="cellulare.js?v=4"></script>
 </body>
 </html>

@@ -45,8 +45,7 @@ tasto("dx", "▶", "guida", "left:112px;bottom:14px", 84);
 if (gioco === "volo") {                                    // in aereo: muso su e giù a destra, motori accanto
   tasto(5, "▲", "guida", "right:14px;bottom:112px", 88); tasto(4, "▼", "guida", "right:14px;bottom:14px", 88);
   tasto(7, "+", "guida", "right:114px;bottom:104px", 70); tasto(6, "−", "guida", "right:114px;bottom:18px", 70);
-  tasto(1, "🛞", "guida", "right:198px;bottom:76px", 56); tasto(2, "🪽", "guida", "right:198px;bottom:14px", 56);
-  tasto(0, "📻", "guida", "left:14px;bottom:108px", 64); tasto(3, "🎥", "guida", "left:88px;bottom:112px", 48);
+  tasto(3, "🎥", "guida", "left:14px;bottom:108px", 48);
 } else {
   tasto(7, "GAS", "guida", "right:14px;bottom:14px", 100);
   tasto(6, "STOP", "guida", "right:128px;bottom:14px", 80);

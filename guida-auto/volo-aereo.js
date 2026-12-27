@@ -1,6 +1,6 @@
 // L'aereo visto da fuori e la cabina di pilotaggio, con gli strumenti veri e il comandante svenuto accanto.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { PISTA, DISCESA, planata } from "./volo-pilota.js?v=1";
+import { PISTA, DISCESA, planata } from "./volo-pilota.js?v=2";
 const G = Math.PI / 180, stringi = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // ---------- l'aereo di linea: muso verso -z, le ruote toccano y = 0 ----------
@@ -32,6 +32,12 @@ function lama(radice, punta, spesso, m) {                  // radice e punta: [x
   for (let i = 1; i < 7; i++) idx.push(8, 8 + i, 9 + i);
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setIndex(idx); const n = g.toNonIndexed(); n.computeVertexNormals();
   return new THREE.Mesh(n, m);
+}
+let sfumatura;
+function alone() {
+  if (sfumatura) return sfumatura;
+  const t = document.createElement("canvas"); t.width = t.height = 64; const c = t.getContext("2d"), g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "#fff"); g.addColorStop(0.3, "#fffc"); g.addColorStop(1, "#fff0"); c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  return sfumatura = new THREE.CanvasTexture(t);
 }
 let disegnoLivrea;
 export function creaAereo() {
@@ -71,12 +77,18 @@ export function creaAereo() {
   const luce = (colore, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: colore })); m.position.set(x, y, z); corpo.add(m); return m; };
   luce("#ff3030", -17.4, 1.2, 4); luce("#30ff60", 17.4, 1.2, 4);
   const lampo = luce("#ffffff", 0, 2.2, 0);
+  const bagliore = (x, y, z, k, colore) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: alone(), color: colore, transparent: true, depthWrite: false })); o.position.set(x, y, z); o.scale.setScalar(k); return o; };
+  const fari = [-2.1, 2.1].map(x => { const o = bagliore(x, -0.9, -5.6, 3.4, "#fffbe0"); corpo.add(o); return o; });
+  const fiamme = new THREE.Group(); fiamme.position.set(-5.7, -1.7, -1.5); for (let i = 0; i < 16; i++) fiamme.add(bagliore(0, 0, 0, 1, "#ff6a1a")); corpo.add(fiamme); let fumo = 0;
   g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
   return { oggetto: g, aggiorna(s, dt, tempo) {
     for (const { p, lato } of carrello) { const k = 1 - s.carrello; if (lato) p.rotation.z = lato * k * 1.5; else p.rotation.x = -k * 1.5; p.visible = s.carrello > 0.02; }
     flap.forEach(f => { f.rotation.x = s.flap * 0.6; f.position.z = 2.2 + s.flap * 0.5; });
-    ventole.forEach((v, i) => v.rotation.z += dt * (i === 0 && s.motoreRotto ? 1.5 : 8 + s.manetta * 26));
+    ventole.forEach((v, i) => v.rotation.z += dt * (s.motori && !s.motori[i] ? 1.5 : 8 + s.manetta * 26));
     lampo.visible = tempo % 1.1 < 0.09;
+    fari.forEach(f => f.visible = !!s.tasti?.luci);
+    fiamme.visible = !!s.fuoco || fumo > 0; fumo = s.fuoco ? 6 : Math.max(0, fumo - dt);        // dopo l'estintore resta un po' di fumo
+    if (fiamme.visible) fiamme.children.forEach((f, i) => { const t = (tempo * 1.7 + i / 16) % 1; f.position.set(Math.sin(i * 7 + tempo * 9) * 0.35, 0.3 + t * 1.5, t * 13); f.scale.setScalar(2.6 + t * 6); f.material.opacity = (1 - t) * (s.fuoco ? 0.9 : fumo / 9); f.material.color.set(!s.fuoco || t > 0.45 ? "#4a4f57" : t > 0.2 ? "#ff6a1a" : "#ffd23f"); });
   } };
 }
 
@@ -92,7 +104,7 @@ function creaStrumenti() {
     const px = 46 / passo; for (let v = Math.ceil((valore - 160 / px) / passo) * passo; v < valore + 160 / px; v += passo) if (v >= 0) { const y = 165 - (v - valore) * px; c.fillStyle = "#8fa0b3"; c.fillRect(col ? x : x + 80, y - 1.5, 16, 3); testo(v, x + 48, y, 22, "#c9d5e2"); }
     c.fillStyle = "#000"; c.fillRect(x + 2, 141, 92, 48); c.strokeStyle = "#ffd23f"; c.lineWidth = 3; c.strokeRect(x + 2, 141, 92, 48); testo(Math.round(valore), x + 48, 166, 31, "#ffe27a"); c.fillStyle = "#1a222c"; c.fillRect(x, 8, 96, 32); testo(unita, x + 48, 26, 18, "#9fb2c6"); c.restore();
   }
-  function disegna(s, strada, tempo) {
+  function disegna(s, tempo) {
     c.fillStyle = "#1b2027"; c.fillRect(0, 0, 1200, 330);
     // orizzonte artificiale
     cornice(380, 440);
@@ -112,20 +124,19 @@ function creaStrumenti() {
     c.strokeStyle = "#2b3947"; c.lineWidth = 3; for (const r of [2500, 5000, 7500]) { c.beginPath(); c.arc(0, 0, r * K, 0, 7); c.stroke(); }
     c.strokeStyle = "#fff"; c.lineWidth = 7; c.beginPath(); c.moveTo(...P(0, 1300)); c.lineTo(...P(0, -1300)); c.stroke();
     c.setLineDash([10, 9]); c.strokeStyle = "#7f93a8"; c.lineWidth = 3; c.beginPath(); c.moveTo(...P(0, 1300)); c.lineTo(...P(0, 7000)); c.stroke(); c.setLineDash([]);
-    if (strada.length) { c.strokeStyle = "#3dff7a"; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); strada.forEach(p => c.lineTo(...P(p.x, p.z))); c.stroke(); strada.forEach((p, i) => { c.fillStyle = i ? "#1f9c4b" : tempo % 0.8 < 0.5 ? "#fff" : "#3dff7a"; c.beginPath(); c.arc(...P(p.x, p.z), i ? 5 : 9, 0, 7); c.fill(); }); }
     c.restore();
     c.fillStyle = "#ffd23f"; c.beginPath(); c.moveTo(1015, 246); c.lineTo(1028, 278); c.lineTo(1015, 270); c.lineTo(1002, 278); c.fill(); testo("MAPPA", 1015, 26, 17, "#9fb2c6"); fine(840, 350);
     // motori, carrello, flap
     cornice(10, 350);
     for (const [i, x] of [[0, 62], [1, 142]]) {
-      const k = i === 0 && s.motoreRotto ? 0.02 : 0.18 + s.manetta * 0.82, rotto = i === 0 && s.motoreRotto;
+      const rotto = !s.motori[i], k = rotto ? 0.02 : 0.18 + s.manetta * 0.82;
       c.lineWidth = 13; c.strokeStyle = "#26313d"; c.beginPath(); c.arc(x, 95, 32, 2.3, 7.1); c.stroke(); c.strokeStyle = rotto ? "#ff3b30" : k > 0.93 ? "#ffb020" : "#3dff7a"; c.beginPath(); c.arc(x, 95, 32, 2.3, 2.3 + 4.8 * k); c.stroke(); testo(rotto ? "✖" : Math.round(k * 100), x, 96, 22, rotto ? "#ff5a4f" : "#fff");
     }
     testo("MOTORI", 102, 28, 17, "#9fb2c6"); testo("CARRELLO", 270, 28, 17, "#9fb2c6");
     const muove = s.carrello > 0.02 && s.carrello < 0.98;
     for (const [x, y] of [[270, 66], [235, 112], [305, 112]]) { c.fillStyle = s.carrello >= 0.98 ? "#2eea6a" : muove ? (tempo % 0.4 < 0.2 ? "#ffb020" : "#4a3a10") : "#25303b"; c.beginPath(); c.arc(x, y, 16, 0, 7); c.fill(); }
     testo("FLAP", 72, 178, 17, "#9fb2c6"); c.fillStyle = "#26313d"; c.fillRect(120, 168, 215, 20); c.fillStyle = "#3db7ff"; c.fillRect(120, 168, 215 * s.flap, 20);
-    const allarmi = [s.stallo && ["TROPPO LENTO", "#ff3b30"], s.motoreRotto && ["MOTORE SINISTRO", "#ff3b30"], s.finale && s.carrello < 0.9 && ["CARRELLO SU", "#ffb020"], ["PILOTA AUTOMATICO " + (s.guida ? "SPENTO" : "ACCESO"), s.guida ? "#8fa0b3" : "#2eea6a"]].filter(Boolean);
+    const allarmi = [s.stallo && ["TROPPO LENTO", "#ff3b30"], s.fuoco && ["MOTORE IN FIAMME", "#ff3b30"], s.tasti.cinture && ["CINTURE ALLACCIATE", "#2eea6a"], s.tasti.mascherine && ["MASCHERINE GIÙ", "#ffd23f"], !s.motori[0] && ["MOTORE SINISTRO SPENTO", "#ffb020"], s.finale && s.carrello < 0.9 && ["CARRELLO SU", "#ffb020"], ["PILOTA AUTOMATICO " + (s.guida ? "SPENTO" : "ACCESO"), s.guida ? "#8fa0b3" : "#2eea6a"]].filter(Boolean);
     allarmi.slice(0, 3).forEach(([a, k], i) => testo(a, 185, 222 + i * 34, 23, k)); fine(10, 350);
     m.needsUpdate = true;
   }
@@ -181,16 +192,29 @@ export function creaCabina() {
   // la pioggia sul parabrezza
   const gocce = new Float32Array(420 * 6), pioggia = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#c9dcf0", transparent: true, opacity: 0.42 })); pioggia.geometry.setAttribute("position", new THREE.BufferAttribute(gocce, 3)); pioggia.frustumCulled = false; pioggia.visible = false; scena.add(pioggia);
   const stille = Array.from({ length: 420 }, () => [Math.random() * 14 - 7, Math.random() * 8 - 4, -Math.random() * 26 - 1.6]);
-  let conta = 0, sterzo = 0, spinge = 0;
+  // gocce sul vetro e tergicristallo
+  const bagnato = document.createElement("canvas"); bagnato.width = 1024; bagnato.height = 512;
+  { const c = bagnato.getContext("2d"); for (let i = 0; i < 900; i++) { const x = Math.random() * 1024, y = Math.random() * 512, r = 1.5 + Math.random() ** 3 * 11, g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r); g.addColorStop(0, "#ffffffcc"); g.addColorStop(0.5, "#aebccc55"); g.addColorStop(0.9, "#2b3a4a88"); g.addColorStop(1, "#0000"); c.fillStyle = g; c.beginPath(); c.ellipse(x, y, r, r * 1.35, 0, 0, 7); c.fill(); } }
+  const vetro = pezzo(new THREE.PlaneGeometry(4.2, 1.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bagnato), transparent: true, depthWrite: false, toneMapped: false }), 0, 0.3, -1.5); vetro.renderOrder = -1; vetro.visible = false;
+  const spazzola = new THREE.Group(); spazzola.position.set(0.45, -0.34, -1.46); scena.add(spazzola); pezzo(cubo(0.022, 0.86, 0.02), nera, 0, 0.45, 0, 0, 0, 0, spazzola); pezzo(cubo(0.05, 0.6, 0.012), mat("#0c0e11"), 0, 0.58, -0.01, 0, 0, 0, spazzola); spazzola.rotation.z = 1.35; spazzola.visible = false;
+  // le mascherine dell'aria, che scendono dal soffitto
+  const mascherine = [-0.36, 0.3, 0.72].map((x, i) => { const p = new THREE.Group(); p.position.set(x, 0.62, -0.78 + i * 0.05); const gialla = mat("#ffd21f", { roughness: 0.5 }); pezzo(tondo(0.0035, 0.3, 6), camicia, 0, -0.15, 0, 0, 0, 0, p); pezzo(new THREE.CylinderGeometry(0.03, 0.055, 0.075, 20, 1, true), gialla, 0, -0.33, 0, 0, 0, 0, p); pezzo(palla(0.03), gialla, 0, -0.295, 0, 0, 0, 0, p); p.scale.setScalar(0.72); pezzo(new THREE.TorusGeometry(0.055, 0.006, 8, 22).rotateX(Math.PI / 2), camicia, 0, -0.367, 0, 0, 0, 0, p); scena.add(p); return p; });
+  const fiammata = new THREE.PointLight("#ff6a1a", 0, 4); fiammata.position.set(-1.6, 0.3, -1.1); scena.add(fiammata);
+  let conta = 0, sterzo = 0, spinge = 0, giu = 0, spazza = 0;
   return { scena, camera, pioggia, rossi, stelle, tempesta() { ambiente.intensity = 1.9; sole.intensity = 0.8; pioggia.visible = true; }, sereno() { ambiente.intensity = 3.2; sole.intensity = 3.4; pioggia.visible = false; }, lampo(k) { ambiente.intensity = 1.9 + k * 6; },
-    aggiorna(s, comandi, dt, tempo, strada, leggero, scossa) {
+    aggiorna(s, comandi, dt, tempo, leggero, scossa) {
       sterzo += ((s.guida ? comandi.sterzo : s.rollio * 1.2) - sterzo) * Math.min(1, dt * 12); spinge += (((comandi.su ? 1 : 0) - (comandi.giu ? 1 : 0)) * (s.guida ? 1 : 0) - spinge) * Math.min(1, dt * 6);
       ruota.rotation.z = -sterzo * 1.15; giogo.position.z = -0.72 + spinge * 0.055; giogo.rotation.x = -0.25; mani.visible = s.guida;
-      manette.forEach((p, i) => p.rotation.x = 0.55 - (i === 0 && s.motoreRotto ? 0 : s.manetta) * 1.1);
+      manette.forEach((p, i) => p.rotation.x = 0.55 - (s.motori[i] ? s.manetta : 0) * 1.1);
       testa.rotation.z = -0.42 - s.rollio * 0.25 + Math.sin(tempo * 1.5) * 0.02; rossi.position.x = -0.83 * stringi(camera.aspect / 2.15, 0.78, 1.05); stelle.position.x = rossi.position.x + 0.03; rossi.position.y = -0.37 + Math.sin(tempo * 1.5) * 0.003;
       stelle.children.forEach((p, i) => { const a = tempo * 2.2 + i * 1.571; p.position.set(Math.cos(a) * 0.14, Math.sin(tempo * 3 + i) * 0.012, Math.sin(a) * 0.1); });
       camera.position.set(scossa.x * 0.6, -0.05 + scossa.y * 0.6, 0.06); camera.rotation.set(-0.03, 0, 0);
+      giu += ((s.tasti.mascherine ? 1 : 0) - giu) * Math.min(1, dt * 4);
+      mascherine.forEach((p, i) => { p.visible = giu > 0.02; p.position.y = 1 - giu * 0.42; p.rotation.z = Math.sin(tempo * 2.1 + i) * 0.07 - s.rollio * 0.5; p.rotation.x = Math.sin(tempo * 1.7 + i * 2) * 0.05; });
+      vetro.visible = spazzola.visible = pioggia.visible; spazza += s.tasti.tergi ? dt * 4.6 : 0; spazzola.rotation.z = s.tasti.tergi ? Math.cos(spazza) * 1.3 : 1.35;
+      vetro.material.opacity += ((s.tasti.tergi ? 0.1 : 0.85) - vetro.material.opacity) * Math.min(1, dt * 2.5);
+      fiammata.intensity = s.fuoco ? 5 + Math.random() * 7 : 0;
       if (pioggia.visible) stille.forEach((p, i) => { p[2] += dt * (16 + s.v * 0.35); p[1] -= dt * 1.5; if (p[2] > -1.5) { p[2] = -27; p[1] = Math.random() * 8 - 4; p[0] = Math.random() * 14 - 7; } gocce.set([p[0], p[1], p[2], p[0], p[1] + 0.03, p[2] - 0.5], i * 6); }), pioggia.geometry.attributes.position.needsUpdate = true;
-      if (conta++ % (leggero ? 5 : 2) === 0) strumenti.disegna(s, strada, tempo);
+      if (conta++ % (leggero ? 5 : 2) === 0) strumenti.disegna(s, tempo);
     } };
 }
