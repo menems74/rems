@@ -1,0 +1,40 @@
+rules_version = '2';
+// Regole del progetto Firebase "rems-famiglia" (NON quello dell'albero, che usa firestore.rules).
+// Servono a 4 Pasticcerie e a Party Ito. Si pubblicano dalla console: Firestore Database > Regole.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 4 Pasticcerie: si entra solo conoscendo il codice segreto della famiglia.
+    // Il documento della famiglia si crea a mano dalla console: da fuori non se ne aprono altre.
+    function famiglia(codice) {
+      return request.auth != null
+        && codice.matches('^[a-z0-9]{20}$')
+        && exists(/databases/$(database)/documents/famiglie/$(codice));
+    }
+    function pasticceriaValida(d) {
+      return d.keys().hasOnly(['nome', 'zona', 'data', 'giuria', 'voti', 'creata'])
+        && d.keys().hasAll(['nome', 'data', 'giuria', 'voti'])
+        && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 60
+        && d.get('zona', '') is string && d.get('zona', '').size() <= 60
+        && d.data is string && d.data.size() <= 10
+        && d.giuria is list && d.giuria.size() >= 4 && d.giuria.size() <= 5
+        && d.voti is map && d.voti.keys().hasOnly(d.giuria);
+    }
+    match /famiglie/{codice}/pasticcerie/{id} {
+      allow read, delete: if famiglia(codice);
+      allow create, update: if famiglia(codice) && pasticceriaValida(request.resource.data);
+    }
+
+    // Party Ito: una stanza si apre solo conoscendo il codice, niente elenco delle stanze
+    match /stanze/{codice} {
+      allow get, delete: if request.auth != null;
+      allow create, update: if request.auth != null
+        && codice.matches('^[A-Z]{5}$')
+        && request.resource.data.keys().hasOnly(['gioco','fase','turno','turni','capo','giocatori','missione','risposte','voti','esito','veleno','cibo','sospetti','avvelenatore','furto','creata']);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

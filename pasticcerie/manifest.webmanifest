@@ -1,0 +1,17 @@
+{
+  "id": "/rems/pasticcerie/app",
+  "name": "4 Pasticcerie",
+  "short_name": "4 Pasticcerie",
+  "description": "La gara di famiglia tra pasticcerie",
+  "lang": "it",
+  "start_url": "/rems/pasticcerie/",
+  "scope": "/rems/pasticcerie/",
+  "display": "standalone",
+  "background_color": "#dcebc6",
+  "theme_color": "#dcebc6",
+  "icons": [
+    { "src": "icone/icona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone/icona-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
