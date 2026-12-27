@@ -10,10 +10,20 @@ const PARERI = {
   1: ["Sembra passato un camion sopra!", "Il mio vaso ora è un puzzle."],
 };
 const STAZIONI = [
-  { nome: "Radio Nico", note: [523, 659, 784, 659, 880, 784, 659, 587], passo: 0.28, forma: "triangle" },
-  { nome: "Rems Rock", note: [196, 196, 233, 196, 262, 233, 196, 175], passo: 0.22, forma: "sawtooth" },
-  { nome: "Relax al lago", note: [392, 0, 494, 0, 587, 494, 440, 0], passo: 0.55, forma: "sine" },
+  { nome: "Radio Nico", icona: "🎸", colori: "#ff9f1c,#ff4d6d", note: [523, 659, 784, 659, 880, 784, 659, 587], passo: 0.28, forma: "triangle" },
+  { nome: "Rems Rock", icona: "🤘", colori: "#8b5cf6,#d946ef", note: [196, 196, 233, 196, 262, 233, 196, 175], passo: 0.22, forma: "sawtooth" },
+  { nome: "Relax al lago", icona: "🌊", colori: "#22d3ee,#2563eb", note: [392, 0, 494, 0, 587, 494, 440, 0], passo: 0.55, forma: "sine" },
 ];
+
+// Lo sfondo del tablet: tramonto sulle colline, con il furgone rosso che torna a casa
+const SFONDO = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" preserveAspectRatio="xMidYMax slice">
+  <defs><linearGradient id="c" x2="0" y2="1"><stop stop-color="#5b3fd6"/><stop offset=".4" stop-color="#d94fa8"/><stop offset=".72" stop-color="#ff9a5a"/><stop offset="1" stop-color="#ffd27a"/></linearGradient></defs>
+  <path fill="url(#c)" d="M0 0h800v480H0z"/><g fill="#fff"><circle cx="90" cy="46" r="2"/><circle cx="210" cy="24" r="2.5"/><circle cx="520" cy="34" r="2"/><circle cx="700" cy="60" r="2.5"/><circle cx="380" cy="58" r="1.8"/></g>
+  <circle cx="590" cy="300" r="92" fill="#ffe08a" opacity=".35"/><circle cx="590" cy="300" r="62" fill="#fff0b3"/>
+  <g fill="#fff" opacity=".4"><rect x="90" y="150" width="150" height="20" rx="10"/><rect x="125" y="134" width="80" height="26" rx="13"/><rect x="430" y="186" width="120" height="16" rx="8"/></g>
+  <path fill="#8a4fc4" d="M0 350 130 250l90 70 120-100 150 130 110-60 200 90v150H0Z"/><path fill="#3f9d7c" d="M0 390q200-90 420-20t380-30v140H0Z"/><path fill="#2a7a5f" d="M0 430q240-50 460-14t340-16v80H0Z"/>
+  <path fill="#3b3f58" d="M0 446h800v34H0z"/><path stroke="#ffe08a" stroke-width="3" stroke-dasharray="26 20" d="M0 463h800"/>
+  <g transform="translate(162 404)"><path fill="#e63946" d="M0 0h66v44H0z"/><path fill="#c92a3a" d="M66 12h20l14 16v16H66z"/><path fill="#bfe9ff" d="M70 17h13l9 11H70z"/><path fill="#fff" d="M8 12h50v14H8z"/><circle cx="18" cy="45" r="9" fill="#222"/><circle cx="78" cy="45" r="9" fill="#222"/><circle cx="18" cy="45" r="4" fill="#ccc"/><circle cx="78" cy="45" r="4" fill="#ccc"/></g></svg>`);
 
 export function creaTablet(gioco) {
   let aperto = false, schermata = "casa", indice = 0;
@@ -25,29 +35,51 @@ export function creaTablet(gioco) {
 
   const stile = document.createElement("style");
   stile.textContent = `
-  #tablet{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:#000a;font-family:system-ui,sans-serif;color:#fff}
-  #tablet .scocca{width:min(820px,96vw);height:min(500px,94vh);display:flex;flex-direction:column;background:#10151d;border:12px solid #000;border-radius:28px;overflow:hidden;box-shadow:0 0 0 2px #555}
-  #tablet header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#1c2430}
-  #tablet header b{flex:1;font-size:18px}
-  #tablet main{flex:1;min-height:0;overflow:auto;padding:10px}
-  #tablet button{border:3px solid transparent;border-radius:14px;background:#2a3441;color:#fff;font:700 15px system-ui,sans-serif;padding:8px 14px;cursor:pointer}
-  #tablet button.scelto{border-color:#ffd600}
-  #tablet .griglia{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;height:100%}
-  #tablet .griglia button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-  #tablet .griglia i{font-style:normal;font-size:34px}
-  #tablet .griglia em{position:absolute;top:6px;right:8px;background:#d92b2b;border-radius:12px;padding:1px 8px;font-style:normal}
-  #tablet .riga{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px;background:#1c2430;border-radius:12px;font-size:15px}
-  #tablet .riga span{flex:1}
-  #tablet canvas{display:block;margin:auto;border-radius:10px}
-  #chiamata{position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:70;display:none;width:min(330px,80vw);padding:10px 14px;border:4px solid #fff;border-radius:20px;background:#12301ff2;color:#fff;text-align:center;font:700 16px system-ui,sans-serif}
-  #chiamata button{margin:8px 6px 0;padding:10px 16px;border:0;border-radius:30px;font:800 16px system-ui,sans-serif;color:#fff;background:#1fa34a;touch-action:none}
-  #chiamata button.no{background:#d92b2b}
-  #apriTablet{position:fixed;z-index:60;left:14px;top:calc(104px + 27vh);width:58px;height:58px;display:none;border:3px solid #fffc;border-radius:16px;background:#14181fb0;font-size:28px;touch-action:none}`;
+  #tablet{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:#1a1036b8;font-family:system-ui,sans-serif;color:#231942}
+  #tablet [hidden]{display:none}
+  #tablet .scocca{--a:#7c3aed;--b:#db2777;width:min(840px,96vw);height:min(520px,95vh);display:flex;flex-direction:column;background:#fff;border:9px solid #ffc53d;border-radius:34px;overflow:hidden;box-shadow:0 0 0 4px #e8890c,0 18px 50px #0009;animation:tabletSu .28s cubic-bezier(.2,1.3,.4,1)}
+  @keyframes tabletSu{from{transform:translateY(60px) scale(.94);opacity:0}}
+  #tablet .scocca.casa{background:url("${SFONDO}") center bottom/cover}
+  #tablet header{flex:none;display:flex;align-items:center;gap:16px;padding:8px 12px;background:linear-gradient(100deg,var(--a),var(--b));color:#fff}
+  #tablet .casa header{background:none}
+  #tablet header b{flex:1;font-size:21px;font-weight:800;text-shadow:0 1px 3px #0006}
+  #tablet header span{font-size:16px;font-weight:700;text-shadow:0 1px 3px #0006;white-space:nowrap}
+  #tablet main{flex:1;min-height:0;overflow:auto;padding:12px;background:color-mix(in srgb,var(--a) 16%,#fff)}
+  #tablet .casa main{background:none;padding:4px 16px 12px}
+  #tablet button{border:0;border-radius:99px;background:linear-gradient(var(--a),var(--b));color:#fff;font:800 16px system-ui,sans-serif;padding:10px 18px;cursor:pointer;transition:transform .12s}
+  #tablet header button{background:#ffffff38;padding:9px 16px}
+  #tablet button.scelto{outline:4px solid #fff;box-shadow:0 0 0 8px #231942}
+  #tablet .griglia{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:6px;height:100%}
+  #tablet .griglia button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0;background:none;border-radius:26px;font-size:17px;text-shadow:0 1px 4px #000b}
+  #tablet .griglia i{position:relative;display:grid;place-items:center;width:clamp(62px,19vh,104px);height:clamp(62px,19vh,104px);border-radius:28%;background:linear-gradient(150deg,var(--a),var(--b));font:normal clamp(34px,10.5vh,58px)/1 system-ui,sans-serif;box-shadow:inset 0 3px 2px #fff8,inset 0 -5px 8px #0003,0 6px 12px #0005;text-shadow:0 3px 4px #0004;transition:transform .12s}
+  #tablet .griglia button.scelto{outline:0;box-shadow:none;background:#23194299} #tablet .griglia button.scelto i{transform:scale(1.08);outline:4px solid #fff}
+  #tablet .griglia em{position:absolute;top:-10px;right:-14px;min-width:34px;font:800 18px/1.4 system-ui,sans-serif;text-align:center;background:#ff2d55;border:3px solid #fff;border-radius:20px;padding:1px 7px;font-style:normal;text-shadow:none}
+  #tablet .riga{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:9px;background:#fff;border-radius:20px;font-size:16px;line-height:1.3;box-shadow:0 2px 6px #23194222}
+  #tablet .riga span{flex:1} #tablet .riga small{display:block;font-size:15px;color:#5d5478}
+  #tablet .riga i,#tablet .casella i{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:linear-gradient(150deg,var(--a),var(--b));color:#fff;font:normal 800 23px/1 system-ui,sans-serif}
+  #tablet .bonus{flex:none;padding:6px 12px;border-radius:99px;background:#ffe08a;color:#6b3d00;font-weight:800}
+  #tablet .nota{padding:4px 8px 12px;font-size:16px;font-weight:600;color:#463a69}
+  #tablet .vuoto{display:grid;justify-items:center;gap:8px;padding:26px 10px;text-align:center;font-size:18px;font-weight:700} #tablet .vuoto i{font:normal 58px/1 system-ui,sans-serif}
+  #tablet .caselle{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px}
+  #tablet .casella{display:flex;align-items:center;gap:10px;padding:14px 12px;border-radius:22px;background:#fff;box-shadow:0 2px 6px #23194222;font-size:15px;min-width:0} #tablet .casella div{min-width:0} #tablet .casella b{display:block;font-size:20px;line-height:1.15;overflow-wrap:anywhere}
+  #tablet .voto{justify-content:center;gap:16px;color:#fff;background:linear-gradient(100deg,var(--a),var(--b))} #tablet .voto b{font-size:40px;line-height:1} #tablet .voto span{flex:none;font-size:18px;font-weight:700}
+  #tablet .stelle{letter-spacing:2px;color:#f59e0b;font-size:21px} #tablet .stelle u{text-decoration:none;color:#d9d3e8} #tablet .voto .stelle{color:#ffe45c;font-size:28px} #tablet .voto .stelle u{color:#fff6}
+  #tablet .radio{color:#fff;font-size:20px;font-weight:800;padding:14px 16px;background:linear-gradient(100deg,var(--a),var(--b))} #tablet .radio i{background:#ffffff40} #tablet .radio button{background:#fff;color:#231942}
+  #tablet .onde{flex:none;display:flex;align-items:end;gap:4px;height:32px} #tablet .onde s{width:6px;height:100%;border-radius:4px;background:#fff;transform-origin:bottom;animation:onda .7s ease-in-out infinite alternate} #tablet .onde s:nth-child(2){animation-delay:-.4s} #tablet .onde s:nth-child(3){animation-delay:-.2s} #tablet .onde s:nth-child(4){animation-delay:-.55s} @keyframes onda{from{transform:scaleY(.2)}}
+  #tablet button.si{background:linear-gradient(#22c55e,#15803d)} #tablet button.no{background:linear-gradient(#94a3b8,#64748b)} #tablet button.via{background:linear-gradient(#fb7185,#e11d48)}
+  #tablet canvas{display:block;margin:auto;border:4px solid #fff;border-radius:18px;box-shadow:0 3px 10px #0004}
+  #chiamata{position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:70;display:none;width:min(350px,84vw);padding:14px 16px 16px;border:4px solid #fff;border-radius:28px;background:linear-gradient(150deg,#38bdf8,#6d28d9);color:#fff;text-align:center;font:700 17px/1.35 system-ui,sans-serif;box-shadow:0 10px 30px #0008}
+  #chiamata .faccia{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 6px;border-radius:50%;border:3px solid #fff;font-size:30px;font-weight:800;animation:squilla .5s ease-in-out infinite alternate} @keyframes squilla{from{transform:rotate(-8deg)}to{transform:rotate(8deg) scale(1.06)}}
+  #chiamata .bonus{display:inline-block;margin-top:6px;padding:4px 14px;border-radius:99px;background:#ffe08a;color:#6b3d00}
+  #chiamata button{margin:12px 5px 0;padding:12px 18px;border:0;border-radius:30px;font:800 17px system-ui,sans-serif;color:#fff;background:#15803d;box-shadow:0 4px 0 #0b5227;touch-action:none}
+  #chiamata button.no{background:#e11d48;box-shadow:0 4px 0 #8f0d2e}
+  #apriTablet{position:fixed;z-index:60;left:14px;top:calc(104px + 27vh);width:60px;height:60px;display:none;border:3px solid #fff;border-radius:18px;background:linear-gradient(150deg,#fbbf24,#db2777);box-shadow:0 4px 10px #0006;font-size:29px;touch-action:none}
+  @media (prefers-reduced-motion:reduce){#tablet *,#chiamata *{animation:none!important}}`;
   document.head.append(stile);
 
   const crea = (tag, id, html = "") => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; document.body.append(e); return e; };
-  const schermo = crea("div", "tablet", `<div class="scocca"><header><button data-fai="casa">⌂ Home</button><b></b><button data-fai="chiudi">✖ Chiudi</button></header><main></main></div>`);
-  const titolo = schermo.querySelector("header b"), corpo = schermo.querySelector("main");
+  const schermo = crea("div", "tablet", `<div class="scocca"><header><button data-fai="casa">⌂ Home</button><b></b><span></span><button data-fai="chiudi">✖ Chiudi</button></header><main></main></div>`);
+  const titolo = schermo.querySelector("header b"), corpo = schermo.querySelector("main"), scocca = schermo.firstChild, [tastoCasa] = schermo.querySelectorAll("header button"), stato = schermo.querySelector("header span");
   const squillo = crea("div", "chiamata", `<div></div><button>✅ Accetta</button><button class="no">✖ Rifiuta</button>`);
   const bottone = crea("button", "apriTablet", "📱");
   bottone.onclick = () => apri();
@@ -76,39 +108,56 @@ export function creaTablet(gioco) {
   function chiudiChiamata() { chiamata = null; orologio = ATTESA; squillo.style.display = "none"; registro.length = Math.min(registro.length, 12); }
 
   // ---------- le schermate ----------
-  const APP = [["mappa", "🗺️", "Mappa"], ["chiamate", "📞", "Chiamate"], ["ordini", "📦", "Ordini"], ["feedback", "⭐", "Feedback"],
-               ["statistiche", "📊", "Statistiche"], ["radio", "🎵", "Radio"], ["negozio", "🛒", "Negozio"], ["opzioni", "⚙️", "Impostazioni"]];
-  const riga = (testo, extra = "") => `<div class="riga"><span>${testo}</span>${extra}</div>`;
-  const descrivi = o => `<b>${o.nome}</b> · ${o.via} · ${o.zona} · +${o.bonus} punti`;
-  const media = () => pareri.length ? (pareri.reduce((s, p) => s + p.stelle, 0) / pareri.length).toFixed(1) : "–";
+  const APP = [["mappa", "🗺️", "Mappa", "#34d399", "#0f8a6a"], ["chiamate", "📞", "Chiamate", "#38bdf8", "#1d4ed8"], ["ordini", "📦", "Ordini", "#fbab1f", "#d9480f"], ["feedback", "⭐", "Feedback", "#f472b6", "#be185d"],
+               ["statistiche", "📊", "Statistiche", "#a78bfa", "#5b21b6"], ["radio", "🎵", "Radio", "#fb7185", "#be123c"], ["negozio", "🛒", "Negozio", "#2dd4bf", "#0f766e"], ["opzioni", "⚙️", "Impostazioni", "#8fa3bf", "#3f5170"]];
+  const colori = (a, b) => `style="--a:${a};--b:${b}"`;
+  const TINTE = [["#fb7185", "#be123c"], ["#fbab1f", "#d9480f"], ["#34d399", "#0f8a6a"], ["#38bdf8", "#1d4ed8"], ["#a78bfa", "#5b21b6"], ["#f472b6", "#be185d"]];
+  const tintaDi = nome => TINTE[[...nome].reduce((s, c) => s + c.charCodeAt(0), 0) % TINTE.length];     // ogni cliente ha sempre il suo colore
+  const riga = (icona, testo, extra = "", tinta) => `<div class="riga" ${tinta ? colori(...tinta) : ""}>${icona ? `<i>${icona}</i>` : ""}<span>${testo}</span>${extra}</div>`;
+  const nota_ = testo => `<p class="nota" style="margin:0">${testo}</p>`;
+  const vuoto = (icona, testo) => `<div class="vuoto"><i>${icona}</i>${testo}</div>`;
+  const bonus = o => `<span class="bonus" style="flex:none">+${o.bonus}</span>`;
+  const cliente = (o, extra = "") => riga(o.nome[0], `<b>${o.nome}</b><small>${o.via}, ${o.zona}</small>`, bonus(o) + extra, tintaDi(o.nome));
+  const stelle = n => `<span class="stelle" style="flex:none">${"★".repeat(n)}<u>${"★".repeat(5 - n)}</u></span>`;
+  const ICONE_STAT = { Corriere: "🧢", Furgone: "🚚", Punti: "🏅", Monete: "🪙", Consegne: "📦", Livello: "🚀", Chilometri: "🛣️", Urti: "💥" };
+  const media = () => pareri.length ? (pareri.reduce((s, p) => s + p.stelle, 0) / pareri.length).toFixed(1).replace(".", ",") : "–";
 
   function disegna() {
-    titolo.textContent = schermata === "casa" ? "Tablet Nico Rems · gioco in pausa" : APP.find(a => a[0] === schermata)[2];
+    const casa = schermata === "casa", app = APP.find(a => a[0] === schermata), dati = gioco.statistiche(), dato = nome => dati.find(d => d[0].startsWith(nome))?.[1] ?? "";
+    scocca.classList.toggle("casa", casa);
+    scocca.style.setProperty("--a", app?.[3] ?? "#7c3aed"); scocca.style.setProperty("--b", app?.[4] ?? "#db2777");
+    tastoCasa.hidden = casa;
+    titolo.textContent = casa ? `Ciao ${dato("Corriere")}!` : `${app[1]} ${app[2]}`;
+    stato.textContent = `🪙 ${dato("Monete")}   🕒 ${new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`;
     let html = "";
-    if (schermata === "casa") {
+    if (casa) {
       const avvisi = { ordini: coda.length };
-      html = `<div class="griglia">${APP.map(([id, icona, nome]) => `<button data-fai="${id}"><i>${icona}</i>${nome}${avvisi[id] ? `<em>${avvisi[id]}</em>` : ""}</button>`).join("")}</div>`;
+      html = `<div class="griglia">${APP.map(([id, icona, nome, a, b]) => `<button data-fai="${id}" ${colori(a, b)}><i>${icona}${avvisi[id] ? `<em>${avvisi[id]}</em>` : ""}</i>${nome}</button>`).join("")}</div>`;
     } else if (schermata === "mappa") html = `<canvas></canvas>`;
-    else if (schermata === "chiamate") html = riga(attivo ? "Arriva una chiamata ogni " + ATTESA + " secondi di guida (massimo " + CODA_MAX + " ordini in coda)." : "Le chiamate iniziano dopo il primo pacco ritirato.") +
-      (registro.map(c => riga(descrivi(c), c.esito)).join("") || riga("Nessuna chiamata per ora."));
-    else if (schermata === "ordini") html = riga(ordine ? "🚚 In consegna: " + descrivi(ordine) : "🚚 Consegna normale, nessun ordine dal telefono.") +
-      (coda.map((o, i) => riga(`${i + 1}. ${descrivi(o)}`, `<button data-fai="annulla:${i}">Annulla</button>`)).join("") || riga("Coda vuota."));
-    else if (schermata === "feedback") html = riga(`<b style="font-size:22px">Media: ${media()} ⭐</b> su ${pareri.length} consegne`) +
-      (pareri.map(p => riga(`${"⭐".repeat(p.stelle)} <b>${p.nome}</b>: ${p.testo}`)).join("") || riga("Ancora nessun parere: fai una consegna!"));
-    else if (schermata === "statistiche") html = gioco.statistiche().map(([nome, valore]) => riga(nome, `<b>${valore}</b>`)).join("");
-    else if (schermata === "radio") html = STAZIONI.map((s, i) => riga(s.nome, `<button data-fai="radio:${i}">${stazione === i ? "⏹ Spegni" : "▶ Ascolta"}</button>`)).join("") +
-      riga("La radio suona quando chiudi il tablet.");
-    else if (schermata === "opzioni") html = riga("Non disturbare (niente chiamate)", `<button data-fai="disturbo">${nonDisturbare ? "Acceso" : "Spento"}</button>`) +
-      riga("Suoni del gioco", `<button data-fai="suoni">${gioco.muto() ? "Spenti" : "Accesi"}</button>`) +
-      riga("Vista", `<button data-fai="vista">${gioco.vista()}</button>`) + riga("Grafica (Automatica si regola da sola)", `<button data-fai="qualita">${gioco.qualita()}</button>`);
+    else if (schermata === "chiamate") html = nota_(attivo ? "Una chiamata ogni " + ATTESA + " secondi di guida, massimo " + CODA_MAX + " ordini in coda." : "Le chiamate iniziano dopo il primo pacco ritirato.") +
+      (registro.map(c => cliente(c, `<b>${c.esito}</b>`)).join("") || vuoto("📞", "Nessuna chiamata per ora"));
+    else if (schermata === "ordini") html = (ordine ? nota_("🚚 In consegna adesso") + cliente(ordine) : nota_("🚚 Consegna normale, nessun ordine dal telefono")) +
+      (coda.length ? nota_("Prossimi ordini") + coda.map((o, i) => cliente(o, `<button class="via" data-fai="annulla:${i}">Annulla</button>`)).join("") : vuoto("📦", "Nessun ordine in coda"));
+    else if (schermata === "feedback") html = pareri.length ? `<div class="riga voto"><b>${media()}</b>${stelle(Math.round(pareri.reduce((s, p) => s + p.stelle, 0) / pareri.length))}<span>${pareri.length === 1 ? "1 consegna" : pareri.length + " consegne"}</span></div>` +
+      pareri.map(p => riga(p.nome[0], `<b>${p.nome}</b><small>${p.testo}</small>`, stelle(p.stelle), tintaDi(p.nome))).join("") : vuoto("⭐", "Ancora nessun parere: fai una consegna!");
+    else if (schermata === "statistiche") html = `<div class="caselle">${dati.map(([nome, valore], i) => { const n = nome.split(" ")[0]; return `<div class="casella" ${colori(...TINTE[i % TINTE.length])}><i>${ICONE_STAT[n] ?? "📊"}</i><div><b>${n === "Chilometri" ? String(valore).replace(".", ",") : valore}</b>${n}</div></div>`; }).join("")}</div>`;
+    else if (schermata === "radio") html = STAZIONI.map((s, i) => `<div class="riga radio" ${colori(...s.colori.split(","))}><i>${s.icona}</i><span>${s.nome}</span>${stazione === i ? '<div class="onde"><s></s><s></s><s></s><s></s></div>' : ""}<button data-fai="radio:${i}">${stazione === i ? "⏹ Spegni" : "▶ Ascolta"}</button></div>`).join("") +
+      nota_("La radio suona quando chiudi il tablet.");
+    else if (schermata === "opzioni") {
+      const leva = (cosa, acceso, si, no) => `<button class="${acceso ? "si" : "no"}" data-fai="${cosa}">${acceso ? si : no}</button>`;
+      html = riga("🌙", "<b>Non disturbare</b><small>Niente chiamate</small>", leva("disturbo", nonDisturbare, "Acceso", "Spento"), TINTE[4]) +
+        riga("🔊", "<b>Suoni del gioco</b>", leva("suoni", !gioco.muto(), "Accesi", "Spenti"), TINTE[2]) +
+        riga("🎥", "<b>Vista</b>", `<button data-fai="vista">${gioco.vista()}</button>`, TINTE[3]) +
+        riga("🎨", "<b>Grafica</b><small>Automatica si regola da sola</small>", `<button data-fai="qualita">${gioco.qualita()}</button>`, TINTE[1]);
+    }
     corpo.innerHTML = html;
     if (schermata === "mappa") {
       const tela = corpo.querySelector("canvas");
-      gioco.disegnaMappa(tela, corpo.clientWidth - 20, corpo.clientHeight - 20);
+      gioco.disegnaMappa(tela, corpo.clientWidth - 32, corpo.clientHeight - 32);
     }
     scegli(schermata === "casa" ? indice : 0);
   }
-  const bottoni = () => [...schermo.querySelectorAll("main button"), ...schermo.querySelectorAll("header button")];
+  const bottoni = () => [...schermo.querySelectorAll("main button"), ...schermo.querySelectorAll("header button:not([hidden])")];
   function scegli(i) {
     const tutti = bottoni();
     indice = (i + tutti.length) % tutti.length;
@@ -120,7 +169,7 @@ export function creaTablet(gioco) {
     if (nome === "chiudi") return chiudi();
     if (nome === "negozio") { chiudi(); return gioco.negozio(); }
     if (nome === "annulla") coda.splice(+numero, 1);
-    else if (nome === "radio") { stazione = stazione === +numero ? -1 : +numero; nota = 0; }
+    else if (nome === "radio" && numero !== undefined) { stazione = stazione === +numero ? -1 : +numero; nota = 0; }
     else if (nome === "disturbo") { nonDisturbare = !nonDisturbare; if (nonDisturbare) chiudiChiamata(); }
     else if (nome === "suoni") gioco.cambiaSuoni();
     else if (nome === "vista") gioco.cambiaVista();
@@ -174,7 +223,8 @@ export function creaTablet(gioco) {
       else if (tempo >= chiamata.trillo) { gioco.suona(1200, 0.12, 0, "sine", 0.12); gioco.suona(1500, 0.12, 0.16, "sine", 0.12); chiamata.trillo = tempo + 1; }
     } else if (attivo && !nonDisturbare && coda.length < CODA_MAX && (orologio -= durata) <= 0) {
       chiamata = { ordine: gioco.nuovoOrdine(), resta: SQUILLO, trillo: tempo };
-      squillo.firstChild.innerHTML = `📞 <b>${chiamata.ordine.nome}</b> chiama!<br>${chiamata.ordine.via} · ${chiamata.ordine.zona}<br>Bonus +${chiamata.ordine.bonus} punti`;
+const o = chiamata.ordine, [a, b] = tintaDi(o.nome);
+      squillo.firstChild.innerHTML = `<div class="faccia" style="background:linear-gradient(150deg,${a},${b})">${o.nome[0]}</div><b style="font-size:21px">${o.nome}</b> ti chiama!<br>${o.via}, ${o.zona}<br><span class="bonus">+${o.bonus} punti</span>`;
       squillo.style.display = "block";
     }
   }
