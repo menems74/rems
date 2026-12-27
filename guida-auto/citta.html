@@ -83,6 +83,7 @@
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
 
 <script type="module">
+import { creaTablet } from "./tablet.js";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as Giocatori from "./giocatori.js";
 import { materiale, cubo, caso, scegli, fondi, ombra, matScenario, MODELLI, creaAuto, creaMoto, coloriTraffico } from "./modelli.js";
@@ -1114,6 +1115,7 @@ function prossimaZona(qui) {                       // a turno, così capitano tu
   if (!sacchetto.some(n => n !== qui)) sacchetto = Object.keys(NOMI_ZONE).sort(() => Math.random() - 0.5);
   return sacchetto.splice(sacchetto.findIndex(n => n !== qui), 1)[0];
 }
+let ordine = null;                                  // ordine preso al telefono, se c'è
 function nuovaMeta() {
   const qui = vicinaSempre(x, z), dove = zonaDi(x, z);
   const lontano = q => { const p = punto(q.e, q.s); return Math.hypot(p.x - x, p.z - z); };
@@ -1124,9 +1126,9 @@ function nuovaMeta() {
     elenco = tutti.filter(q => { const d = lontano(q); return d > 80 && d < 320; });
     if (!elenco.length) elenco = indirizzi()[dove];
   }
-  const scelto = scegli(elenco), lungo = percorso(qui, scelto).lungo;
+  const scelto = pacco && ordine ? ordine.dove : scegli(elenco), lungo = percorso(qui, scelto).lungo;
   const p = punto(scelto.e, scelto.s), y = quota(p.x, p.z);
-  meta = { ...scelto, x: p.x, z: p.z, nome: scegli(CLIENTI), lungo };
+  meta = { ...scelto, x: p.x, z: p.z, nome: pacco && ordine ? ordine.nome : scegli(CLIENTI), lungo };
   const segno = pacco ? segnaleConsegna : segnaleRitiro;
   segno.position.set(p.x, y, p.z);
   const lato = spostato(p, scelto.e.mezza + 1.8);
@@ -1140,20 +1142,24 @@ function metaRaggiunta() {
     premio += 5 + (mia.extra ?? 0);
     incassa();
     urtiAlRitiro = urti;
+    ordine = tablet.ritirato(urti);
     musichetta([523, 784]);
     nuovaMeta();
     avviso("📦 Pacco a bordo! +5", 1500);
   } else {
     const intatto = urti === urtiAlRitiro, prima = livello();
     const punti = Math.round((15 + 5 * prima + (intatto ? 10 : 0)) * (1 + 0.25 * livelloDi("mancia"))) + (mia.extra ?? 0) + Math.round(meta.lungo / 100);   // più è lontano, più vale
-    premio += punti;
+    const extraOrdine = ordine?.bonus ?? 0;
+    premio += punti + extraOrdine;
     consegne++;
+    const stelle = tablet.consegnato(meta.nome, urti, meta.lungo);
+    ordine = null;
     incassa();
     fuochi();
     pacco = false;
     musichetta([659, 784, 1047, 1319]);
     nuovaMeta();
-    avviso(`🎉 Consegnato! +${punti} punti` + (intatto ? "\nPacco intatto!" : "") +
+    avviso(`🎉 Consegnato! +${punti + extraOrdine} punti\n${"⭐".repeat(stelle)}` + (intatto ? "\nPacco intatto!" : "") +
       (livello() > prima ? `\nLIVELLO ${livello()}` : ""), 2000);
   }
   segnaleRitiro.visible = !pacco;
@@ -1211,16 +1217,17 @@ function mappaIntera(apri = !mappaAperta) {
   grandeTela.style.display = apri ? "block" : "none";
   if (apri) disegnaTutta();
 }
-function disegnaTutta() {
-  const L0 = innerWidth, H0 = innerHeight, d = devicePixelRatio || 1;
-  grandeTela.width = L0 * d; grandeTela.height = H0 * d;
-  const t = grandeTela.getContext("2d");
+function disegnaTutta(tela = grandeTela, L0 = innerWidth, H0 = innerHeight) {
+  const d = devicePixelRatio || 1;
+  tela.width = L0 * d; tela.height = H0 * d;
+  tela.style.width = L0 + "px"; tela.style.height = H0 + "px";
+  const t = tela.getContext("2d");
   t.scale(d, d);
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const e of strade) for (const p of e.punti) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   x0 -= 60; x1 += 60; z0 -= 60; z1 = Math.max(z1 + 60, 1240);
-  const scala = Math.min((L0 - 20) / (x1 - x0), (H0 - 90) / (z1 - z0));
-  const X = v => L0 / 2 + (v - (x0 + x1) / 2) * scala, Z = v => H0 / 2 + 20 + (v - (z0 + z1) / 2) * scala;
+  const scala = Math.min((L0 - 20) / (x1 - x0), (H0 - (tela === grandeTela ? 90 : 10)) / (z1 - z0));
+  const X = v => L0 / 2 + (v - (x0 + x1) / 2) * scala, Z = v => H0 / 2 + (tela === grandeTela ? 20 : 0) + (v - (z0 + z1) / 2) * scala;
   t.fillStyle = "#0d1117"; t.fillRect(0, 0, L0, H0);
   t.fillStyle = "#5f8f4e"; t.fillRect(X(x0), Z(z0), (x1 - x0) * scala, (z1 - z0) * scala);
   t.lineCap = "round"; t.lineJoin = "round";
@@ -1260,9 +1267,22 @@ function disegnaTutta() {
   t.save(); t.translate(X(x), Z(z)); t.rotate(angolo);
   t.fillStyle = "#d92b2b"; t.strokeStyle = "#fff"; t.lineWidth = 3;
   t.beginPath(); t.moveTo(0, -15); t.lineTo(11, 12); t.lineTo(0, 6); t.lineTo(-11, 12); t.closePath(); t.fill(); t.stroke(); t.restore();
-  scritta("MAPPA · gioco in pausa · L3 per chiudere (tastiera: G)", L0 / 2, 22, 16);
+  if (tela === grandeTela) scritta("MAPPA · gioco in pausa · L3 per chiudere (tastiera: G)", L0 / 2, 22, 16);
 }
 addEventListener("resize", () => { if (mappaAperta) disegnaTutta(); });
+
+// ---------- Il tablet del furgone ----------
+function nuovoOrdine() {
+  const zone = Object.keys(NOMI_ZONE), zona = zone[Math.floor(Math.random() * zone.length)], dove = scegli(indirizzi()[zona]);
+  return { nome: scegli(CLIENTI), via: dove.e.nome, zona: NOMI_ZONE[zona], dove, bonus: 5 + Math.floor(Math.random() * 11) };
+}
+const tablet = creaTablet({
+  stato: () => stato, ferma: () => velocita = 0, suona, avviso, nuovoOrdine,
+  muto: () => muto, cambiaSuoni: () => muto = !muto, cambiaVista: () => visuale(), negozio: () => apriNegozio(),
+  disegnaMappa: (tela, largo, alto) => disegnaTutta(tela, largo, alto),
+  statistiche: () => [["Corriere", giocatore], ["Furgone", mia.nome], ["Punti", Giocatori.punteggio(metri, urti, saluti, distrutte, premio)],
+    ["Monete 🪙", cassa.saldo], ["Consegne", consegne], ["Livello", livello()], ["Chilometri", (metri / 1000).toFixed(1)], ["Urti", urti]],
+});
 
 // ---------- Scelta, giocatore, partenza ----------
 // ---------- Negozio: i punti guadagnati si spendono qui (tasto R3 del volante, B sulla tastiera) ----------
@@ -1743,6 +1763,8 @@ function nuovaGara() {
   pedoni.forEach(nuovoPedone);
   tempoZtl = 0.6;
   pacco = false;
+  ordine = null;
+  tablet.azzera();
   segnaleRitiro.visible = true;
   segnaleConsegna.visible = false;
   nuovaMeta();
@@ -1769,17 +1791,20 @@ function leggiComandi() {
     gas = Math.max(gas, volante.buttons[7].value);
     freno = Math.max(freno, volante.buttons[6].value);
   }
+  const preso = tablet.leggi(volante, tastiera, velocita);
   for (const [n, tasto, azione] of [[0, "h", saluta], [9, "r", () => stato === "corsa" ? fine() : nuovaGara()], [8, "v", apriScelta], [3, "t", visuale], [11, "b", apriNegozio], [4, "z", molla], [5, "a", decolla], [10, "g", () => mappaIntera()],
                                     [12, "m1", () => grande = true], [13, "m2", () => grande = false]]) {
     const premuto = !!volante?.buttons[n]?.pressed || !!tastiera[tasto] || (n === 12 && !!tastiera["+"]) || (n === 13 && !!tastiera["-"]);
     if (premuto && !premutiPrima[n]) {
-      if (mappaAperta) { if (n === 10) azione(); }
+      if (preso(n)) {}
+      else if (mappaAperta) { if (n === 10) azione(); }
       else if (!inMenu() || (n === 11)) azione();
       else if (stato === "scelta" && (n === 5 || n === 4)) evidenzia(scelta + (n === 5 ? 1 : -1));
     }
     premutiPrima[n] = premuto;
   }
   if (gas < 0.1) gasLibero = true;
+  if (tablet.aperto) return { sterzo: 0, gas: 0, freno: 0 };
   leggiMenu(volante);
   return { sterzo, gas, freno };
 }
@@ -1794,7 +1819,8 @@ function aggiorna(istante) {
   const fermo = stato === "giocatore" || stato === "scelta" || stato === "risultati" || stato === "fine";
   document.getElementById("tornaMenu").style.display = fermo ? "block" : "none";
   if (fermo && [...navigator.getGamepads()].some(g => g?.buttons[16]?.pressed)) location.href = "./";
-  if (mappaAperta) {                               // mappa intera aperta: tutto fermo
+  tablet.aggiorna(durata);
+  if (mappaAperta || tablet.aperto) {              // mappa intera o tablet aperti: tutto fermo
     suoniGuida(0, 0, 0, false);
     requestAnimationFrame(aggiorna);
     return;
