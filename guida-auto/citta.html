@@ -51,6 +51,7 @@
 </style>
 </head>
 <body>
+<a id="tornaMenu" href="./" style="position:fixed;top:12px;left:12px;z-index:100;padding:12px 20px;border-radius:14px;background:#d92b2b;color:#fff;font:800 18px system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 12px #0006">⬅ Menu giochi</a>
 <svg id="abitacolo" viewBox="0 0 1000 300" preserveAspectRatio="none">
   <path id="cofano" d="M140 215 Q260 95 500 85 Q740 95 860 215 Z" fill="#d92b2b"/>
   <path d="M330 200 Q390 120 450 98 M670 200 Q610 120 550 98" stroke="#0003" stroke-width="5" fill="none"/>
@@ -1789,6 +1790,10 @@ function aggiorna(istante) {
   const durata = Math.max(0, Math.min((istante - istantePrima) / 1000, 0.05));
   istantePrima = istante;
   const comandi = leggiComandi();
+  // bottone per tornare al menu dei giochi: nelle schermate iniziali e a fine partita (tasto casetta del volante)
+  const fermo = stato === "giocatore" || stato === "scelta" || stato === "risultati" || stato === "fine";
+  document.getElementById("tornaMenu").style.display = fermo ? "block" : "none";
+  if (fermo && [...navigator.getGamepads()].some(g => g?.buttons[16]?.pressed)) location.href = "./";
   if (mappaAperta) {                               // mappa intera aperta: tutto fermo
     suoniGuida(0, 0, 0, false);
     requestAnimationFrame(aggiorna);
