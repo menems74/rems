@@ -842,11 +842,11 @@ function muoviPedoni(durata, corre) {
 // ---------- Zone ZTL: dentro non si passano i 30 all'ora ----------
 let tempoZtl = 0;
 function controllaZtl(durata, corre) {
-  const dentroZona = inZtl(x, z), kmh = Math.abs(velocita) * 3.6, troppo = dentroZona && !volo && !salto && kmh > 31;
+  const dentroZona = inZtl(x, z), kmh = Math.abs(velocita) * 3.6, automatico = livelloDi("autoztl") > 0, troppo = dentroZona && !automatico && !volo && !salto && kmh > 31;
   const cartello = document.getElementById("ztl");
   cartello.style.display = dentroZona && !inMenu() ? "block" : "none";
   cartello.className = troppo ? "troppo" : "";
-  cartello.textContent = troppo ? "ZTL · RALLENTA!" : "ZTL · massimo 30";
+  cartello.textContent = troppo ? "ZTL · RALLENTA!" : automatico ? "ZTL · 🤖 AutoZTL a 30" : "ZTL · massimo 30";
   if (!corre) return;
   if (!troppo) { tempoZtl = Math.min(tempoZtl, 0.6); return; }
   tempoZtl -= durata;
@@ -1230,6 +1230,7 @@ const ARTICOLI = [
   { id: "arcobaleno", icona: "🌈", nome: "Scia arcobaleno", nota: "Lasci un arcobaleno dietro di te", prezzi: [60] },
   { id: "fuochi", icona: "🎆", nome: "Fuochi d'artificio", nota: "Festa a ogni consegna", prezzi: [50] },
   { id: "tromba", icona: "🎺", nome: "Clacson musicale", nota: "Il clacson suona una fanfara", prezzi: [30] },
+  { id: "autoztl", icona: "🤖", nome: "AutoZTL", nota: "Nelle ZTL rallenta da solo a 30 all'ora", prezzi: [200] },
   { id: "sorpresa", icona: "🎁", nome: "Pacco sorpresa", nota: "Chissà cosa c'è dentro…", prezzi: [30], sempre: true }
 ];
 const AUTO_EXTRA = [
@@ -1402,7 +1403,7 @@ function usa(g) {
 }
 function sorpresa() {
   const dado = Math.random();
-  const migliorabili = ARTICOLI.filter(a => !a.sempre && livelloDi(a.id) < a.prezzi.length);
+  const migliorabili = ARTICOLI.filter(a => !a.sempre && a.id !== "autoztl" && livelloDi(a.id) < a.prezzi.length);   // l'AutoZTL si compra soltanto
   if (dado < 0.07 && migliorabili.length) {
     const a = scegli(migliorabili);
     cassa.livelli[a.id] = livelloDi(a.id) + 1;
@@ -1796,6 +1797,9 @@ function aggiorna(istante) {
   }
   const suolo = terreno(x, z), limite = salto || volo || mia.mostro ? Infinity : (LIMITI[suolo] ?? Infinity) * (1 + 0.3 * livelloDi("gomme"));
   if (Math.abs(velocita) > limite) velocita -= Math.sign(velocita) * Math.min(Math.abs(velocita) - limite, 40 * durata);
+  // AutoZTL: dentro la zona frena da solo fino a 30 all'ora, anche col gas a tavoletta
+  if (livelloDi("autoztl") && !salto && !volo && inZtl(x, z) && Math.abs(velocita) > 30 / 3.6)
+    velocita -= Math.sign(velocita) * Math.min(Math.abs(velocita) - 30 / 3.6, 60 * durata);
   const bordo = suolo === "erba" || suolo === "marciapiede";
   metri += Math.abs(velocita) * durata;
 
@@ -1959,6 +1963,7 @@ window.intera = v => mappaIntera(v);
 window.festa = () => { cassa.livelli.fuochi = 1; fuochi(); };
 window.ztlProva = () => { const e = strade.find(e => e.tipo === "citta" && e.lungo > 60 && [0.2, 0.8].every(k => { const p = punto(e, e.lungo * k); return inZtl(p.x, p.z); })), p = punto(e, e.lungo * 0.15); return [p.x, p.z, Math.atan2(p.tx, -p.tz)]; };
 window.pedoneProva = () => { const p = pedoni[4], m = p.modello.position, a = p.direzione; return [m.x - Math.sin(a) * 9, m.z + Math.cos(a) * 9, a]; };
+window.dai = id => { cassa.livelli[id] = 1; salvaCassa(); };
 window.regala = n => { cassa.saldo += n; salvaCassa(); };
 window.cassa = () => ({ stato, saldo: cassa.saldo, livelli: cassa.livelli, auto: Object.keys(cassa.auto), mia: mia.nome, volo, alto });
 
