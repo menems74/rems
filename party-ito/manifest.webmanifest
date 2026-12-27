@@ -1,0 +1,3 @@
+{ "name": "Party Ito", "short_name": "Party Ito", "start_url": "./", "display": "standalone",
+  "background_color": "#1b1330", "theme_color": "#1b1330",
+  "icons": [{ "src": "icona.svg", "sizes": "any", "type": "image/svg+xml" }] }

@@ -1,0 +1,13 @@
+rules_version = '2';
+// Da incollare nel progetto Firebase di Party Ito (NON in quello dell'albero).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // una stanza si apre solo conoscendo il codice: niente elenco delle stanze
+    match /stanze/{codice} {
+      allow get, delete: if request.auth != null;
+      allow create, update: if request.auth != null
+        && codice.matches('^[A-Z]{5}$')
+        && request.resource.data.keys().hasOnly(['gioco','fase','turno','turni','capo','giocatori','missione','risposte','voti','esito','veleno','cibo','sospetti','avvelenatore','furto','creata']);
+    }
+  }
+}
