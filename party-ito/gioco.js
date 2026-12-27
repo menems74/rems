@@ -30,9 +30,28 @@ function el(tipo, proprieta = {}, ...figli) {
 const P = (t, classe = "") => el("p", { className: classe }, t);
 const carta = (...f) => el("div", { className: "carta" }, ...f);
 const B = (t, azione, classe = "") => el("button", { className: classe, onclick: azione }, t);
-const mostra = (...f) => pagina.replaceChildren(...f.filter(Boolean));
+const mostra = (...f) => pagina.replaceChildren(...f.filter(Boolean), ...(S ? [bottoneAbbandona()] : []));
 
-const giocatori = () => Object.entries(S.giocatori).sort((a, b) => a[1].entrato - b[1].entrato);
+// uscire dalla partita: due tocchi, così non succede per sbaglio
+let uscitaArmata = 0;
+function bottoneAbbandona() {
+  const sicuro = () => Date.now() - uscitaArmata < 3000;
+  const b = B(sicuro() ? "Sicuro? Tocca ancora" : "✖ Abbandona gioco", async () => {
+    if (!sicuro()) {
+      uscitaArmata = Date.now();
+      b.textContent = "Sicuro? Tocca ancora";
+      return setTimeout(() => b.isConnected && (b.textContent = "✖ Abbandona gioco"), 3000);
+    }
+    const altri = giocatori().filter(([id]) => id !== io), modifiche = { [`giocatori.${io}.uscito`]: true };
+    if (sonoCapo() && altri.length) modifiche.capo = altri[0][0];        // il comando passa a un altro
+    if (S.avvelenatore === io) modifiche.avvelenatore = null;
+    sessionStorage.removeItem("stanza");
+    try { await manda(modifiche); } finally { location.href = "./"; }
+  }, "piano");
+  return b;
+}
+
+const giocatori = () => Object.entries(S.giocatori).filter(([, g]) => !g.uscito).sort((a, b) => a[1].entrato - b[1].entrato);
 const nomeDi = id => S.giocatori[id]?.nome ?? "?";
 const sonoCapo = () => S.capo === io;
 const manda = m => rete.aggiorna(codice, m);
@@ -53,6 +72,7 @@ function ingresso(errore) {
         const d = await rete.leggi(codice);
         if (!d) return ingresso("Stanza non trovata: controlla il codice.");
         if (!d.giocatori[io]) await rete.aggiorna(codice, { ["giocatori." + io]: me });
+        else if (d.giocatori[io].uscito) await rete.aggiorna(codice, { [`giocatori.${io}.uscito`]: false });
       }
     } catch { return ingresso("Collegamento non riuscito. Riprova."); }
     sessionStorage.stanza = codice;
@@ -116,13 +136,14 @@ function inizia() {
   for (const [id] of giocatori()) { modifiche[`giocatori.${id}.punti`] = 0; modifiche[`giocatori.${id}.colori`] = []; }
   manda(modifiche);
 }
-const approvato = id => { const v = Object.values(S.voti?.[id] ?? {}); return v.filter(Boolean).length > v.filter(x => !x).length || giocatori().length === 1; };
+const presente = id => S.giocatori[id] && !S.giocatori[id].uscito;
+const approvato = id => { const v = Object.entries(S.voti?.[id] ?? {}).filter(([chi]) => presente(chi)).map(x => x[1]); return v.filter(Boolean).length > v.filter(x => !x).length || giocatori().length === 1; };
 function arbitra(forza = false) {
-  if (S.fase === "voto" && (forza || Object.keys(S.sospetti ?? {}).length >= giocatori().length)) return manda({ fase: "fine" });
+  if (S.fase === "voto" && (forza || Object.keys(S.sospetti ?? {}).filter(presente).length >= giocatori().length)) return manda({ fase: "fine" });
   if (S.fase !== "gioca") return;
-  const risposte = S.risposte ?? {}, tutti = giocatori().map(g => g[0]);
+  const risposte = Object.fromEntries(Object.entries(S.risposte ?? {}).filter(([id]) => presente(id))), tutti = giocatori().map(g => g[0]);
   let completo = tutti.every(id => risposte[id]);
-  if (S.gioco === "caccia") completo &&= tutti.every(id => Object.keys(S.voti?.[id] ?? {}).length >= tutti.length - 1);
+  if (S.gioco === "caccia") completo &&= tutti.every(id => Object.keys(S.voti?.[id] ?? {}).filter(presente).length >= tutti.length - 1);
   if (!completo && !forza && Date.now() < scade) return;
   const m = {}, righe = [];
   if (S.gioco === "caccia") {
@@ -279,7 +300,7 @@ function gioca() {
   }
   if (S.gioco === "caccia") {
     if (fatta && fotoLocale) pezzi.push(el("img", { id: "foto", src: fotoLocale, alt: "La tua foto" }));
-    for (const id of Object.keys(S.risposte ?? {})) if (id !== io && S.voti?.[id]?.[io] === undefined)
+    for (const id of Object.keys(S.risposte ?? {}).filter(presente)) if (id !== io && S.voti?.[id]?.[io] === undefined)
       pezzi.push(carta(P(`${nomeDi(id)} dice di averla trovata: guarda il suo telefono.`),
         el("div", { className: "fila" }, B("✅ Vale", () => manda({ [`voti.${id}.${io}`]: true }), "si"), B("❌ No", () => manda({ [`voti.${id}.${io}`]: false }), "no"))));
   }
