@@ -8,9 +8,18 @@ export const planata = z => Math.max(0, (z - PISTA.mira) * Math.tan(DISCESA));  
 export const inPista = (x, z) => Math.abs(x) < PISTA.mezza && z < PISTA.inizio && z > PISTA.fine;
 
 export const MISSIONI = [
-  { id: "sereno", icona: "☀️", nome: "Il pilota è svenuto!", nota: "Sei già in volo: impari tutto dalla radio", livello: "Facile" },
-  { id: "decollo", icona: "🛫", nome: "Panico al decollo", nota: "Il pilota sviene in piena rincorsa", livello: "Media" },
-  { id: "temporale", icona: "⛈️", nome: "Dentro il temporale", nota: "Vento, fulmini e un motore che si spegne", livello: "Difficile" }];
+  { id: "tutorial", icona: "🎓", nome: "Tutorial", nota: "Impari i comandi, uno alla volta" },
+  { id: "facile", icona: "🟢", nome: "Facile", nota: "Sei già in volo: un giro breve e si atterra" },
+  { id: "medio", icona: "🟡", nome: "Medio", nota: "Decolli tu: un viaggio di 10 minuti" },
+  { id: "difficile", icona: "🔴", nome: "Difficile", nota: "Lo stesso viaggio, con vento, guasti e meno aiuti" }];
+// quanto aiuta il pilota automatico di nascosto: [muso, curve]
+const AIUTI = { tutorial: [0.45, 0.9], facile: [0.4, 0.8], medio: [0.22, 0.5], difficile: [0.08, 0.15] };
+
+// i posti da raggiungere: si vedono davvero dal finestrino
+export const TAPPE = {
+  fontanella: { nome: "Fontanella", x: -1500, y: 400, z: -5100 }, pale: { nome: "Pale eoliche", x: -3000, y: 360, z: -2300 }, vulcano: { nome: "Vulcano", x: 4000, y: 540, z: 900 },
+  borgo: { nome: "Borgo Tiglio", x: 1500, y: 400, z: 5600 }, lago: { nome: "Lago Smeraldo", x: -2000, y: 340, z: 4700 }, castello: { nome: "Castello", x: 2300, y: 360, z: 8000 },
+  vignale: { nome: "Vignale", x: 2500, y: 430, z: 14600 }, montechiaro: { nome: "Montechiaro", x: -2700, y: 420, z: 11600 }, pista: { nome: "Pista", x: -550, y: 360, z: 9500 } };
 
 // mezzo = "volante" oppure altro (cellulare e tastiera usano le stesse parole)
 export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
@@ -26,13 +35,18 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
   const tira = () => (s.motori[1] ? 0 : 1) - (s.motori[0] ? 0 : 1);      // -1 = a sinistra
   function vola(dt, c) {
     if (s.assistito) {                                     // il pilota automatico tiene la rotta: chi gioca pensa solo al bottone da premere
-      c = { sterzo: stringi(-(gira(s.rotta) + s.x / 1300) * 3 - tira() * 0.24, -0.38, 0.38) };
-      s.gamma += (0 - s.gamma) * Math.min(1, dt * 1.5); s.manetta += (0.42 - s.manetta) * Math.min(1, dt);
+      const e = s.meta ? gira(Math.atan2(s.meta.x - s.x, s.z - s.meta.z) - s.rotta) * 1.6 : -(gira(s.rotta) + s.x / 1300) * 3;
+      c = { sterzo: stringi(e - tira() * 0.24, -0.45, 0.45) };
+      s.gamma += ((s.meta ? stringi((s.meta.y - s.y) / 900, -0.08, 0.08) : 0) - s.gamma) * Math.min(1, dt * 1.5); s.manetta += ((s.meta ? 0.58 : 0.42) - s.manetta) * Math.min(1, dt);
+    } else if (s.meta && !s.terra) {                       // in viaggio: tiene un po' la quota e, quando si è quasi in rotta, il verso. Le curve si fanno a mano
+      const e = gira(Math.atan2(s.meta.x - s.x, s.z - s.meta.z) - s.rotta), [muso, curve] = AIUTI[missione];
+      if (!c.su && !c.giu) s.gamma += (stringi((s.meta.y - s.y) / 1300, -0.07, 0.07) - s.gamma) * muso * dt;
+      if (Math.abs(c.sterzo) < 0.12) c = { ...c, sterzo: c.sterzo + (Math.abs(e) < 0.24 ? stringi(e * 1.5, -0.3, 0.3) * curve : 0) - tira() * 0.2 };
     } else if (s.finale && !s.terra) {                      // in discesa un aiutino invisibile, che cede appena si toccano i comandi
-      const z = Math.max(PISTA.mira - 200, s.z - 1000), forza = s.aiuto ? 0.45 : 0.22;
+      const z = Math.max(PISTA.mira - 200, s.z - 1000), [forza, curve] = AIUTI[missione];
       if (!c.su && !c.giu && s.y > 25) s.gamma += (stringi(Math.atan2(planata(z) - s.y, s.z - z), -5.5 * G, G) - s.gamma) * forza * dt;
       const linea = stringi(-(gira(s.rotta) + s.x / 1100) * 2.6, -0.4, 0.4) - tira() * 0.2;
-      if (Math.abs(c.sterzo) < 0.12) c = { ...c, sterzo: c.sterzo + linea * (s.aiuto ? 0.9 : 0.6) };
+      if (Math.abs(c.sterzo) < 0.12) c = { ...c, sterzo: c.sterzo + linea * curve };
     }
     if (passo?.motori !== undefined) { c = { ...c, piu: 0, meno: 0 }; s.manetta += stringi(passo.motori - s.manetta, -dt * 0.5, dt * 0.5); }      // "ai motori penso io"
     const suolo = quota(s.x, s.z), alto = s.y - suolo, i = (c.su ? 1 : 0) - (c.giu ? 1 : 0);
@@ -62,7 +76,7 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
     // virata: più è inclinato, più gira
     const piega = Math.sign(c.sterzo) * Math.pow(Math.abs(c.sterzo), 1.25) * 38 * G + scossa * onda(1) * 6 * G + tira() * 7 * G;
     s.rollio += (piega - s.rollio) * Math.min(1, dt * 1.9);
-    s.rotta += 9.8 * Math.tan(s.rollio) / Math.max(45, s.v) * 2.5 * dt;
+    s.rotta += 9.8 * Math.tan(s.rollio) / Math.max(45, s.v) * (s.finale ? 2.5 : 3) * dt;
     // muso: tieni premuto e cambia, lascia e resta dov'è; vicino al volo diritto (o alla planata giusta) si aggancia da solo
     const pronto = alto < 15 && i > 0 ? 1.7 : 1;
     const regge = stringi((s.v - 61 + 11 * s.flap + 9) / 9, 0, 1);                  // sotto la velocità minima tirare su non serve più
@@ -115,19 +129,24 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
     const minima = 61 - 11 * s.flap;
     if (s.stallo) return { x: 0, y: 0, m: 1, chiave: "stallo", urgente: true, testo: "Attento, andiamo troppo piano! Dai motore, subito!" };
     if (s.y - quota(s.x, s.z) < 90 && !s.finale && s.gamma < 0.5 * G && !s.basso) return { x: 0, y: 1, m: 0, chiave: "terreno", urgente: true, testo: "Attento, il terreno è vicino! Tira su il muso!" };
-    if (!s.finale) return null;
-    const z = Math.max(PISTA.mira - 300, s.z - 1000), d = Math.max(1, Math.hypot(s.x, z - s.z));
-    const e = gira(Math.atan2(-s.x, s.z - z) - s.rotta) / G - (s.vento ? Math.atan(s.vento / s.v) / G : 0), dg = stringi(Math.atan2(planata(z) - s.y, d) / G, -7, 7) - s.gamma / G;
+    if (!s.finale && !s.meta) return null;
+    const via = !s.finale, tx = via ? s.meta.x : 0, z = via ? s.meta.z : Math.max(PISTA.mira - 300, s.z - 1000), d = Math.max(1, Math.hypot(tx - s.x, z - s.z));
+    const e = gira(Math.atan2(tx - s.x, s.z - z) - s.rotta) / G - (s.vento ? Math.atan(s.vento / s.v) / G : 0), dg = stringi(via ? (s.meta.y - s.y) / 22 : Math.atan2(planata(z) - s.y, d) / G, -7, 7) - s.gamma / G;
+    const largo = via ? 9 : 3.2, stretto = via ? 4 : 1.2, storto = via ? 5 : 2;
     const TUTTI = {
-      piu: [minima + 8 - s.v, 0, -5, { x: 0, y: 0, m: 1, testo: "Stiamo rallentando un po' troppo. Dai un po' di motore." }],
-      su: [dg, 2, 0.7, { x: 0, y: 1, m: 0, testo: "Il muso è un po' basso. Tiralo su piano piano, e poi lascia." }],
-      giu: [-dg, 2, 0.7, { x: 0, y: -1, m: 0, testo: "Siamo un pochino alti. Abbassa il muso con calma, e poi lascia." }],
-      destra: [e, 3.2, 1.2, { x: 1, y: 0, m: 0, testo: "La pista è un po' più a destra. Gira piano a destra, e poi raddrizza." }],
-      sinistra: [-e, 3.2, 1.2, { x: -1, y: 0, m: 0, testo: "La pista è un po' più a sinistra. Gira piano a sinistra, e poi raddrizza." }],
-      meno: [s.v - 92, 0, -7, { x: 0, y: 0, m: -1, testo: "Andiamo un po' forte. Togli un pochino di motore." }] };
-    if (fuoco) { fuoco.t += dt; const [quanto, , basta] = TUTTI[fuoco.k]; if (quanto < basta || fuoco.t > 11) { fuoco = null; pausa = 2.6; } }
+      piu: [minima + (via ? 14 : 8) - s.v, 0, -5, { x: 0, y: 0, m: 1, testo: "Stiamo rallentando un po' troppo. Dai un po' di motore." }],
+      su: [dg, storto, 0.7, { x: 0, y: 1, m: 0, testo: "Il muso è un po' basso. Tiralo su piano piano, e poi lascia." }],
+      giu: [-dg, storto, 0.7, { x: 0, y: -1, m: 0, testo: "Siamo un pochino alti. Abbassa il muso con calma, e poi lascia." }],
+      destra: [e, largo, stretto, { x: 1, y: 0, m: 0, testo: via ? "Dobbiamo andare più a destra. Gira piano a destra, e poi raddrizza." : "La pista è un po' più a destra. Gira piano a destra, e poi raddrizza." }],
+      sinistra: [-e, largo, stretto, { x: -1, y: 0, m: 0, testo: via ? "Dobbiamo andare più a sinistra. Gira piano a sinistra, e poi raddrizza." : "La pista è un po' più a sinistra. Gira piano a sinistra, e poi raddrizza." }],
+      meno: [s.v - (via ? 128 : 92), 0, -7, { x: 0, y: 0, m: -1, testo: "Andiamo un po' forte. Togli un pochino di motore." }] };
+    if (fuoco) { fuoco.t += dt; const [quanto, , basta] = TUTTI[fuoco.k]; if (quanto < basta || (!via && fuoco.t > 11) || (via && fuoco.t > 11 && fuoco.k !== "destra" && fuoco.k !== "sinistra")) { fuoco = null; pausa = 2.6; } }
     else if ((pausa -= dt) <= 0) for (const k in TUTTI) if (TUTTI[k][0] > TUTTI[k][1]) { fuoco = { k, t: 0 }; break; }
-    if (fuoco) return { ...TUTTI[fuoco.k][3], chiave: fuoco.k };
+    if (fuoco) {
+      const k = fuoco.k, bene = via && (k === "destra" ? s.rollio > 7 * G : k === "sinistra" && s.rollio < -7 * G);
+      return { ...TUTTI[k][3], chiave: k, bene, ...(bene ? { testo: "Così, bravo: continua a girare finché la freccia sparisce." } : {}) };
+    }
+    if (via) return { x: 0, y: 0, m: 0, chiave: "ok", testo: ["Perfetto, la rotta è giusta. Vai avanti così.", "Bravissimo, l'aereo è bello stabile."][Math.floor(s.tempo / 25) % 2] };
     return { x: 0, y: 0, m: 0, chiave: "ok", testo: ["Perfetto, tieni così. Stai andando benissimo.", "Bravissimo, la pista è proprio davanti a noi."][Math.floor(s.tempo / 13) % 2] };
   }
 
@@ -154,8 +173,30 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
     davanti("Bravo! Adesso il pilota automatico fa il giro, e poi riproviamo con calma.", 4400), ...discesa];
   const dritto = (voce, largo = 4, tieni = 1.2) => ({ voce, breve: "Torna dritto", luce: "dritto", fatto: () => Math.abs(gradi()) < largo, tieni, aiuto: () => Math.abs(gradi()) < largo ? null : ANCORA });
 
+  // una tappa del viaggio: si arriva quando ci si passa sopra o accanto
+  const tappa = (id, voce, racconto, breve) => { let lungo = 1; const m = TAPPE[id]; return { voce, racconto, breve: breve ?? "Prossima tappa: " + m.nome, verso: m, naviga: true, salva: true, inizio: () => { lungo = Math.max(1, Math.hypot(m.x - s.x, m.z - s.z)); fuoco = null; pausa = 3; if (id !== "lago" && s.bagnato) { s.bagnato = false; s.tasti.tergi = false; } if (id !== "vulcano") s.tasti.mascherine = false; },
+    fatto: () => { const dx = m.x - s.x, dz = m.z - s.z, d = Math.hypot(dx, dz); return d < 600 || (d < 1500 && dx * Math.sin(s.rotta) - dz * Math.cos(s.rotta) < 0); }, avanti: () => stringi(1 - Math.hypot(m.x - s.x, m.z - s.z) / lungo, 0, 1) }; };
+  const cinture = id => tasto("cinture", "Qui l'aria balla un po'. Accendi il segnale delle cinture: è il tasto giallo.", "Allaccia le cinture", () => s.tasti.cinture, { assistito: true, verso: TAPPE[id] });
+  const manca = id => tasto("mascherine", "Attenzione, in cabina manca l'aria! Presto, fai scendere le mascherine: è il tasto giallo.", "Mascherine!", () => s.tasti.mascherine, { assistito: true, verso: TAPPE[id], inizio: () => { s.aria = false; evento("allarme"); } });
+  const nuvola = id => tasto("tergi", "Siamo passati dentro una nuvola, e il vetro è tutto bagnato. Accendi i tergicristalli: è il tasto giallo.", "Tergicristalli", () => s.tasti.tergi, { assistito: true, verso: TAPPE[id], inizio: () => { s.bagnato = true; } });
+  const ghiaccio = { ...ruote, voce: "Le ruote sono bloccate dal ghiaccio! Tieni premuto il tasto giallo, senza lasciarlo, finché scendono.", breve: "Tieni premuto: sblocca le ruote", inizio: () => { base = 0; s.bloccato = true; },
+    fatto: (c, dt) => { if (s.bloccato) { base = c.tenuto === "ruote" ? base + dt : Math.max(0, base - dt); if (base > 3) { s.bloccato = false; premuto = true; s.carrelloVoluto = 1; evento("tasto", { id: "ruote", acceso: true }); } } return !s.bloccato && s.carrello > 0.98; }, avanti: () => s.bloccato ? base / 3 : 1 };
+  const decollo = [
+    { chi: MARCO, voce: "Aiuto! Il comandante è svenuto, e stiamo già correndo in pista!", breve: "Il pilota è svenuto!", fermo: true, durata: 3.6 },
+    { voce: "Qui torre di controllo! È troppo tardi per frenare, dobbiamo decollare. Motore al massimo!", breve: "Motore al massimo!", luce: "piu", subito: true, salva: true, fatto: () => s.manetta > 0.9, avanti: () => s.manetta },
+    { voce: "Bravo! Adesso tieni il centro della pista.", breve: "Resta al centro", luce: "dritto", subito: true, fatto: () => s.v > 68 || !s.terra, avanti: () => stringi(s.v / 68, 0, 1) },
+    { voce: "Adesso! Tira su il muso, e decolliamo!", breve: "Decolla: muso su!", luce: "su", subito: true, inizio: () => { s.basso = true; }, fatto: () => s.y - quota(s.x, s.z) > 30 },
+    tasto("ruote", "Siamo in volo, sei stato grande! Io sono Sara, e ti riporto a casa. Le ruote adesso non servono più: premi il tasto giallo e falle rientrare.", "Ritira le ruote", () => s.carrelloVoluto === 0),
+    { voce: "Continuiamo a salire, fino a quattrocento metri.", breve: "Sali a 400 metri", luce: "su", salva: true, motori: 0.85, fatto: () => s.y > 400, avanti: () => stringi(s.y / 400, 0, 1), aiuto: () => s.gamma < 3 * G ? ANCORA : null },
+    { voce: "Perfetto, siamo abbastanza alti. Rimetti il muso dritto, sulla linea dell'orizzonte.", breve: "Muso dritto", luce: "muso", motori: 0.58, inizio: () => { s.basso = false; }, fatto: () => Math.abs(s.gamma) < 1.7 * G, tieni: 0.8, aiuto: () => ANCORA }];
+  const allinea = { voce: "Perfetto. Il pilota automatico ci mette in fila con la pista: guarda fuori, tra poco la vedi.", breve: "In fila con la pista", assistito: true, fermo: true, fatto: () => (Math.abs(s.x) < 45 && Math.abs(gira(s.rotta)) < 0.05) || s.z < 5400 };
+  const rientro = [
+    tappa("pista", "Eccoci! Adesso giriamo verso l'aeroporto, e ci mettiamo in fila con la pista.", null, "Verso la pista"),
+    tasto("luci", "Accendiamo le luci, così dalla pista ci vedono arrivare. È il tasto giallo.", "Accendi le luci", () => s.tasti.luci, { assistito: true, inizio: () => { s.meta = null; s.tasti.mascherine = false; } }),
+    ruote, flap, allinea, ...discesa];
+
   const lezioni = {
-    sereno: [
+    tutorial: [
       { chi: MARCO, voce: "Aiuto! Il comandante è svenuto! Presto, siediti tu ai comandi!", breve: "Il pilota è svenuto!", fermo: true, durata: 4.5 },
       risposta,
       { voce: "Bravissimo! Al comandante pensa un medico che è a bordo. Tu ascolta me: pilotare è più facile di quello che sembra.", breve: "Ascolta la torre", durata: 7, fermo: true },
@@ -175,33 +216,47 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
       tasto("luci", "Queste sono le luci: così dalla pista ci vedono arrivare. Accendile.", "Accendi le luci", () => s.tasti.luci, { assistito: true }),
       ruote, flap,
       davanti("Sei pronto! Adesso il pilota automatico ci porta davanti alla pista.", 4500), ...discesa],
-    decollo: [
-      { chi: MARCO, voce: "Aiuto! Il comandante è svenuto, e stiamo già correndo in pista!", breve: "Il pilota è svenuto!", fermo: true, durata: 3.6 },
-      { voce: "Qui torre di controllo! È troppo tardi per frenare, dobbiamo decollare. Motore al massimo!", breve: "Motore al massimo!", luce: "piu", subito: true, salva: true, fatto: () => s.manetta > 0.9, avanti: () => s.manetta },
-      { voce: "Bravo! Adesso tieni il centro della pista.", breve: "Resta al centro", luce: "dritto", subito: true, fatto: () => s.v > 68 || !s.terra, avanti: () => stringi(s.v / 68, 0, 1) },
-      { voce: "Adesso! Tira su il muso, e decolliamo!", breve: "Decolla: muso su!", luce: "su", subito: true, inizio: () => { s.basso = true; }, fatto: () => s.y - quota(s.x, s.z) > 30 },
-      tasto("ruote", "Siamo in volo, sei stato grande! Le ruote adesso non servono più: premi il tasto giallo e falle rientrare.", "Ritira le ruote", () => s.carrelloVoluto === 0),
-      { voce: "Continuiamo a salire, fino a trecento metri.", breve: "Sali a 300 metri", luce: "su", salva: true, fatto: () => s.y > 300, avanti: () => stringi(s.y / 300, 0, 1), aiuto: () => s.gamma < 3 * G ? ANCORA : null },
-      { voce: "Perfetto, siamo abbastanza alti. Rimetti il muso dritto, sulla linea dell'orizzonte.", breve: "Muso dritto", luce: "muso", motori: 0.5, inizio: () => { s.basso = false; }, fatto: () => Math.abs(s.gamma) < 1.7 * G, tieni: 0.8, aiuto: () => ANCORA },
-      tasto("mascherine", "Attenzione, in cabina manca l'aria! Presto, fai scendere le mascherine: è il tasto giallo.", "Mascherine!", () => s.tasti.mascherine, { assistito: true, inizio: () => { s.aria = false; evento("allarme"); } }),
-      davanti("Bravissimo, adesso respirano tutti. Il pilota automatico fa il giro, e poi atterriamo noi.", 6000),
-      ruote, flap, ...discesa],
-    temporale: [
-      { chi: MARCO, voce: "Aiuto! Il comandante è svenuto, e fuori c'è il temporale!", breve: "Il pilota è svenuto!", fermo: true, durata: 4 },
+    facile: [
+      { chi: MARCO, voce: "Aiuto! Il comandante è svenuto! Presto, siediti tu ai comandi!", breve: "Il pilota è svenuto!", fermo: true, durata: 4.5 },
       risposta,
-      { ...dritto("Balla un po', ma l'aereo è robusto. Tu pensa solo a tenerlo dritto.", 9, 4), breve: "Tieni l'aereo dritto", salva: true },
-      tasto("tergi", "Con questa pioggia non si vede niente. Accendi i tergicristalli: è il tasto giallo.", "Tergicristalli", () => s.tasti.tergi, { assistito: true }),
-      tasto("motore1", "Un fulmine! Il motore sinistro ha preso fuoco. Niente panico: spegnilo dal tasto giallo.", "Spegni il motore sinistro!", () => !s.motori[0], { assistito: true, inizio: () => { s.fuoco = true; s.motoreRotto = true; evento("fulmine", {}); } }),
+      { voce: "Bravissimo! Al comandante pensa un medico di bordo. Noi facciamo un giro e torniamo all'aeroporto: segui la freccia, e guarda la mappa.", breve: "Ascolta la torre", durata: 8, fermo: true },
+      tappa("castello", "Prima tappa: il castello. È quello con le torri, sulla collina.", "Che bello, vero? Lo costruirono mille anni fa. Adesso ci vivono solo i pipistrelli."),
+      cinture("vignale"),
+      tappa("vignale", "Adesso andiamo verso Vignale, il paese con il campanile.", "Laggiù si fa la festa dell'uva. Ci salutano tutti con la mano!"),
+      tappa("montechiaro", "Bravissimo! Ora una bella curva, verso Montechiaro.", "Il comandante sta meglio: ha aperto un occhio e ha chiesto una cioccolata."),
+      ...rientro],
+    medio: [...decollo,
+      tappa("fontanella", "Il giro comincia da Fontanella, il paese ai piedi dei monti. Segui la freccia, e guarda la mappa.", "Al comandante pensa un medico di bordo. Respira bene, stai tranquillo."),
+      tappa("pale", "Bravissimo! Adesso a sinistra: vedi le pale eoliche? Andiamo là.", "Quelle pale fanno la luce per tutta la valle, solo con il vento."),
+      manca("vulcano"),
+      tappa("vulcano", "Bravissimo, adesso respirano tutti! Ora attraversiamo la valle, fino al vulcano.", "Da quassù l'aeroporto sembra un giocattolo. Più tardi atterriamo proprio lì."),
+      tappa("borgo", "Guarda, il vulcano fuma! Meglio stargli lontano. Giriamo verso Borgo Tiglio.", "Il vulcano dorme da cento anni: quel fumo è solo un po' di vapore."),
+      nuvola("lago"),
+      tappa("lago", "Ecco, ora si vede bene! Prossima tappa: il Lago Smeraldo.", null),
+      tappa("castello", "Che spettacolo il lago! Adesso torniamo indietro, verso il castello con le torri.", "I passeggeri stanno facendo le foto dal finestrino. Sei bravissimo!"),
+      cinture("vignale"),
+      tappa("vignale", "Ora andiamo verso Vignale, il paese con il campanile.", "Laggiù si fa la festa dell'uva. Ci salutano tutti con la mano!"),
+      tappa("montechiaro", "Siamo quasi a casa! Una bella curva, verso Montechiaro.", "Il comandante sta meglio: ha aperto un occhio e ha chiesto una cioccolata."),
+      ...rientro],
+    difficile: [...decollo,
+      tappa("fontanella", "Il giro comincia da Fontanella, il paese ai piedi dei monti. Oggi c'è vento, tieni ben fermi i comandi.", "Al comandante pensa un medico di bordo. Respira bene, stai tranquillo."),
+      tappa("pale", "Bravissimo! Adesso a sinistra: vedi le pale eoliche? Andiamo là.", "Guarda come girano: il vento è proprio forte."),
+      manca("vulcano"),
+      tappa("vulcano", "Bravissimo, adesso respirano tutti! Ora attraversiamo la valle, fino al vulcano.", null),
+      tappa("borgo", "Guarda, il vulcano fuma! Meglio stargli lontano. Giriamo verso Borgo Tiglio.", "Il vulcano dorme da cento anni: quel fumo è solo un po' di vapore."),
+      nuvola("lago"),
+      tappa("lago", "Ecco, ora si vede bene! Prossima tappa: il Lago Smeraldo.", null),
+      tasto("motore1", "Il motore sinistro ha preso fuoco! Niente panico: spegnilo dal tasto giallo.", "Spegni il motore sinistro!", () => !s.motori[0], { assistito: true, verso: TAPPE.castello, inizio: () => { s.fuoco = true; s.motoreRotto = true; evento("allarme"); } }),
       tasto("estintore", "Bravo. Adesso ci vuole l'estintore: premi il tasto giallo e spegniamo le fiamme.", "Estintore!", () => !s.fuoco, { assistito: true }),
-      { voce: "Fuoco spento! Con un motore solo si vola lo stesso, ma l'aereo tira a sinistra. Tieni girato un po' a destra.", breve: "Tieni un po' a destra", luce: "destra", fatto: () => Math.abs(gradi()) < 6, tieni: 3, aiuto: () => gradi() < -5 ? ANCORA : null },
-      davanti("Bravissimo, stai volando con un motore solo! Il pilota automatico ci porta davanti alla pista.", 6300),
-      { ...ruote, voce: "Le ruote sono bloccate dal ghiaccio! Tieni premuto il tasto giallo, senza lasciarlo, finché scendono.", breve: "Tieni premuto: sblocca le ruote", inizio: () => { base = 0; s.bloccato = true; },
-        fatto: (c, dt) => { if (s.bloccato) { base = c.tenuto === "ruote" ? base + dt : Math.max(0, base - dt); if (base > 3) { s.bloccato = false; premuto = true; s.carrelloVoluto = 1; evento("tasto", { id: "ruote", acceso: true }); } } return !s.bloccato && s.carrello > 0.98; }, avanti: () => s.bloccato ? base / 3 : 1 },
-      flap, ...discesa]
+      tappa("castello", "Fuoco spento! Con un motore solo si vola lo stesso, ma l'aereo tira a sinistra: tieni girato un po' a destra. Andiamo al castello.", "Stai volando con un motore solo. Lo sanno fare in pochi!"),
+      cinture("vignale"),
+      tappa("vignale", "Ora andiamo verso Vignale, il paese con il campanile.", null),
+      tappa("montechiaro", "Siamo quasi a casa! Una bella curva, verso Montechiaro.", "Il comandante sta meglio: ha aperto un occhio e ha chiesto una cioccolata."),
+      ...rientro.slice(0, 2), ghiaccio, flap, allinea, ...discesa]
   };
 
   // ---------- i tasti dell'aereo ----------
-  let premuto = false;
+  let premuto = false, raccontato = false;
   function premi(id) {
     if (s.finita || (!s.guida && id !== "radio")) return;
     const fatto = acceso => evento("tasto", { id, acceso });
@@ -211,7 +266,7 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
     if (id === "flap") { if (s.terra) return; s.flapVoluto = 1 - s.flapVoluto; return fatto(!!s.flapVoluto); }
     if (id === "estintore") { if (!s.fuoco || s.motori[0]) { premuto = false; return evento("bloccato"); } s.fuoco = false; return fatto(true); }
     if (id === "motore1" || id === "motore2") { const i = +id[6] - 1; if (!i && s.motoreRotto && !s.motori[0]) return evento("bloccato"); s.motori[i] = !s.motori[i]; return fatto(s.motori[i]); }
-    s.tasti[id] = !s.tasti[id]; fatto(s.tasti[id]);
+    s.tasti[id] = !s.tasti[id]; if (id === "mascherine") s.aria = true; fatto(s.tasti[id]);
   }
 
   // ---------- regia: un passo alla volta ----------
@@ -220,9 +275,10 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
   const leggere = t => t.length / 14.5 + 0.8;              // secondi per leggere una frase con calma
   function prossimo() {
     passo = passi[++n];
-    daQuanto = tenuto = 0; ultimaChiave = ""; premuto = false;
+    daQuanto = tenuto = 0; ultimaChiave = ""; premuto = raccontato = false;
     if (passo.chiudi) return chiudi("pista");
     s.assistito = !!passo.assistito;
+    if (passo.verso) s.meta = passo.verso;
     passo.inizio?.();
     if (passo.salva || !salvato) salvato = { s: structuredClone(s), n, passi, base };
     daRipetere = false;
@@ -235,7 +291,7 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
   function salta(altri) { passi = altri; n = -1; prossimo(); }
   function regia(dt, c) {
     daQuanto += dt; ultimoAiuto -= dt;
-    if (s.finale && !s.terra) { s.inFinale += dt; if (Math.abs(s.x) < 14 + (s.z - PISTA.mira) * 0.03 && Math.abs(s.y - planata(s.z)) < 9 + (s.z - PISTA.mira) * 0.012) s.inLinea += dt; }
+    if (s.finale && !s.terra && s.z < 4500) { s.inFinale += dt; if (Math.abs(s.x) < 14 + (s.z - PISTA.mira) * 0.03 && Math.abs(s.y - planata(s.z)) < 9 + (s.z - PISTA.mira) * 0.012) s.inLinea += dt; }
     const ok = passo.fatto ? passo.fatto(c, dt) : daQuanto > passo.durata;
     tenuto = ok ? tenuto + dt : 0;
     s.avanti = passo.avanti ? passo.avanti() : passo.tieni ? Math.min(1, tenuto / passo.tieni) : null;
@@ -250,9 +306,10 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
     if (daRipetere) { daRipetere = false; ultimoAiuto = leggere(passo.voce); return di(passo.voce, passo.chi); }
     const mio = passo.aiuto?.();
     if (mio) { di(mio); ultimoAiuto = 9; return; }
+    if (passo.racconto && !raccontato && s.avanti > 0.42 && s.consiglio?.chiave === "ok") { raccontato = true; ultimoAiuto = leggere(passo.racconto) + 4; return di(passo.racconto, passo.narra); }
     if (passo.naviga && s.consiglio) {                     // una frase, poi silenzio per lasciar fare
       const { chiave, testo } = s.consiglio;
-      if (chiave !== ultimaChiave || ultimoAiuto < (chiave === "ok" ? -9 : -4)) { di(testo); ultimaChiave = chiave; ultimoAiuto = leggere(testo) + (chiave === "ok" ? 4 : 3); }
+      if (chiave !== ultimaChiave || ultimoAiuto < (s.consiglio.bene ? -9 : chiave !== "ok" ? -4 : s.finale ? -9 : -24)) { di(testo); ultimaChiave = chiave; ultimoAiuto = leggere(testo) + (chiave === "ok" ? 4 : 3); }
     }
   }
 
@@ -269,15 +326,16 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
     for (const chiave of Object.keys(s)) delete s[chiave];
     Object.assign(s, resto, { finita: false, calma: Math.max(40, resto.calma), tocco: null, rimbalzi: 0 });
     spinta = 0;
-    passi = salvato.passi; base = salvato.base; n = salvato.n; passo = passi[n]; daQuanto = tenuto = 0; ultimaChiave = ""; premuto = false;
+    passi = salvato.passi; base = salvato.base; n = salvato.n; passo = passi[n]; daQuanto = tenuto = 0; ultimaChiave = ""; premuto = raccontato = false;
     minimo = 0.5; ultimoAiuto = 2.6; s.guida = !passo.fermo; daRipetere = true;
     di("Tranquillo, ricominciamo da qui."); evento("passo", passo);
   }
 
   // partenze
-  if (missione === "sereno") Object.assign(s, { x: -900, y: 760, z: 16500, v: 95, manetta: 0.48, carrello: 0, carrelloVoluto: 0, aiuto: true });
-  if (missione === "decollo") Object.assign(s, { x: 0, z: 1230, v: 30, manetta: 0.3, flap: 0.6, flapVoluto: 0, terra: true, vento: 0 });
-  if (missione === "temporale") Object.assign(s, { x: -1200, y: 600, z: 13000, v: 95, manetta: 0.5, carrello: 0, carrelloVoluto: 0, vento: 2.2, turbolenza: 1 });
+  if (missione === "tutorial") Object.assign(s, { x: -900, y: 760, z: 16500, v: 95, manetta: 0.48, carrello: 0, carrelloVoluto: 0, aiuto: true });
+  else if (missione === "facile") Object.assign(s, { x: 2300, y: 520, z: 2600, rotta: Math.PI, v: 95, manetta: 0.5, carrello: 0, carrelloVoluto: 0, aiuto: true });
+  else Object.assign(s, { x: 0, z: 1230, v: 30, manetta: 0.3, flap: 0.6, flapVoluto: 0, terra: true });
+  if (missione === "difficile") Object.assign(s, { vento: 1.6, turbolenza: 0.4 });
   if (s.terra) s.y = quota(s.x, s.z);
-  return { s, aggiorna, premi, riprova, avvia: prossimo, get passo() { return passo; }, salta: z => { Object.assign(s, { x: 0, z, y: planata(z), rotta: 0, gamma: -DISCESA, v: 72, manetta: 0.42, carrello: 1, carrelloVoluto: 1, flap: 1, flapVoluto: 1 }); passi = discesa; n = -1; prossimo(); } };
+  return { s, aggiorna, premi, giro: lezioni[missione].filter(p => p.verso && p.naviga).map(p => p.verso), riprova, avvia: prossimo, get passo() { return passo; }, salta: z => { Object.assign(s, { x: 0, z, y: planata(z), rotta: 0, gamma: -DISCESA, v: 72, manetta: 0.42, carrello: 1, carrelloVoluto: 1, flap: 1, flapVoluto: 1 }); passi = discesa; n = -1; prossimo(); } };
 }

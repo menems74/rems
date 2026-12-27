@@ -1,6 +1,6 @@
 // L'aereo visto da fuori e la cabina di pilotaggio, con gli strumenti veri e il comandante svenuto accanto.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { PISTA, DISCESA, planata } from "./volo-pilota.js?v=2";
+import { PISTA, DISCESA, planata } from "./volo-pilota.js?v=3";
 const G = Math.PI / 180, stringi = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // ---------- l'aereo di linea: muso verso -z, le ruote toccano y = 0 ----------
@@ -104,7 +104,7 @@ function creaStrumenti() {
     const px = 46 / passo; for (let v = Math.ceil((valore - 160 / px) / passo) * passo; v < valore + 160 / px; v += passo) if (v >= 0) { const y = 165 - (v - valore) * px; c.fillStyle = "#8fa0b3"; c.fillRect(col ? x : x + 80, y - 1.5, 16, 3); testo(v, x + 48, y, 22, "#c9d5e2"); }
     c.fillStyle = "#000"; c.fillRect(x + 2, 141, 92, 48); c.strokeStyle = "#ffd23f"; c.lineWidth = 3; c.strokeRect(x + 2, 141, 92, 48); testo(Math.round(valore), x + 48, 166, 31, "#ffe27a"); c.fillStyle = "#1a222c"; c.fillRect(x, 8, 96, 32); testo(unita, x + 48, 26, 18, "#9fb2c6"); c.restore();
   }
-  function disegna(s, tempo) {
+  function disegna(s, tempo, giro) {
     c.fillStyle = "#1b2027"; c.fillRect(0, 0, 1200, 330);
     // orizzonte artificiale
     cornice(380, 440);
@@ -124,6 +124,11 @@ function creaStrumenti() {
     c.strokeStyle = "#2b3947"; c.lineWidth = 3; for (const r of [2500, 5000, 7500]) { c.beginPath(); c.arc(0, 0, r * K, 0, 7); c.stroke(); }
     c.strokeStyle = "#fff"; c.lineWidth = 7; c.beginPath(); c.moveTo(...P(0, 1300)); c.lineTo(...P(0, -1300)); c.stroke();
     c.setLineDash([10, 9]); c.strokeStyle = "#7f93a8"; c.lineWidth = 3; c.beginPath(); c.moveTo(...P(0, 1300)); c.lineTo(...P(0, 7000)); c.stroke(); c.setLineDash([]);
+    if (giro.length) {                                     // il viaggio: tappe collegate, quella di adesso lampeggia
+      c.strokeStyle = "#ffcf33"; c.lineWidth = 3; c.setLineDash([7, 7]); c.beginPath(); giro.forEach((p, i) => i ? c.lineTo(...P(p.x, p.z)) : c.moveTo(...P(p.x, p.z))); c.stroke(); c.setLineDash([]);
+      for (const p of giro) { const qui = s.meta?.nome === p.nome; c.fillStyle = qui ? (tempo % 0.8 < 0.5 ? "#fff" : "#ffcf33") : "#a8842a"; c.beginPath(); c.arc(...P(p.x, p.z), qui ? 12 : 6, 0, 7); c.fill(); }
+      if (s.meta) { c.strokeStyle = "#fff"; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); c.lineTo(...P(s.meta.x, s.meta.z)); c.stroke(); }
+    }
     c.restore();
     c.fillStyle = "#ffd23f"; c.beginPath(); c.moveTo(1015, 246); c.lineTo(1028, 278); c.lineTo(1015, 270); c.lineTo(1002, 278); c.fill(); testo("MAPPA", 1015, 26, 17, "#9fb2c6"); fine(840, 350);
     // motori, carrello, flap
@@ -189,9 +194,6 @@ export function creaCabina() {
   pezzo(tondo(0.102, 0.05, 26), blu, 0, 0, 0, 0, 0, 0, berretto); pezzo(new THREE.CylinderGeometry(0.135, 0.105, 0.05, 26), camicia, 0, 0.046, 0, 0, 0, 0, berretto); pezzo(tondo(0.104, 0.013, 26), oro, 0, -0.008, 0, 0, 0, 0, berretto); pezzo(tondo(0.075, 0.012, 20), nera, 0, -0.02, -0.078, 0.25, 0, 0, berretto);
   const stelle = new THREE.Group(); stelle.position.set(-0.8, 0.09, -0.7); scena.add(stelle);
   { const t = document.createElement("canvas"); t.width = t.height = 64; const c = t.getContext("2d"); c.fillStyle = "#ffd83d"; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 13 : 30; c.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } c.fill(); const m = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(t), depthWrite: false }); for (let i = 0; i < 4; i++) { const p = new THREE.Sprite(m); p.scale.setScalar(0.045); stelle.add(p); } }
-  // la pioggia sul parabrezza
-  const gocce = new Float32Array(420 * 6), pioggia = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#c9dcf0", transparent: true, opacity: 0.42 })); pioggia.geometry.setAttribute("position", new THREE.BufferAttribute(gocce, 3)); pioggia.frustumCulled = false; pioggia.visible = false; scena.add(pioggia);
-  const stille = Array.from({ length: 420 }, () => [Math.random() * 14 - 7, Math.random() * 8 - 4, -Math.random() * 26 - 1.6]);
   // gocce sul vetro e tergicristallo
   const bagnato = document.createElement("canvas"); bagnato.width = 1024; bagnato.height = 512;
   { const c = bagnato.getContext("2d"); for (let i = 0; i < 900; i++) { const x = Math.random() * 1024, y = Math.random() * 512, r = 1.5 + Math.random() ** 3 * 11, g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r); g.addColorStop(0, "#ffffffcc"); g.addColorStop(0.5, "#aebccc55"); g.addColorStop(0.9, "#2b3a4a88"); g.addColorStop(1, "#0000"); c.fillStyle = g; c.beginPath(); c.ellipse(x, y, r, r * 1.35, 0, 0, 7); c.fill(); } }
@@ -201,8 +203,8 @@ export function creaCabina() {
   const mascherine = [-0.36, 0.3, 0.72].map((x, i) => { const p = new THREE.Group(); p.position.set(x, 0.62, -0.78 + i * 0.05); const gialla = mat("#ffd21f", { roughness: 0.5 }); pezzo(tondo(0.0035, 0.3, 6), camicia, 0, -0.15, 0, 0, 0, 0, p); pezzo(new THREE.CylinderGeometry(0.03, 0.055, 0.075, 20, 1, true), gialla, 0, -0.33, 0, 0, 0, 0, p); pezzo(palla(0.03), gialla, 0, -0.295, 0, 0, 0, 0, p); p.scale.setScalar(0.72); pezzo(new THREE.TorusGeometry(0.055, 0.006, 8, 22).rotateX(Math.PI / 2), camicia, 0, -0.367, 0, 0, 0, 0, p); scena.add(p); return p; });
   const fiammata = new THREE.PointLight("#ff6a1a", 0, 4); fiammata.position.set(-1.6, 0.3, -1.1); scena.add(fiammata);
   let conta = 0, sterzo = 0, spinge = 0, giu = 0, spazza = 0;
-  return { scena, camera, pioggia, rossi, stelle, tempesta() { ambiente.intensity = 1.9; sole.intensity = 0.8; pioggia.visible = true; }, sereno() { ambiente.intensity = 3.2; sole.intensity = 3.4; pioggia.visible = false; }, lampo(k) { ambiente.intensity = 1.9 + k * 6; },
-    aggiorna(s, comandi, dt, tempo, leggero, scossa) {
+  return { scena, camera,
+    aggiorna(s, comandi, dt, tempo, giro, leggero, scossa) {
       sterzo += ((s.guida ? comandi.sterzo : s.rollio * 1.2) - sterzo) * Math.min(1, dt * 12); spinge += (((comandi.su ? 1 : 0) - (comandi.giu ? 1 : 0)) * (s.guida ? 1 : 0) - spinge) * Math.min(1, dt * 6);
       ruota.rotation.z = -sterzo * 1.15; giogo.position.z = -0.72 + spinge * 0.055; giogo.rotation.x = -0.25; mani.visible = s.guida;
       manette.forEach((p, i) => p.rotation.x = 0.55 - (s.motori[i] ? s.manetta : 0) * 1.1);
@@ -211,10 +213,9 @@ export function creaCabina() {
       camera.position.set(scossa.x * 0.6, -0.05 + scossa.y * 0.6, 0.06); camera.rotation.set(-0.03, 0, 0);
       giu += ((s.tasti.mascherine ? 1 : 0) - giu) * Math.min(1, dt * 4);
       mascherine.forEach((p, i) => { p.visible = giu > 0.02; p.position.y = 1 - giu * 0.42; p.rotation.z = Math.sin(tempo * 2.1 + i) * 0.07 - s.rollio * 0.5; p.rotation.x = Math.sin(tempo * 1.7 + i * 2) * 0.05; });
-      vetro.visible = spazzola.visible = pioggia.visible; spazza += s.tasti.tergi ? dt * 4.6 : 0; spazzola.rotation.z = s.tasti.tergi ? Math.cos(spazza) * 1.3 : 1.35;
+      vetro.visible = spazzola.visible = !!s.bagnato; spazza += s.tasti.tergi ? dt * 4.6 : 0; spazzola.rotation.z = s.tasti.tergi ? Math.cos(spazza) * 1.3 : 1.35;
       vetro.material.opacity += ((s.tasti.tergi ? 0.1 : 0.85) - vetro.material.opacity) * Math.min(1, dt * 2.5);
       fiammata.intensity = s.fuoco ? 5 + Math.random() * 7 : 0;
-      if (pioggia.visible) stille.forEach((p, i) => { p[2] += dt * (16 + s.v * 0.35); p[1] -= dt * 1.5; if (p[2] > -1.5) { p[2] = -27; p[1] = Math.random() * 8 - 4; p[0] = Math.random() * 14 - 7; } gocce.set([p[0], p[1], p[2], p[0], p[1] + 0.03, p[2] - 0.5], i * 6); }), pioggia.geometry.attributes.position.needsUpdate = true;
-      if (conta++ % (leggero ? 5 : 2) === 0) strumenti.disegna(s, tempo);
+      if (conta++ % (leggero ? 5 : 2) === 0) strumenti.disegna(s, tempo, giro);
     } };
 }

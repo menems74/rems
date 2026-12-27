@@ -33,12 +33,13 @@
   .freccia.si{opacity:1;animation:batti .6s ease-in-out infinite alternate}
   .freccia svg{position:absolute;left:-46px;top:-46px;width:92px;height:92px}
   @keyframes batti{from{scale:.86}to{scale:1.1}}
-  #okLinea{position:absolute;left:50%;top:46%;width:26px;height:26px;margin:-13px;border:5px solid #3dff7a;border-radius:50%;opacity:0;box-shadow:0 0 12px #3dff7a}
   #allarme{position:fixed;inset:0;z-index:9;pointer-events:none;display:none;box-shadow:inset 0 0 110px 34px #ff2a1fd0;animation:pulsa .4s infinite alternate} @keyframes pulsa{from{opacity:.4}to{opacity:1}}
   #bravo{position:fixed;z-index:20;left:0;right:0;top:36%;text-align:center;font-size:clamp(34px,5vw,66px);font-weight:900;color:#3dff7a;-webkit-text-stroke:2px #0a3a1c;text-shadow:0 5px 0 #0a3a1c;pointer-events:none;opacity:0}
   #bravo.su{animation:salta 1s ease-out} @keyframes salta{0%{opacity:0;scale:.5}20%{opacity:1;scale:1.1}70%{opacity:1;scale:1}100%{opacity:0;translate:0 -30px}}
   #velo{position:fixed;inset:0;z-index:18;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s;display:grid;place-items:center;color:#1c3c66;font-size:clamp(28px,4.5vw,56px);font-weight:900;text-align:center}
   #audioOff{position:fixed;z-index:25;top:12px;right:12px;padding:10px 18px;border-radius:14px;background:#0e1a2be8;font-weight:700}
+  #cartello{z-index:8;opacity:0;transition:opacity .3s;transform:translate(-50%,-100%)} #cartello b{display:block;padding:6px 14px;border-radius:14px;background:#fff;color:#14304f;font-size:19px;text-align:center;white-space:nowrap;box-shadow:0 4px 12px #0006} #cartello small{display:block;font-size:15px;font-weight:600} #cartello::after{content:"";display:block;width:4px;height:34px;margin:auto;background:linear-gradient(#fff,#fff0)}
+  body.cellulare #cartello b{font-size:14px;padding:3px 10px} body.cellulare #cartello small{display:inline;margin-left:6px;font-size:13px}
   body.vola #tasti{display:grid}
   #tasti{right:12px;top:284px;grid-template-columns:78px 78px;gap:7px;pointer-events:auto;touch-action:none}
   #tasti button{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;height:62px;padding:0;border:2px solid #ffffff33;border-radius:14px;background:#0e1a2be0;color:#dce8f6;font:700 12px system-ui,sans-serif;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -63,6 +64,7 @@
 <div id="sinistra" class="hud"><div class="dato"><span>Velocità</span><b id="vel">0</b> <small>km/h</small></div><div class="dato"><span>Motore</span><div class="livello"><i id="mot"></i></div></div></div>
 <div id="destra" class="hud"><div class="dato"><span>Altezza</span><b id="alt">0</b> <small>metri</small></div><div class="dato"><span id="visi">😀 Passeggeri</span><div class="livello"><i id="calma" style="background:#3dff7a"></i></div></div></div>
 <div id="frecce" class="hud"></div>
+<div id="cartello" class="hud"><b></b></div>
 <div id="tasti" class="hud"></div>
 <div id="aiutoTasti" class="hud"></div>
 <div id="allarme"></div><div id="bravo"></div><div id="velo"></div>
@@ -72,10 +74,9 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as Giocatori from "./giocatori.js?v=2";
 import { creaGrafica } from "./grafica.js?v=3";
-import { comuni } from "./trame.js?v=3";
-import { creaMondo, quota, acqua, nuvole } from "./volo-mondo.js?v=2";
-import { creaAereo, creaCabina } from "./volo-aereo.js?v=2";
-import { creaVolo, MISSIONI } from "./volo-pilota.js?v=2";
+import { creaMondo, quota, acqua, nuvole } from "./volo-mondo.js?v=3";
+import { creaAereo, creaCabina } from "./volo-aereo.js?v=3";
+import { creaVolo, MISSIONI } from "./volo-pilota.js?v=3";
 
 const $ = id => document.getElementById(id), stringi = (v, a, b) => Math.min(b, Math.max(a, v)), G = Math.PI / 180;
 const leggi = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch { return v; } }, salva = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -92,19 +93,8 @@ for (const [x, z, giro] of [[405, 90, 1.57], [405, -70, 1.57], [360, -250, 0.4]]
 disegno.autoClear = false;
 function misura() { disegno.setSize(innerWidth, innerHeight); for (const c of [camera, cabina.camera]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); } }
 addEventListener("resize", misura); misura();
-// sereno o temporale
-const luci = scena.children.filter(o => o.isLight).map(o => [o, o.intensity]), colori = [comuni.coloreAlto.value.clone(), comuni.coloreBasso.value.clone(), scena.fog.color.clone()];
-let nubi = null, tempesta = false;
-function clima(brutto) {
-  if (nubi && tempesta === brutto) return;
-  tempesta = brutto;
-  if (nubi) { scena.remove(nubi); nubi.children.forEach(n => n.material.dispose()); }
-  nubi = nuvole(scena, brutto ? { quante: leggero ? 34 : 60, basse: 430, alte: 1000, scure: true } : { quante: leggero ? 20 : 36, basse: 620, alte: 1250 });
-  comuni.coloreAlto.value.copy(brutto ? new THREE.Color("#2f3c4d") : colori[0]); comuni.coloreBasso.value.copy(brutto ? new THREE.Color("#77848f") : colori[1]); scena.fog.color.copy(brutto ? new THREE.Color("#7c8996") : colori[2]);
-  nebbia[0] = brutto ? 900 : 4200; nebbia[1] = brutto ? 8200 : 24000; grafica.scegliQualita(grafica.qualita());
-  luci.forEach(([l, i]) => l.intensity = i * (brutto ? (l.isDirectionalLight ? 0.22 : 0.62) : 1));
-  if (brutto) cabina.tempesta(); else cabina.sereno();
-}
+nuvole(scena, { quante: leggero ? 20 : 36, basse: 640, alte: 1250 });
+
 // ---------- suoni ----------
 let audio, motori, vento, muto = leggi("volo.muto", false);
 function preparaAudio() {
@@ -113,7 +103,7 @@ function preparaAudio() {
   const campioni = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate); campioni.getChannelData(0).forEach((_, i, d) => d[i] = Math.random() * 2 - 1);
   const rumore = (tipo, f, q) => { const s = audio.createBufferSource(), b = audio.createBiquadFilter(), v = audio.createGain(); s.buffer = campioni; s.loop = true; b.type = tipo; b.frequency.value = f; b.Q.value = q; v.gain.value = 0; s.connect(b).connect(v).connect(audio.destination); s.start(); return { b, v }; };
   const fischio = audio.createOscillator(), vf = audio.createGain(); fischio.type = "triangle"; vf.gain.value = 0; fischio.connect(vf).connect(audio.destination); fischio.start();
-  motori = { ...rumore("lowpass", 300, 0.6), fischio, vf }; vento = rumore("bandpass", 900, 0.5); motori.pioggia = rumore("highpass", 3500, 0.3); motori.campioni = campioni;
+  motori = { ...rumore("lowpass", 300, 0.6), fischio, vf }; vento = rumore("bandpass", 900, 0.5); motori.campioni = campioni;
 }
 function suona(f, d, ritardo = 0, forma = "sine", forza = 0.12) {
   if (!audio || muto) return;
@@ -156,7 +146,7 @@ function compito(passo) {
   const accesi = (passo.luce ?? "").split(" ").map(l => String(NUMERI[l]));
   document.querySelectorAll(".tasto").forEach(t => t.classList.toggle("accendi", accesi.includes(t.dataset.tasto)));
 }
-$("frecce").innerHTML = ["sx", "dx", "su", "giu"].map((n, i) => `<div class="freccia" id="f-${n}" style="left:${[30, 70, 50, 50][i]}%;top:${[48, 48, 37, 60][i]}%"><svg viewBox="0 0 92 92" style="rotate:${[180, 0, -90, 90][i]}deg"><path d="M14 32h34V12l34 34-34 34V60H14Z" fill="#3dff7a" stroke="#0a3a1c" stroke-width="5" stroke-linejoin="round"/></svg></div>`).join("") + '<div id="okLinea"></div>';
+$("frecce").innerHTML = ["sx", "dx", "su", "giu"].map((n, i) => `<div class="freccia" id="f-${n}" style="left:${[30, 70, 50, 50][i]}%;top:${[48, 48, 37, 60][i]}%"><svg viewBox="0 0 92 92" style="rotate:${[180, 0, -90, 90][i]}deg"><path d="M14 32h34V12l34 34-34 34V60H14Z" fill="#3dff7a" stroke="#0a3a1c" stroke-width="5" stroke-linejoin="round"/></svg></div>`).join("");
 function bravo(testo) { const b = $("bravo"); b.textContent = testo; b.classList.remove("su"); void b.offsetWidth; b.classList.add("su"); }
 
 // ---------- i tasti dell'aereo: si toccano, si cliccano, o si scelgono con la croce e si premono col tondo in basso ----------
@@ -171,7 +161,7 @@ function accesi(s) {
 }
 
 // ---------- giocatore, missione, risultati ----------
-let stato = "giocatore", giocatore = "", mezzo = "tastiera", volo = null, tempo = 0, scossa = 0, vista = leggi("volo.vista", 0), missione = null, finale = null, lampo = 0, prossimoLampo = 9;
+let stato = "giocatore", giocatore = "", mezzo = "tastiera", volo = null, tempo = 0, scossa = 0, vista = leggi("volo.vista", 0), missione = null, finale = null;
 const primo = n => n.charAt(0) + n.slice(1).toLowerCase();
 const riga = (testo, classe = "") => { const d = document.createElement("div"); d.className = classe; d.innerHTML = testo; return d; };
 const record = (g, m) => Math.max(0, ...leggi("volo.risultati", []).filter(r => r.giocatore === g && r.missione === m).map(r => r.punti));
@@ -189,16 +179,18 @@ function classifica(indietro) {
 }
 Giocatori.impostaClassifica(classifica);
 function apriGiocatore() { stato = "giocatore"; document.body.classList.remove("vola"); Giocatori.scegliGiocatore(n => { giocatore = n; apriMissioni(); }, "Chi pilota?"); }
+const scheda = m => { const r = record(giocatore, m.id); return [`${m.icona} ${m.nome}\n${m.nota}${r ? `\nRecord ${r}` : ""}`, () => parti(m.id)]; };
 function apriMissioni() {
   stato = "scelta"; document.body.classList.remove("vola");
-  Giocatori.schermata(`✈️ Emergenza Volo`, [riga(`<div>Il pilota sta male e l'aereo è nelle tue mani, <b>${primo(giocatore)}</b>. La torre di controllo ti dice cosa fare.</div>`, "voli")],
-    [...MISSIONI.map(m => { const r = record(giocatore, m.id); return [`${m.icona} ${m.nome}\n${m.nota}\n${m.livello}${r ? ` · record ${r}` : ""}`, () => parti(m.id)]; }), [`${muto ? "🔇 Suoni spenti" : "🔊 Suoni accesi"}`, () => { muto = !muto; salva("volo.muto", muto); apriMissioni(); }], ["👤 Cambia pilota", apriGiocatore], ["🏆 Classifica", () => classifica(apriMissioni)]]);
+  Giocatori.schermata("✈️ Emergenza Volo", [riga(`<div>Il pilota sta male e l'aereo è nelle tue mani, <b>${primo(giocatore)}</b>!</div>`, "voli")],
+    [scheda(MISSIONI[0]), ["🎮 Gioca\nScegli la difficoltà e parti", apriDifficolta], [muto ? "🔇 Suoni spenti" : "🔊 Suoni accesi", () => { muto = !muto; salva("volo.muto", muto); apriMissioni(); }], ["👤 Cambia pilota", apriGiocatore], ["🏆 Classifica", () => classifica(apriMissioni)]], leggi("volo.risultati", []).some(r => r.giocatore === giocatore && r.missione === "tutorial") ? 1 : 0);
 }
+function apriDifficolta() { stato = "scelta"; Giocatori.schermata("Quanto difficile?", [], [...MISSIONI.slice(1).map(scheda), ["← Indietro", apriMissioni]]); }
 function parti(id) {
   Giocatori.chiudi(); missione = id; stato = "volo"; finale = null; scossa = 0; document.body.classList.remove("festa");
   mezzo = document.body.classList.contains("cellulare") ? "cellulare" : [...navigator.getGamepads()].some(g => g) ? "volante" : "tastiera";
   $("aiutoTasti").textContent = mezzo === "volante" ? "Volante: gira · Leve: muso su e giù · Pedali: motore · Tondo in basso: premi il tasto scelto · Croce: scegli un tasto · Tondo in alto: vista" : "← → gira · ↑ ↓ muso · W S motore · Invio (o clic): tasto giallo · V vista";
-  clima(id === "temporale"); $("velo").style.opacity = 0;
+  mondo.posti.saluta(giocatore); $("velo").style.opacity = 0;
   volo = creaVolo({ missione: id, mezzo, quota, acqua, evento });
   mondo.mezzi.forEach((m, i) => { m.position.set(66 + i * 9, 0, 420); m.rotation.y = Math.PI / 2; });
   volo.avvia(); document.body.classList.add("vola");
@@ -212,13 +204,11 @@ function evento(nome, d) {
   else if (nome === "allarme") [0, 0.35, 0.7].forEach(t => suona(940, 0.2, t, "square", 0.07));
   else if (nome === "bloccato") suona(180, 0.25, 0, "square", 0.08);
   else if (nome === "tocco") { scossa = stringi(d.colpo * 0.09, 0.12, 0.7); soffio(0.7, 1900, 0.35); soffio(0.5, 120, 0.5, "lowpass"); bravo(d.colpo < 2 ? "Morbidissimo!" : d.colpo < 3.6 ? "Bella botta, ma va bene!" : "Che colpo!"); }
-  else if (nome === "fulmine") { tuono(0.05); [0.4, 0.75, 1.1].forEach(t => suona(940, 0.2, t, "square", 0.07)); }
   else if (nome === "schianto") {
     $("velo").textContent = d.dove === "acqua" ? "Splash! Riproviamo da poco fa" : "Ops! Riproviamo da poco fa"; $("velo").style.opacity = 1; soffio(1, 200, 0.4, "lowpass");
     const questo = volo; setTimeout(() => { if (volo !== questo || stato !== "volo") return; questo.riprova(); scossa = 0; $("velo").style.opacity = 0; }, 2400);
   } else if (nome === "fine") festa(d);
 }
-function tuono(quando) { lampo = 1; soffio(2.6, 160, 0.7, "lowpass", quando); soffio(0.5, 900, 0.25, "lowpass", quando); }
 // l'aereo è fermo: arrivano i soccorsi, i passeggeri applaudono, il comandante si sveglia
 function festa(esito) {
   stato = "festa"; finale = { esito, da: tempo, x: volo.s.x, y: volo.s.y, z: volo.s.z };
@@ -237,7 +227,7 @@ function risultati() {
   const frase = esito.esito === "ammaraggio" ? "Atterraggio sull'acqua: tutti sugli scivoli gonfiabili!" : esito.esito === "prato" ? "Fuori pista, ma tutti salvi!" : esito.stelle === 3 ? "Atterraggio da comandante!" : esito.stelle === 2 ? "Ottimo atterraggio!" : "Ce l'hai fatta: tutti salvi!";
   Giocatori.schermata(`${nuovo ? "🎉 Nuovo record, " : "Bravo "}${giocatore}!`, [riga(stelle(esito.stelle)), riga(`<h1>${esito.punti} punti</h1>${frase}`, "voli"),
     riga(`<span>🛬 Dolcezza</span><b>${v.dolce} / 40</b><span>🎯 Centro pista</span><b>${v.centro} / 20</b><span>📐 Discesa dritta</span><b>${v.linea} / 20</b><span>😀 Passeggeri tranquilli</span><b>${v.calma} / 20</b>`, "voci")],
-    [["🔁 Riprova", () => parti(missione)], ["✈️ Altri voli", apriMissioni], ["👤 Cambia pilota", apriGiocatore]]);
+    [["🔁 Riprova", () => parti(missione)], ["🎮 Gioca", apriDifficolta], ["🏠 Inizio", apriMissioni], ["👤 Cambia pilota", apriGiocatore]]);
 }
 
 // ---------- comandi ----------
@@ -270,7 +260,7 @@ function leggiComandi(dt) {
 
 // ---------- ciclo ----------
 const guarda = new THREE.Vector3(), dove = new THREE.Vector3(), dietro = { rotta: 0, y: 0, pronto: false }, trema = { x: 0, y: 0 }, NIENTE = { sterzo: 0 };
-let istantePrima = performance.now();
+let istantePrima = performance.now(), sguardo = 3.4;
 function fotogramma(istante) {
   const vera = (istante - istantePrima) / 1000, dt = stringi(vera, 0, 0.1); istantePrima = istante; tempo += dt;
   const c = leggiComandi(dt), menu = stato === "giocatore" || stato === "scelta" || stato === "risultati";
@@ -289,9 +279,10 @@ function mostra(s, c, dt, vera) {
   trema.x = (Math.random() - 0.5) * f; trema.y = (Math.random() - 0.5) * f;
   const o = aereo.oggetto; o.position.set(s.x, s.y, s.z); o.rotation.set(s.muso, -s.rotta, -s.rollio, "YXZ"); o.visible = !interno; aereo.aggiorna(s, dt, tempo);
   const dx = Math.sin(s.rotta), dz = -Math.cos(s.rotta);
+  sguardo += ((s.meta && !s.assistito ? 6.5 : 3.4) - sguardo) * Math.min(1, dt * 0.6);        // in viaggio si guarda un po' più in basso, verso i posti
   if (interno) {
     camera.position.set(s.x + dx * 15, s.y + 5.4, s.z + dz * 15);
-    camera.rotation.set(s.gamma + Math.max(0, s.muso - s.gamma) * 0.3 - 3.4 * G + trema.y * 0.8, -s.rotta, -s.rollio + trema.x * 0.3, "YXZ");
+    camera.rotation.set(s.gamma + Math.max(0, s.muso - s.gamma) * 0.3 - sguardo * G + trema.y * 0.8, -s.rotta, -s.rollio + trema.x * 0.3, "YXZ");
   } else if (stato === "festa" || stato === "risultati" || s.vetrina) {
     const a = tempo * 0.16, R = s.vetrina ? 62 : 46; camera.position.set(s.x + Math.sin(a) * R, Math.max(quota(s.x, s.z), s.y) + 13, s.z + Math.cos(a) * R); camera.lookAt(guarda.set(s.x, s.y + 4, s.z));
   } else {
@@ -300,15 +291,22 @@ function mostra(s, c, dt, vera) {
     camera.position.copy(dove); camera.position.x += trema.x * 6; camera.position.y += trema.y * 6; camera.lookAt(guarda.set(s.x + bx * 60, s.y + 5 + Math.sin(s.gamma) * 60, s.z + bz * 60));
   }
   camera.updateMatrixWorld();
-  // fulmini
-  if (tempesta) { if ((prossimoLampo -= dt) < 0) { prossimoLampo = 7 + Math.random() * 12; tuono(0.6 + Math.random() * 1.5); } lampo = Math.max(0, lampo - dt * 3.2); const l = lampo * (Math.random() * 0.5 + 0.5); luci.forEach(([q, i]) => q.intensity = i * ((q.isDirectionalLight ? 0.22 : 0.62) + l * 1.6)); cabina.lampo(l * 0.7); }
-  mondo.campo.aggiorna(tempo, s.x, s.y, s.z);
+  mondo.campo.aggiorna(tempo, s.x, s.y, s.z); mondo.posti.aggiorna(tempo, dt); cartello(s);
   // i soccorsi corrono verso l'aereo fermo
   const acceso = tempo % 0.5 < 0.25; mondo.mezzi.forEach((m, i) => { m.userData.luce.visible = acceso !== (i % 2 === 0); if (stato === "festa" || stato === "risultati") { const tx = finale.x + 15 + i * 4.5, tz = finale.z - 9 + i * 7, ax = tx - m.position.x, az = tz - m.position.z, d = Math.hypot(ax, az); if (d > 1) { const p = Math.min(d, dt * Math.min(70, d * 0.9 + 4)); m.position.x += ax / d * p; m.position.z += az / d * p; m.position.y = quota(m.position.x, m.position.z); m.rotation.y = Math.atan2(-ax, -az); } } });
   grafica.aggiorna(dt, vera, s.x, s.y, s.z, s.rotta);
   disegno.clear(); disegno.render(scena, camera);
-  if (interno) { cabina.aggiorna(s, c, dt, tempo, leggero, trema); disegno.clearDepth(); const ombre = disegno.shadowMap.needsUpdate; disegno.render(cabina.scena, cabina.camera); disegno.shadowMap.needsUpdate = ombre; }
+  if (interno) { cabina.aggiorna(s, c, dt, tempo, volo.giro, leggero, trema); disegno.clearDepth(); const ombre = disegno.shadowMap.needsUpdate; disegno.render(cabina.scena, cabina.camera); disegno.shadowMap.needsUpdate = ombre; }
   scritte(s); suoni(s);
+}
+// il cartello che indica la prossima tappa, piantato nel paesaggio
+const punta = new THREE.Vector3(), LUOGHI = { "Pale eoliche": [-3170, 210, -2290], "Vulcano": [5750, 700, 1100], "Castello": [2750, 210, 8500] };
+function cartello(s) {
+  const m = stato === "volo" && !s.assistito ? s.meta : null, c = $("cartello");
+  if (m) { const l = LUOGHI[m.nome] || [m.x, 160, m.z], base = m.nome === "Vulcano" ? 0 : quota(l[0], l[2]); punta.set(l[0], base + l[1], l[2]); const lontano = Math.hypot(l[0] - s.x, l[2] - s.z); punta.project(camera);
+    const si = punta.z < 1 && Math.abs(punta.x) < 0.8 && lontano > 700; c.style.opacity = si ? 1 : 0;
+    if (si) { c.style.left = (punta.x + 1) * 50 + "%"; c.style.top = Math.max(document.body.classList.contains("cellulare") ? 53 : 43, Math.min(62, (1 - punta.y) * 50)) + "%"; const t = `${m.nome}<small>${(lontano / 1000).toFixed(1).replace(".", ",")} km</small>`; if (c.dataset.t !== t) { c.dataset.t = t; c.firstChild.innerHTML = t; } } }
+  else c.style.opacity = 0;
 }
 let prossimeScritte = 0, chiaveMostrata = "";
 const BREVI = { su: ["Alza il muso", "su"], giu: ["Abbassa il muso", "giu"], destra: ["Gira a destra", "destra"], sinistra: ["Gira a sinistra", "sinistra"], piu: ["Più motore", "piu"], meno: ["Meno motore", "meno"], stallo: ["Dai motore!", "piu"], terreno: ["Su il muso!", "su"], ok: ["Così, perfetto!", ""] };
@@ -325,22 +323,21 @@ function scritte(s) {
   const p = volo.passo, k = p.naviga || s.consiglio?.urgente ? s.consiglio : null, l = p.naviga ? [] : (p.luce ?? "").split(" ");
   const x = k ? k.x : l.includes("destra") && s.rollio < 9 * G ? 1 : l.includes("sinistra") && s.rollio > -9 * G ? -1 : l.includes("dritto") && Math.abs(s.rollio) > 5 * G ? -Math.sign(s.rollio) : 0, y = k ? k.y : l.includes("muso") ? (Math.abs(s.gamma) < 1.2 * G ? 0 : s.gamma < 0 ? 1 : -1) : l.includes("su") ? 1 : l.includes("giu") ? -1 : 0;
   for (const [n, si] of [["sx", x < 0], ["dx", x > 0], ["su", y > 0], ["giu", y < 0]]) $("f-" + n).classList.toggle("si", si);
-  if (k && k.chiave !== chiaveMostrata) { chiaveMostrata = k.chiave; const [breve, luce] = BREVI[k.chiave]; compito({ breve, luce }); }
-  $("okLinea").style.opacity = k && !x && !y ? 1 : 0;
+  if (k && k.chiave !== chiaveMostrata) { chiaveMostrata = k.chiave; const [breve, luce] = k.chiave === "ok" && s.meta ? [p.breve, ""] : BREVI[k.chiave]; compito({ breve, luce }); }
 }
 function suoni(s) {
   if (!audio) return;
   const t = audio.currentTime, su = (stato === "volo" || stato === "festa") && !muto ? 1 : 0, m = s.manetta ?? 0, dentro = vista ? 1 : 0.6;
   motori.v.gain.setTargetAtTime(su * (0.05 + m * 0.2) * dentro, t, 0.15); motori.b.frequency.setTargetAtTime(170 + m * 620, t, 0.2); motori.fischio.frequency.setTargetAtTime(240 + m * 560, t, 0.3); motori.vf.gain.setTargetAtTime(su * (0.004 + m * 0.012), t, 0.2);
-  vento.v.gain.setTargetAtTime(s.terra ? 0 : su * stringi(s.v / 1100, 0, 0.14), t, 0.2); motori.pioggia.v.gain.setTargetAtTime(tempesta ? su * 0.03 : 0, t, 0.3);
+  vento.v.gain.setTargetAtTime(s.terra ? 0 : su * stringi(s.v / 1100, 0, 0.14), t, 0.2);
   if (s.stallo && stato === "volo" && Math.floor(tempo * 4) !== Math.floor((tempo - 0.02) * 4)) suona(620, 0.12, 0, "square", 0.05);
 }
 
-clima(false); apriGiocatore();
+mondo.posti.saluta("ITO"); apriGiocatore();
 requestAnimationFrame(fotogramma);
 $("carica").remove();
 // appigli per le prove automatiche
-Object.assign(window, { prova: () => ({ stato, passo: volo?.passo?.breve, luce: volo?.passo?.luce, naviga: volo?.passo?.naviga, ...volo?.s }), voloVero: () => volo, peso: () => { disegno.render(scena, camera); return { ...disegno.info.render, texture: disegno.info.memory.textures }; }, avantiDi: n => { for (let i = 0; i < n * 60; i++) volo.aggiorna(1 / 60, window.pilotaFinto?.() ?? NIENTE); }, parti });
+Object.assign(window, { quota, prova: () => ({ stato, passo: volo?.passo?.breve, luce: volo?.passo?.luce, naviga: volo?.passo?.naviga, ...volo?.s }), voloVero: () => volo, peso: () => { disegno.render(scena, camera); return { ...disegno.info.render, texture: disegno.info.memory.textures }; }, avantiDi: n => { for (let i = 0; i < n * 60; i++) volo.aggiorna(1 / 60, window.pilotaFinto?.() ?? NIENTE); }, parti });
 </script>
 <script type="module" src="abbandona.js"></script>
 <script type="module" src="cellulare.js?v=4"></script>
