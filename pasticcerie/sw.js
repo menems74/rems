@@ -1,6 +1,6 @@
 // Alzare la versione a ogni modifica dell'app
-const CACHE = "pasticcerie-v2";
-const FILE = ["./", "./manifest.webmanifest", "./rete.js", "./icone/icona-192.png", "./icone/icona-512.png"];
+const CACHE = "pasticcerie-v3";
+const FILE = ["./", "./manifest.webmanifest", "./rete.js", "./disegni.js", "./font/unbounded.woff2", "./font/outfit.woff2", "./icone/icona-192.png", "./icone/icona-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILE))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith("pasticcerie-") && n !== CACHE).map(n => caches.delete(n)))));   // solo le proprie, le altre app non si toccano

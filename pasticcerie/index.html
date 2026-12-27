@@ -5,93 +5,85 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>4 Pasticcerie</title>
 <meta name="description" content="La gara di famiglia tra pasticcerie: si vota in segreto, poi arriva la classifica.">
-<meta name="theme-color" content="#dcebc6">
+<meta name="theme-color" content="#2b130d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone/icona-192.png">
 <link rel="apple-touch-icon" href="icone/icona-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="preload" href="font/unbounded.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face{font-family:Unbounded;src:url(font/unbounded.woff2) format("woff2");font-weight:200 900;font-display:swap}
+  @font-face{font-family:Outfit;src:url(font/outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
   :root{
-    --carta:#dcebc6; --foglio:#f8fbf1; --inchiostro:#40101f; --tenue:#75505b; --riga:#40101f26;
-    --lampone:#c9184a; --lampone-scuro:#9c0f37;
-    --dolci:#e23a68; --posto:#86b049; --servizio:#ffc83d; --locale:#7a4a35;
-    --titolo:"Bagel Fat One","Arial Rounded MT Bold",system-ui,sans-serif; --testo:"Figtree",system-ui,sans-serif;
+    --fondente:#1b0b08; --cacao:#3a1b12; --nocciola:#5b2f1f; --panna:#fff3dd; --tenue:#e3c3a3; --luce:#ffc145;
+    --titolo:Unbounded,"Arial Black",system-ui,sans-serif; --testo:Outfit,system-ui,sans-serif;
   }
-  *{box-sizing:border-box;margin:0}
-  html{color-scheme:light;scroll-padding:170px 0 120px}
-  body{background:var(--carta);color:var(--inchiostro);font:400 17px/1.45 var(--testo);min-height:100dvh;-webkit-tap-highlight-color:transparent}
-  main{max-width:560px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom))}
-  h1,h2,.numero{font-family:var(--titolo);font-weight:400;line-height:1.02;text-wrap:balance}
-  h1{font-size:clamp(38px,11vw,54px)} h2{font-size:26px}
-  p{max-width:60ch} .tenue{color:var(--tenue)}
-  a{color:inherit}
-  button,input{font:inherit;color:inherit}
-  button{cursor:pointer}
-  :focus-visible{outline:3px solid var(--inchiostro);outline-offset:3px}
-  .testa{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;margin-bottom:14px}
-  .testo{background:none;border:0;padding:12px 4px;font-weight:600;text-decoration:none;min-height:48px;display:inline-flex;align-items:center;gap:6px}
-  .primario{display:block;width:100%;min-height:58px;padding:14px 20px;border:0;border-radius:18px;background:var(--lampone);color:#fff;font-weight:800;font-size:19px;text-align:center;text-decoration:none;box-shadow:0 4px 0 var(--lampone-scuro);transition:transform .1s,box-shadow .1s}
-  .primario:active{transform:translateY(3px);box-shadow:0 1px 0 var(--lampone-scuro)}
-  .primario:disabled{background:#40101f2b;box-shadow:none;color:#40101f99;cursor:default}
-  .secondario{display:block;width:100%;min-height:52px;padding:12px 18px;border:2px solid var(--inchiostro);border-radius:18px;background:none;font-weight:600;text-align:center}
-  .fondo{position:fixed;left:0;right:0;bottom:0;padding:22px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(#dcebc600,var(--carta) 34%);z-index:5}
-  .fondo>*{max-width:528px;margin:0 auto}
-  .pila{display:grid;gap:14px}
-  /* classifica */
-  .filtri{display:flex;gap:8px;overflow-x:auto;margin:18px -16px 14px;padding:4px 16px;scrollbar-width:none}
-  .filtri button{flex:none;min-height:44px;padding:8px 16px;border:2px solid var(--inchiostro);border-radius:99px;background:none;font-weight:600}
-  .filtri button[aria-pressed=true]{background:var(--inchiostro);color:var(--foglio)}
-  .primo{display:block;background:var(--foglio);border-radius:26px;padding:18px 20px 20px;text-decoration:none;text-align:center}
-  .primo svg{width:min(250px,70%);height:auto;margin:0 auto;display:block}
-  .primo h2{font-size:clamp(28px,8vw,38px);overflow-wrap:anywhere}
-  .primo .numero{font-size:54px;color:var(--lampone);margin-top:4px}
-  .elenco{list-style:none;padding:0;margin-top:8px}
-  .elenco a{display:grid;grid-template-columns:34px 62px 1fr auto;align-items:center;gap:10px;padding:12px 4px;text-decoration:none;border-bottom:2px solid var(--riga);min-height:72px}
-  .elenco svg{width:62px;height:auto;display:block}
-  .elenco .numero{font-size:26px} .elenco .pos{font-size:24px;color:var(--tenue);text-align:center}
-  .elenco b{display:block;font-weight:800;line-height:1.2;overflow-wrap:anywhere} .elenco small{color:var(--tenue);font-size:14px}
-  .sospesa{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--servizio);border-radius:18px;padding:12px 16px;margin-bottom:14px;text-decoration:none;font-weight:600}
-  .vuoto{text-align:center;padding:20px 0} .vuoto svg{width:240px;max-width:75%;height:auto;margin:0 auto 14px;display:block} .vuoto p{margin:10px auto 0}
+  *{box-sizing:border-box;margin:0} [hidden]{display:none!important}
+  html{color-scheme:dark;background:var(--fondente)}
+  body{color:var(--panna);font:500 19px/1.35 var(--testo);min-height:100dvh;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+  /* la tavoletta di cioccolato, illuminata dall'alto */
+  body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+    radial-gradient(90% 58% at 50% 0,#ff9d3d66,#c9561c2e 48%,transparent 78%),linear-gradient(#0000 30%,#1b0b08d9 88%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='98' height='74'%3E%3Crect width='98' height='74' fill='%231f0d09'/%3E%3Crect x='3' y='3' width='92' height='68' rx='7' fill='%23331711'/%3E%3Cpath d='M3 10q0-7 7-7h78q7 0 7 7l-9 6H12Z' fill='%23482318'/%3E%3Cpath d='M3 64q0 7 7 7h78q7 0 7-7l-9-6H12Z' fill='%23240f0a'/%3E%3Crect x='12' y='13' width='74' height='47' rx='4' fill='%23381a12'/%3E%3C/svg%3E") 50% 0/98px 74px}
+  main{max-width:560px;margin:0 auto;min-height:100dvh;padding:calc(10px + env(safe-area-inset-top)) 18px calc(118px + env(safe-area-inset-bottom))}
+  h1,h2,.numero,.primario{font-family:var(--titolo);line-height:1.08;text-wrap:balance}
+  h1{font-weight:800;font-size:clamp(29px,8.6vw,42px);overflow-wrap:anywhere;hyphens:auto} h2{font-weight:700;font-size:23px;overflow-wrap:anywhere}
+  .numero{font-weight:800;font-variant-numeric:tabular-nums} .tenue{color:var(--tenue)}
+  a{color:inherit;text-decoration:none} button,input{font:inherit;color:inherit} button{cursor:pointer;border:0;background:none}
+  svg{display:block} .icona{width:26px;height:26px;flex:none} .dolce{width:100%;height:auto;filter:drop-shadow(0 5px 5px #0006)}
+  :focus-visible{outline:4px solid var(--panna);outline-offset:3px}
+  .testa{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin-bottom:10px}
+  .tondo{width:56px;height:56px;display:grid;place-items:center;border-radius:50%;background:#1b0b0899;flex:none}
+  .primario{display:grid;place-items:center;width:100%;min-height:70px;padding:12px 18px;border-radius:24px;background:var(--luce);color:var(--fondente);font-weight:800;font-size:20px;text-align:center;transition:transform .1s}
+  .primario:active,.secondario:active,.tasti button:active{transform:scale(.96)}
+  .secondario{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:64px;padding:12px 18px;border-radius:22px;background:var(--nocciola);font-weight:600;font-size:20px}
+  .fondo{position:fixed;left:0;right:0;bottom:0;padding:26px 18px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(#1b0b0800,var(--fondente) 45%);z-index:5} .fondo>*{max-width:524px;margin:0 auto}
+  .pila{display:grid;gap:16px}
+  /* casa */
+  .insegna{display:grid;justify-items:center;text-align:center;margin:-8px 0 26px}
+  .insegna .fila{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(300px,84%);margin-bottom:14px}
+  .insegna h1{font-size:clamp(33px,10.3vw,54px);font-weight:900;line-height:.98}
+  .titoletto{margin:0 0 14px} .attese{list-style:none;padding:0;display:grid;gap:12px}
+  .sospesa{display:grid;gap:12px;background:var(--cacao);border-radius:24px;padding:16px 18px} .sospesa h2{font-size:20px} .sospesa p{font-weight:600;font-size:20px;margin-top:4px} .sospesa.tocca{background:var(--luce);color:var(--fondente)}
+  .sospesa p{display:flex;justify-content:space-between;gap:12px} .sospesa p span+span{font-weight:500}
+  .chi{display:flex;gap:10px;justify-self:start;background:var(--fondente);border-radius:99px;padding:8px 16px} .chi span{width:40px} .spento{opacity:.42;filter:grayscale(.75)}
+  .filtri{display:flex;gap:10px;overflow-x:auto;margin:22px -18px 10px;padding:4px 18px;scrollbar-width:none}
+  .filtri button{flex:none;display:flex;align-items:center;gap:9px;min-height:54px;padding:8px 18px;border-radius:99px;background:#1b0b0899;font-weight:600} .filtri [aria-pressed=true]{background:var(--panna);color:var(--fondente)}
+  .primo{display:grid;justify-items:center;text-align:center;padding:10px 0 20px} .primo .torta{width:min(300px,80%)}
+  .primo h2{font-size:clamp(26px,7.6vw,36px);font-weight:800;margin-top:6px} .primo .numero{font-size:clamp(64px,20vw,92px);color:var(--luce);line-height:1.1}
+  .elenco{list-style:none;padding:0;display:grid;gap:12px}
+  .elenco a{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;min-height:82px;padding:12px 18px;border-radius:24px;background:var(--cacao)}
+  .elenco h2{font-size:18px;font-weight:600} .elenco .numero{font-size:28px;color:var(--luce)} .elenco .pos{color:var(--panna);min-width:30px}
+  .vuoto{text-align:center} .vuoto .torta{width:min(260px,70%);margin:-90px auto 12px}
+  /* giurati */
+  .giurati{display:grid;grid-template-columns:1fr 1fr;gap:14px;list-style:none;padding:0}
+  .giurati>li{display:grid} .giurato{display:grid;justify-items:center;align-content:center;gap:8px;min-height:148px;width:100%;padding:14px 10px;border-radius:28px;background:var(--cacao);font:700 19px/1.1 var(--titolo);overflow-wrap:anywhere;text-align:center} .giurato .dolce{width:82px}
+  .giurato.fatto{background:#5d8f2f} .giurato.fatto small{display:flex;align-items:center;gap:6px} .giurato small{font:600 18px/1 var(--testo)} .giurato small .icona{width:22px;height:22px}
+  .giurati>li:nth-child(5){grid-column:1/-1}
   /* moduli */
-  label.campo{display:grid;gap:6px;font-weight:600} label.campo span{font-weight:400;color:var(--tenue)}
-  input[type=text],input[type=date]{width:100%;min-height:54px;padding:12px 16px;border:2px solid var(--inchiostro);border-radius:16px;background:var(--foglio)}
-  input::placeholder{color:#75505bb8}
-  .giuria{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:8px 0 12px}
-  .giuria li{background:var(--foglio);border-radius:99px;padding:8px 16px;font-weight:600}
-  .giuria li.fatto{background:var(--posto)} .giuria li.ora{background:var(--inchiostro);color:var(--foglio)}
-  /* passa il telefono */
-  .passa{min-height:62dvh;display:grid;align-content:center;justify-items:center;text-align:center;gap:14px}
-  .passa h1{font-size:clamp(54px,17vw,84px);color:var(--lampone);overflow-wrap:anywhere}
-  .telefono{width:74px;animation:gira 1.8s ease-in-out infinite}
-  @keyframes gira{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}
-  /* voto */
-  .tortaviva{position:sticky;top:0;z-index:3;background:var(--carta);margin:0 -16px;padding:6px 16px 8px;border-bottom:2px solid var(--riga)} .tortaviva svg{height:132px;width:100%;display:block}
-  fieldset{border:0;padding:0;min-width:0}
-  legend{display:flex;align-items:baseline;gap:10px;padding:0;width:100%;margin-bottom:8px}
-  legend b{font:400 24px/1.1 var(--titolo)} legend small{font-size:15px;color:var(--tenue)}
-  .voti{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
-  .voti label{position:relative;display:grid;place-items:center;min-height:50px;border-radius:14px;background:var(--foglio);font:400 21px/1 var(--titolo);cursor:pointer;transition:transform .12s}
-  .voti input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
-  .voti label:has(:checked){background:var(--strato);color:var(--sopra);transform:scale(1.07);box-shadow:0 0 0 3px var(--inchiostro)}
-  .voti label:has(:focus-visible){outline:3px solid var(--inchiostro);outline-offset:4px}
-  /* verdetto */
-  .verdetti{list-style:none;padding:0;margin:14px 0}
-  .verdetti li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:12px 2px;border-bottom:2px solid var(--riga)}
-  .verdetti b{font-size:19px} .verdetti small{grid-column:1/-1;color:var(--tenue);overflow-wrap:anywhere} .verdetti .numero{font-size:32px}
-  .verdetti .coperto{color:#40101f66}
+  .campo{display:grid;gap:8px;font-weight:600;font-size:20px} .campo input{width:100%;min-height:66px;padding:12px 20px;border:0;border-radius:22px;background:var(--panna);color:var(--fondente);font-weight:600;font-size:21px;color-scheme:light} .campo input::placeholder{color:#8b6552}
+  .campo.grande input{font:700 22px var(--titolo);min-height:78px}
+  /* passa il telefono, attese, verdetto: una cosa sola in mezzo allo schermo */
+  .palco{min-height:calc(100dvh - 230px);display:grid;align-content:center;justify-items:center;text-align:center;gap:12px}
+  .palco>.dolce{width:min(210px,54vw)} .palco h1{font-size:clamp(36px,11.5vw,58px)} .palco p{font-size:22px} .palco .numero{font-size:clamp(110px,38vw,190px);line-height:1;color:var(--luce)}
+  .dondola{animation:dondola 1.8s ease-in-out infinite} @keyframes dondola{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
+  .panchina{display:flex;justify-content:center;gap:8px;list-style:none;padding:0} .panchina li{flex:0 1 68px;display:grid;justify-items:center;gap:4px;font:700 19px/1 var(--titolo)} .panchina .dolce{width:52px} 
   .entra{animation:entra .5s cubic-bezier(.2,1.5,.4,1)} @keyframes entra{from{transform:scale(.3);opacity:0}}
-  .esito{text-align:center} .esito>svg{width:min(300px,82%);height:auto;margin:0 auto;display:block}
-  .esito .numero{font-size:clamp(76px,24vw,112px);color:var(--lampone)}
-  svg .strato{transform-box:fill-box;transform-origin:50% 100%} .cresce .strato{animation:cade .55s cubic-bezier(.3,1.4,.5,1) backwards;animation-delay:calc(var(--n)*.16s)}
-  @keyframes cade{from{transform:translateY(-120px);opacity:0}}
-  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-  .scorri{overflow-x:auto} th,td{padding:10px 6px;border-bottom:2px solid var(--riga);text-align:center} th:first-child{text-align:left} thead th{font-size:14px;font-weight:600;color:var(--tenue)} tfoot th,tfoot td{font-weight:800;border:0}
-  .bollo{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:4px}
-  .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9} .confetti i{position:absolute;top:-20px;width:8px;height:16px;border-radius:4px;animation:scende linear forwards} @keyframes scende{to{transform:translateY(110vh) rotate(900deg)}}
-  #avviso{position:fixed;left:16px;right:16px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:10;max-width:528px;margin:0 auto;background:var(--inchiostro);color:var(--foglio);border-radius:16px;padding:14px 18px;text-align:center}
-  details{margin-top:28px;border-top:2px solid var(--riga)} summary{padding:14px 0;font-weight:600;cursor:pointer;min-height:48px} details .pila{padding-bottom:12px}
+  /* voto: una domanda per schermo, tutto a colori */
+  .voto{position:fixed;inset:0;z-index:6;background:var(--colore);color:var(--sopra);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));overflow-y:auto}
+  .voto>*{width:100%;max-width:524px;margin-inline:auto} .voto .testa{margin-bottom:0;flex:none} .voto .tondo{background:#0002} .voto .testa .dolce{width:56px}
+  .passi{display:flex;gap:8px;flex:1;max-width:170px} .passi i{flex:1;height:10px;border-radius:9px;background:currentColor;opacity:.28} .passi i.si{opacity:1}
+  .domanda{flex:1;display:grid;align-content:center;justify-items:center;text-align:center;gap:4px;padding:8px 0;min-height:210px} .domanda>.icona{width:clamp(52px,10dvh,84px);height:clamp(52px,10dvh,84px)}
+  .domanda h1{font-size:clamp(38px,12vw,60px);font-weight:900} .domanda p{font-size:21px;font-weight:600} .domanda .numero{font-size:clamp(76px,19dvh,170px);line-height:1.05;font-weight:900}
+  .tasti{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;flex:none} .tasti button{min-height:clamp(62px,10.5dvh,86px);border-radius:20px;background:var(--panna);color:var(--fondente);font:800 25px/1 var(--titolo);padding:0;transition:transform .1s} .tasti [aria-pressed=true]{background:var(--fondente);color:var(--panna)}
+  .voci{display:grid;gap:12px} .voce{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;width:100%;min-height:72px;padding:8px 20px;border-radius:22px;background:var(--colore);color:var(--sopra);text-align:left;font:700 20px/1.1 var(--titolo)} .voce .numero{font-size:32px} .voce .icona{width:32px;height:32px}
+  /* scheda */
+  .esito{display:grid;justify-items:center;text-align:center;gap:6px;margin-bottom:22px} .esito .torta{width:min(330px,88%)} .esito .numero{font-size:clamp(80px,26vw,124px);line-height:1.08;color:var(--luce)} .esito p{font-size:21px}
+  .pagelle{list-style:none;padding:0;display:grid;gap:12px;margin-top:22px} .pagelle button{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:14px;width:100%;min-height:90px;padding:12px 18px 12px 14px;border-radius:24px;background:var(--cacao);text-align:left} .pagelle .numero{font-size:28px;color:var(--luce)} .pagelle p{font-size:18px;overflow-wrap:anywhere}
+  svg .strato{transform-box:fill-box;transform-origin:50% 100%} .cresce .strato{animation:cade .55s cubic-bezier(.3,1.4,.5,1) backwards;animation-delay:calc(var(--n)*.22s)} @keyframes cade{from{transform:translateY(-150px);opacity:0}}
+  .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9} .confetti i{position:absolute;top:-20px;width:10px;height:20px;border-radius:5px;animation:scende linear forwards} @keyframes scende{to{transform:translateY(110vh) rotate(900deg)}}
+  #avviso{position:fixed;left:18px;right:18px;top:calc(12px + env(safe-area-inset-top));z-index:12;max-width:524px;margin:0 auto;background:var(--panna);color:var(--fondente);border-radius:20px;padding:16px 20px;text-align:center;font-weight:600}
+  dialog{margin:auto auto 0;width:100%;max-width:560px;border:0;border-radius:32px 32px 0 0;background:var(--cacao);color:var(--panna);padding:28px 18px calc(22px + env(safe-area-inset-bottom));text-align:center} dialog::backdrop{background:#0d0503cc}
+  dialog[open]{animation:sale .25s ease-out} @keyframes sale{from{transform:translateY(60%)}} dialog>.dolce{width:96px;margin:0 auto} .pericolo{background:#d81e4a}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -102,12 +94,13 @@
 // 4 Pasticcerie: ognuno vota in segreto dal suo telefono (o ci si passa lo stesso), poi il verdetto e la classifica.
 // I dati stanno nel database della famiglia (rete.js); qui nel telefono restano solo codice, chi sei e verdetti già visti.
 import { collega } from "./rete.js";
+import { dolce, icona, torta } from "./disegni.js";
 const GIURIA = ["Chiara", "Rems", "Eleonora", "Nicolò"];
 const VOCI = [
-  { id: "dolci", nome: "Dolci", domanda: "Cosa hai mangiato", colore: "var(--dolci)", sopra: "#fff" },
-  { id: "posto", nome: "Posto", domanda: "La zona, com'è arrivarci", colore: "var(--posto)", sopra: "var(--inchiostro)" },
-  { id: "servizio", nome: "Servizio", domanda: "Gentilezza e velocità", colore: "var(--servizio)", sopra: "var(--inchiostro)" },
-  { id: "locale", nome: "Locale", domanda: "Arredo, pulizia, atmosfera", colore: "var(--locale)", sopra: "#fff" }];
+  { id: "dolci", nome: "Dolci", domanda: "Quanto erano buoni?", colore: "#ff5c86", fondo: "#a8234a", sopra: "#1b0b08" },
+  { id: "posto", nome: "Posto", domanda: "Ti piace la zona?", colore: "#a5d65a", fondo: "#56802a", sopra: "#1b0b08" },
+  { id: "servizio", nome: "Servizio", domanda: "Gentili e veloci?", colore: "#ffc145", fondo: "#b06f10", sopra: "#1b0b08" },
+  { id: "locale", nome: "Locale", domanda: "Bello e pulito?", colore: "#b39bff", fondo: "#6146bd", sopra: "#1b0b08" }];
 
 // ---------- dati ----------
 const ricorda = (k, v) => { try { v === undefined ? localStorage.removeItem("pasticcerie." + k) : localStorage.setItem("pasticcerie." + k, JSON.stringify(v)); } catch {} };
@@ -152,54 +145,64 @@ const oggi = () => { const d = new Date(); return new Date(d - d.getTimezoneOffs
 const vai = (dove, sostituisci) => sostituisci ? location.replace(dove) : location.hash = dove;
 let spegni;
 function avvisa(testo) { const a = document.getElementById("avviso"); a.textContent = testo; a.hidden = false; clearTimeout(spegni); spegni = setTimeout(() => a.hidden = true, 3500); }
-// La torta: quattro strati, larghi quanto il voto. Gli strati senza voto sono solo tratteggiati
-function torta(voti, { cresce = false, ciliegina = false, etichetta = "" } = {}) {
-  const alto = 30, base = 172;
-  const strati = [...VOCI].reverse().map((v, i) => {                // il primo voto (dolci) sta in cima
-    const n = voti?.[v.id], largo = n ? 56 + n * 16.4 : 130, y = base - (i + 1) * alto, x = 130 - largo / 2;
-    if (!n) return `<rect x="${x}" y="${y + 2}" width="${largo}" height="${alto - 4}" rx="9" fill="none" stroke="#40101f55" stroke-width="2" stroke-dasharray="6 6"/>`;
-    return `<g class="strato" style="--n:${i}"><rect x="${x}" y="${y}" width="${largo}" height="${alto}" rx="9" fill="${v.colore}"/><path d="M${x + 9} ${y + 1.5}H${x + largo - 9}" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/></g>`;
-  }).join("");
-  const su = base - 4 * alto;
-  return `<svg viewBox="0 0 260 206" class="${cresce ? "cresce" : ""}" ${etichetta ? `role="img" aria-label="${pulito(etichetta)}"` : 'aria-hidden="true"'}>
-    ${strati}${ciliegina ? `<g class="strato" style="--n:5"><path d="M130 ${su - 16}q4-22 20-26" fill="none" stroke="#5c7d2c" stroke-width="4" stroke-linecap="round"/><circle cx="130" cy="${su - 10}" r="13" fill="#d0103a"/><circle cx="125" cy="${su - 15}" r="3.5" fill="#fff" opacity=".8"/></g>` : ""}
-    <path d="M14 ${base}H246q-3 10-16 10H30q-13 0-16-10Z" fill="#40101f"/><path d="M112 ${base + 10}h36l8 20h-52Z" fill="#40101f"/></svg>`;
-}
+const dove = p => [p.zona, giorno(p.data)].filter(Boolean).map(pulito).join(", ");
 const mediePerVoce = p => Object.fromEntries(VOCI.map(v => [v.id, votoDi(p, v.id)]));
 const descriviTorta = p => VOCI.map(v => `${v.nome} ${scrivi(votoDi(p, v.id))}`).join(", ");
-const dove = p => [p.zona, giorno(p.data)].filter(Boolean).map(pulito).join(", ");
+// "Oggi", "Ieri", "3 giorni fa": per ricordarsi quale visita si sta votando
+function quando(p) {
+  const g = Math.round((new Date(oggi() + "T12:00") - new Date(p.data + "T12:00")) / 864e5);
+  return g <= 0 ? "Oggi" : g === 1 ? "Ieri" : g < 7 ? g + " giorni fa" : giorno(p.data);
+}
+// Le visite ancora da votare: prima quelle che aspettano me, poi i verdetti pronti, poi chi aspetta gli altri
+const toccaA = (p, chi) => p.giuria.includes(chi) && !p.voti[chi];
+const daVotare = () => pasticcerie.filter(p => !completa(p) || !vista_(p)).map(p => ({ p, ordine: toccaA(p, io) ? 0 : completa(p) ? 1 : 2 })).sort((a, b) => a.ordine - b.ordine || a.p.data.localeCompare(b.p.data) || (a.p.creata ?? 0) - (b.p.creata ?? 0));
+const tinta = v => `style="--colore:${v.colore};--sopra:${v.sopra}"`;
+const indietro = (dove, extra = "") => `<div class="testa"><a class="tondo" href="${dove}" aria-label="Indietro">${icona("indietro")}</a>${extra}</div>`;
+const coloraBarra = c => document.querySelector("meta[name=theme-color]").content = c ?? "#2b130d";
+// Il pannello che sale dal basso
+function pannello(html) {
+  const d = document.createElement("dialog"); d.innerHTML = html; document.body.append(d);
+  d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d || e.target.closest("[data-chiudi]")) d.close(); };
+  d.showModal(); return d;
+}
 
 // ---------- schermate ----------
 let filtro = "", occupato = false;                  // occupato: si sta scrivendo o svelando, gli aggiornamenti non ridisegnano
+const insegna = `<div class="insegna"><div class="fila">${GIURIA.map(dolce).join("")}</div><h1>4 Pasticcerie</h1></div>`;
 function casa() {
-  const lista = classifica(filtro), sospese = pasticcerie.filter(p => !completa(p) || !vista_(p));
+  const lista = classifica(filtro), sospese = daVotare();
   vista.innerHTML = `
-    <div class="testa"><a class="testo" href="../app.html">← App</a></div>
-    <h1>4 Pasticcerie</h1>
-    ${navigator.onLine ? "" : '<p class="tenue" style="margin-top:8px">Senza rete: i voti partono appena torna.</p>'}
-    <div style="height:16px"></div>
-    ${sospese.map(p => `<a class="sospesa" href="#/${completa(p) ? "verdetto" : "vota"}/${p.id}"><span>${pulito(p.nome)}: ${completa(p) ? "il verdetto è pronto" : !p.voti[io] && p.giuria.includes(io) ? "tocca a te votare" : "manca " + pulito(mancano(p).join(", "))}</span><span aria-hidden="true">→</span></a>`).join("")}
+    <div class="testa"><a class="tondo" href="../app.html" aria-label="Torna alle app">${icona("indietro")}</a><button class="tondo" id="telefoni" aria-label="Telefoni della famiglia">${icona("telefoni")}</button></div>
+    ${insegna}
+    ${navigator.onLine ? "" : '<p class="tenue" style="text-align:center;margin-bottom:16px">Senza rete: i voti partono appena torna.</p>'}
+    ${sospese.length ? `<h2 class="titoletto">Da votare</h2><ul class="attese">${sospese.map(({ p, ordine }) => `<li><a class="sospesa ${ordine < 2 ? "tocca" : ""}" href="#/${completa(p) ? "verdetto" : "vota"}/${p.id}">
+      <div><h2>${pulito(p.nome)}</h2><p><span>${ordine === 0 ? "Tocca a te!" : ordine === 1 ? "Verdetto pronto!" : "Mancano gli altri"}</span><span>${quando(p)}</span></p></div>
+      <div class="chi" role="img" aria-label="${ordine === 1 ? "Hanno votato tutti" : "Mancano " + pulito(mancano(p).join(", "))}">${p.giuria.map(g => `<span class="${p.voti[g] ? "" : "spento"}">${dolce(g)}</span>`).join("")}</div></a></li>`).join("")}</ul>` : ""}
     ${lista.length ? `
-      <div class="filtri" role="group" aria-label="Classifica per">${[["", "Generale"], ...VOCI.map(v => [v.id, v.nome])].map(([id, n]) => `<button data-filtro="${id}" aria-pressed="${filtro === id}">${n}</button>`).join("")}</div>
-      <a class="primo" href="#/scheda/${lista[0].p.id}">${torta(mediePerVoce(lista[0].p), { ciliegina: true, etichetta: descriviTorta(lista[0].p) })}
-        <h2>${pulito(lista[0].p.nome)}</h2><p class="tenue" style="margin:4px auto 0">${dove(lista[0].p)}</p><div class="numero">${scrivi(lista[0].voto)}</div></a>
-      <ol class="elenco">${lista.slice(1).map(r => `<li><a href="#/scheda/${r.p.id}"><span class="numero pos">${r.pos}</span>${torta(mediePerVoce(r.p))}<span><b>${pulito(r.p.nome)}</b><small>${dove(r.p)}</small></span><span class="numero">${scrivi(r.voto)}</span></a></li>`).join("")}</ol>`
-    : sospese.length ? "" : `<div class="vuoto">${torta(null)}<h2>La classifica è ancora vuota</h2><p>Quando siete seduti al tavolo aggiungi la pasticceria: gli altri la vedono subito sul loro telefono.</p></div>`}
-    <details><summary>Telefoni della famiglia</summary><div class="pila"><p class="tenue">Questo è il telefono di <b>${pulito(io)}</b>. Per collegarne un altro manda il link: chi lo ha può vedere e votare, quindi solo a voi.</p>
-      <button class="secondario" id="invita">Manda il link</button><button class="secondario" id="cambia">Non sono ${pulito(io)}</button></div></details>
+      ${sospese.length ? '<h2 class="titoletto" style="margin-top:34px">Classifica</h2>' : ""}
+      ${lista.length > 1 ? `<div class="filtri" role="group" aria-label="Classifica per">${[{ id: "", nome: "Tutto" }, ...VOCI].map(v => `<button data-filtro="${v.id}" aria-pressed="${filtro === v.id}">${icona(v.id || "tutto")}${v.nome}</button>`).join("")}</div>` : ""}
+      <a class="primo" href="#/scheda/${lista[0].p.id}">${torta(VOCI, mediePerVoce(lista[0].p), { ciliegina: true, etichetta: descriviTorta(lista[0].p) })}
+        <h2>${pulito(lista[0].p.nome)}</h2><div class="numero">${scrivi(lista[0].voto)}</div></a>
+      <ol class="elenco">${lista.slice(1).map(r => `<li><a href="#/scheda/${r.p.id}"><span class="numero pos">${r.pos}</span><h2>${pulito(r.p.nome)}</h2><span class="numero">${scrivi(r.voto)}</span></a></li>`).join("")}</ol>`
+    : sospese.length ? "" : `<div class="vuoto">${torta(VOCI)}<h2>Chi sarà la prima?</h2></div>`}
     <div class="fondo"><a class="primario" href="#/nuova">Nuova pasticceria</a></div>`;
-  vista.querySelectorAll("[data-filtro]").forEach(b => b.onclick = () => { filtro = b.dataset.filtro; const x = b.parentNode.scrollLeft; casa(); const f = vista.querySelector(".filtri"); f.scrollLeft = x; f.querySelector("[aria-pressed=true]").focus({ preventScroll: true }); });
-  vista.querySelector("#invita").onclick = invita;
-  vista.querySelector("#cambia").onclick = () => chiSei();
+  vista.querySelectorAll("[data-filtro]").forEach(b => b.onclick = () => { filtro = b.dataset.filtro; const x = b.parentNode.scrollLeft; casa(); const f = vista.querySelector(".filtri"); f.scrollLeft = x; const scelto = f.querySelector("[aria-pressed=true]"); scelto.focus({ preventScroll: true }); scelto.scrollIntoView({ inline: "center", block: "nearest" }); });
+  vista.querySelector("#telefoni").onclick = () => {
+    const d = pannello(`${dolce(io)}<h2 style="margin:10px 0 8px">Ciao ${pulito(io)}!</h2><p class="tenue" style="margin-bottom:20px">Chi ha il link può vedere e votare: tenetelo tra voi.</p>
+      <div class="pila"><button class="primario" id="invita">Invita un telefono</button><button class="secondario" id="cambia" data-chiudi>Non sono ${pulito(io)}</button></div>`);
+    d.querySelector("#invita").onclick = invita;
+    d.querySelector("#cambia").onclick = () => chiSei();
+  };
 }
 async function invita() {
   const url = location.origin + location.pathname + "#/entra/" + codice;
+  document.querySelector("dialog")?.close();
   try { if (navigator.share) return await navigator.share({ title: "4 Pasticcerie", text: "Entra nella giuria di 4 Pasticcerie:", url }); await navigator.clipboard.writeText(url); avvisa("Link copiato."); }
   catch (e) { if (e.name !== "AbortError") avvisa("Non riesco a condividere il link da questo browser."); }
 }
 function entra() {
-  vista.innerHTML = `<div class="testa"><a class="testo" href="../app.html">← App</a></div><h1>4 Pasticcerie</h1>
-    <form class="pila" style="margin-top:22px"><p>Per entrare serve il link della famiglia. Aprilo, oppure incollalo qui: basta una volta sola.</p>
+  vista.innerHTML = `${indietro("../app.html")}${insegna}
+    <form class="pila"><p style="text-align:center">Apri il link della famiglia, oppure incollalo qui.</p>
       <label class="campo">Link della famiglia<input type="text" name="link" autocomplete="off" autocapitalize="none" required></label>
       <div class="fondo"><button class="primario">Entra</button></div></form>`;
   vista.querySelector("form").onsubmit = e => { e.preventDefault(); const k = e.target.link.value.trim().split("/").pop(); CODICE.test(k) ? usaCodice(k) : avvisa("Questo link non è completo. Copialo tutto."); };
@@ -210,12 +213,13 @@ function usaCodice(k) {
 }
 function chiSei() {
   occupato = false;
-  vista.innerHTML = `<div class="testa"></div><h1>Di chi è questo telefono?</h1><p style="margin:12px 0 22px">Così sappiamo chi vota da qui. Se serve potete comunque passarvelo.</p>
-    <div class="pila">${GIURIA.map(g => `<button class="secondario" style="min-height:62px;font-size:20px" data-chi="${g}">${g}</button>`).join("")}</div>`;
+  vista.innerHTML = `<h1 style="margin:34px 0 26px;text-align:center">Chi sei?</h1>
+    <ul class="giurati">${GIURIA.map(g => `<li><button class="giurato" style="min-height:180px" data-chi="${g}">${dolce(g)}${g}</button></li>`).join("")}</ul>`;
   vista.querySelectorAll("[data-chi]").forEach(b => b.onclick = () => { io = b.dataset.chi; ricorda("io", io); naviga(); });
 }
 function attesa() {
-  vista.innerHTML = `<div class="testa"><a class="testo" href="../app.html">← App</a></div><div class="passa">${torta(null)}${guasto ? `<h2>${guasto}</h2><button class="secondario" id="riprova">Riprova</button><button class="testo" id="altro">Usa un altro link</button>` : "<p>Apro la classifica…</p>"}</div>`;
+  vista.innerHTML = `${indietro("../app.html")}<div class="palco">${dolce("Nicolò").replace('class="dolce"', 'class="dolce dondola"')}${guasto ? `<h2>${guasto}</h2>` : "<p>Un attimo…</p>"}</div>
+    ${guasto ? `<div class="pila"><button class="primario" id="riprova">Riprova</button><button class="secondario" id="altro">Usa un altro link</button></div>` : ""}`;
   if (!guasto) return;
   vista.querySelector("#riprova").onclick = () => location.reload();
   vista.querySelector("#altro").onclick = () => { ricorda("codice"); codice = ""; guasto = ""; naviga(); };
@@ -223,17 +227,17 @@ function attesa() {
 
 function nuova() {
   occupato = true;
-  vista.innerHTML = `
-    <div class="testa"><a class="testo" href="#/">← Classifica</a></div>
-    <h1>Nuova pasticceria</h1>
-    <form class="pila" style="margin-top:20px;gap:20px">
-      <label class="campo">Nome<input type="text" name="nome" required maxlength="60" autocomplete="off" placeholder="Pasticceria…"></label>
-      <label class="campo"><div>Dove si trova <span>(se vuoi)</span></div><input type="text" name="zona" maxlength="60" autocomplete="off" placeholder="Città o via"></label>
-      <label class="campo">Quando<input type="date" name="data" value="${oggi()}" max="${oggi()}" required></label>
-      <div><b>La giuria</b><ul class="giuria">${GIURIA.map(g => `<li>${g}</li>`).join("")}</ul>
-        <label class="campo"><div>Quinto giurato <span>(se c'è)</span></div><input type="text" name="quinto" maxlength="20" autocomplete="off" placeholder="Il suo nome"></label></div>
-      <div class="fondo"><button class="primario">Si vota!</button></div>
+  vista.innerHTML = `${indietro("#/")}
+    <h1 style="margin-bottom:24px">Dove siete stati?</h1>
+    <form class="pila" style="gap:22px;padding-bottom:84px">
+      <label class="campo grande">Pasticceria<input type="text" name="nome" required maxlength="60" autocomplete="off" autocapitalize="words" placeholder="Nome"></label>
+      <label class="campo">Città<input type="text" name="zona" maxlength="60" autocomplete="off" autocapitalize="words" placeholder="Facoltativa"></label>
+      <label class="campo">Giorno<input type="date" name="data" value="${oggi()}" max="${oggi()}" required></label>
+      <button type="button" class="secondario" id="piu">Siamo in cinque</button>
+      <label class="campo" hidden>Quinto giurato<input type="text" name="quinto" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Il suo nome"></label>
+      <div class="fondo"><div class="pila" style="gap:10px"><button class="primario">Votiamo adesso</button><button class="secondario" name="dopo" value="1">Votiamo dopo</button></div></div>
     </form>`;
+  vista.querySelector("#piu").onclick = e => { e.target.hidden = true; const c = e.target.nextElementSibling; c.hidden = false; c.querySelector("input").focus(); };
   vista.querySelector("form").onsubmit = e => {
     e.preventDefault();
     const f = new FormData(e.target), t = k => f.get(k).trim().replace(/\s+/g, " "), quinto = t("quinto");
@@ -244,69 +248,96 @@ function nuova() {
     e.target.onsubmit = x => x.preventDefault();      // un doppio tocco non ne crea due
     pasticcerie = [...pasticcerie, { id, ...dati }];
     spedisci(rete.crea(id, dati));
-    vai("#/vota/" + id, true);
+    if (!e.submitter?.name) return vai("#/vota/" + id, true);
+    vai("#/", true); avvisa("Salvata tra quelle da votare.");
   };
 }
 
+const tastoElimina = `<button class="tondo" id="elimina" aria-label="Elimina questa pasticceria">${icona("cestino")}</button>`;
 function vota(p) {
   if (completa(p)) return vai((vista_(p) ? "#/scheda/" : "#/verdetto/") + p.id, true);
-  const tocca = mancano(p), mio = tocca.includes(io), altri = tocca.filter(g => g !== io);
-  vista.innerHTML = `
-    <div class="testa"><a class="testo" href="#/">← Classifica</a></div>
-    <h1 style="overflow-wrap:anywhere">${pulito(p.nome)}</h1><p class="tenue" style="margin:6px 0 14px">${dove(p)}</p>
-    <ul class="giuria" aria-label="Giuria">${p.giuria.map(g => `<li class="${p.voti[g] ? "fatto" : ""}">${pulito(g)}${p.voti[g] ? " ✓" : ""}</li>`).join("")}</ul>
-    ${mio ? `<h2 style="margin:26px 0 6px">${pulito(io)}, tocca a te</h2><p>Il voto è segreto: si scopre solo quando hanno votato tutti.</p>` : `<h2 style="margin:26px 0 6px">${altri.length > 1 ? "Mancano ancora in " + altri.length : "Manca solo " + pulito(altri[0])}</h2><p>Appena votano tutti qui arriva il verdetto.</p>`}
-    ${altri.length ? `<details ${mio ? "" : "open"}><summary>Vota da questo telefono qualcun altro</summary><div class="pila">${altri.map(g => `<button class="secondario" data-passa="${pulito(g)}">Passa il telefono a ${pulito(g)}</button>`).join("")}</div></details>` : ""}
-    <details><summary>Creata per sbaglio?</summary><div class="pila"><button class="secondario" id="elimina" style="color:var(--lampone-scuro);border-color:currentColor">Elimina questa pasticceria</button></div></details>
-    ${mio ? `<div class="fondo"><button class="primario">Voto io</button></div>` : ""}`;
+  const tocca = mancano(p), mio = tocca.includes(io), altra = daVotare().find(x => x.ordine === 0 && x.p.id !== p.id)?.p;
+  vista.innerHTML = `${indietro("#/", tastoElimina)}
+    <h1 style="text-align:center">${pulito(p.nome)}</h1>
+    <p class="invito" style="text-align:center;margin:8px 0 20px;font-size:21px"><span class="tenue">${[quando(p), pulito(p.zona)].filter(Boolean).join(", ")}</span><br>${mio ? `${pulito(io)}, tocca a te!` : tocca.length > 1 ? `Mancano ancora in ${tocca.length}` : `Manca solo ${pulito(tocca[0])}`}</p>
+    <ul class="giurati">${p.giuria.map(g => `<li>${p.voti[g] ? `<div class="giurato fatto">${dolce(g)}${pulito(g)}<small>${icona("fatto")}Fatto</small></div>` : `<button class="giurato" data-passa="${pulito(g)}">${dolce(g)}${pulito(g)}<small class="tenue">${g === io ? "Vota" : "Vota da qui"}</small></button>`}</li>`).join("")}</ul>
+    ${mio ? `<div class="fondo"><button class="primario">Voto io</button></div>` : altra ? `<div class="fondo"><a class="primario" href="#/vota/${altra.id}">Vota ${pulito(altra.nome)}</a></div>` : ""}`;
   preparaElimina(p);
   if (mio) vista.querySelector(".fondo button").onclick = () => compilaVoto(p, io);
-  vista.querySelectorAll("[data-passa]").forEach(b => b.onclick = () => passa(p, b.dataset.passa));
+  vista.querySelectorAll("[data-passa]").forEach(b => b.onclick = () => b.dataset.passa === io ? compilaVoto(p, io) : passa(p, b.dataset.passa));
 }
 function passa(p, giurato) {
   occupato = true;
   vista.innerHTML = `
-    <div class="testa"><button class="testo" id="indietro">← Indietro</button><b style="text-align:right;overflow-wrap:anywhere">${pulito(p.nome)}</b></div>
-    <div class="passa"><svg class="telefono" viewBox="0 0 74 120" aria-hidden="true"><rect x="4" y="4" width="66" height="112" rx="14" fill="#40101f"/><rect x="11" y="16" width="52" height="82" rx="4" fill="#f8fbf1"/><path d="M22 72h30M26 60h22M30 48h14" stroke-width="10" stroke-linecap="round" stroke="#e23a68"/></svg>
-      <p>Passa il telefono a</p><h1>${pulito(giurato)}</h1><p class="tenue">Il voto è segreto: gli altri non guardano.</p></div>
-    <div class="fondo"><button class="primario">Sono ${pulito(giurato)}, voto io</button></div>`;
+    <div class="testa"><button class="tondo" id="indietro" aria-label="Indietro">${icona("indietro")}</button></div>
+    <div class="palco">${dolce(giurato).replace('class="dolce"', 'class="dolce dondola"')}<p style="margin-top:14px">Passa il telefono a</p><h1>${pulito(giurato)}</h1></div>
+    <div class="fondo"><button class="primario">Eccomi, voto io</button></div>`;
   scrollTo(0, 0);
   vista.querySelector("#indietro").onclick = () => naviga();
   vista.querySelector(".fondo button").onclick = () => compilaVoto(p, giurato);
 }
+
+// ---------- il voto: quattro schermate a colori e il riepilogo ----------
+// Ogni passo entra nella cronologia, così il tasto indietro del telefono torna alla domanda prima senza perdere i voti
+let inVoto = null, dopo = null;
 function compilaVoto(p, giurato) {
+  document.getElementById("avviso").hidden = true;
   occupato = true;
-  const voti = {};
-  vista.innerHTML = `
-    <div class="testa"><button class="testo" id="indietro">← ${pulito(giurato)}</button><span class="tenue" style="text-align:right;overflow-wrap:anywhere">${pulito(p.nome)}</span></div>
-    <div class="tortaviva">${torta(voti)}</div>
-    <form class="pila" style="gap:28px;margin-top:20px">
-      <label class="campo"><div>Che cosa hai mangiato? <span>(se vuoi)</span></div><input type="text" name="mangiato" maxlength="80" autocomplete="off" placeholder="Bignè, cannolo, brioche…"></label>
-      ${VOCI.map(v => `<fieldset style="--strato:${v.colore};--sopra:${v.sopra}"><legend><b>${v.nome}</b><small>${v.domanda}</small></legend><div class="voti">${Array.from({ length: 10 }, (_, i) => `<label><input type="radio" name="${v.id}" value="${i + 1}" aria-label="${v.nome}: ${i + 1}">${i + 1}</label>`).join("")}</div></fieldset>`).join("")}
-      <div class="fondo"><button class="primario" disabled>Mancano 4 voti</button></div>
-    </form>`;
-  scrollTo(0, 0);
-  vista.querySelector("#indietro").onclick = () => naviga();
-  const modulo = vista.querySelector("form"), conferma = modulo.querySelector(".primario");
-  modulo.onchange = e => {
-    if (e.target.type !== "radio") return;
-    voti[e.target.name] = +e.target.value;
-    vista.querySelector(".tortaviva").innerHTML = torta(voti);
-    const quanti = VOCI.filter(v => !voti[v.id]).length;
-    conferma.disabled = quanti > 0;
-    conferma.textContent = quanti === 0 ? "Conferma il voto" : quanti === 1 ? "Manca 1 voto" : `Mancano ${quanti} voti`;
-  };
-  modulo.onsubmit = e => {
-    e.preventDefault();
-    if (conferma.disabled) return;
-    if (!rete) return avvisa("Mi sto ancora collegando, riprova tra un attimo.");
-    const voto = { ...voti, mangiato: modulo.mangiato.value.trim() }, ora = trova(p.id);
-    if (!ora) { avvisa("Questa pasticceria è stata eliminata."); return vai("#/", true); }
-    ora.voti = { ...ora.voti, [giurato]: voto };
-    spedisci(rete.vota(p.id, giurato, voto));
-    location.hash === "#/vota/" + p.id ? naviga() : vai("#/vota/" + p.id, true);
-  };
+  const voti = {}, livello = () => history.state?.livello ?? 0;
+  let mangiato = p.voti[giurato]?.mangiato ?? "", fermo = false;
+  const avanti = passo => { history.pushState({ passo, livello: livello() + 1 }, ""); mostra(passo); };
+  const testa = passo => `<div class="testa"><button class="tondo" id="indietro" aria-label="Indietro">${icona("indietro")}</button><div class="passi" role="img" aria-label="Passo ${passo + 1} di 5">${[...VOCI, 0].map((_, i) => `<i class="${i <= passo ? "si" : ""}"></i>`).join("")}</div>${dolce(giurato).replace("<svg", '<svg style="width:56px"')}</div>`;
+  function mostra(passo) {
+    fermo = false;
+    const v = VOCI[passo];
+    if (!v) return riepilogo();
+    coloraBarra(v.colore);
+    vista.innerHTML = `<section class="voto" ${tinta(v)}>${testa(passo)}
+      <div class="domanda">${icona(v.id)}<h1>${v.nome}</h1><p>${v.domanda}</p><div class="numero" aria-live="polite">${voti[v.id] ?? "?"}</div></div>
+      <div class="tasti" role="group" aria-label="Voto da 1 a 10">${Array.from({ length: 10 }, (_, i) => `<button data-voto="${i + 1}" aria-pressed="${voti[v.id] === i + 1}">${i + 1}</button>`).join("")}</div></section>`;
+    vista.querySelector("#indietro").onclick = () => history.back();
+    vista.querySelectorAll("[data-voto]").forEach(b => b.onclick = () => {
+      if (fermo) return;
+      fermo = true; voti[v.id] = +b.dataset.voto;
+      navigator.vibrate?.(15);
+      vista.querySelector("[aria-pressed=true]")?.setAttribute("aria-pressed", false); b.setAttribute("aria-pressed", true);
+      const n = vista.querySelector(".domanda .numero"); n.textContent = b.dataset.voto; n.classList.add("entra");
+      const qui = history.state?.livello;
+      setTimeout(() => { if (inVoto === mostra && fermo && history.state?.livello === qui) avanti(VOCI.every(c => voti[c.id]) ? 4 : passo + 1); }, 650);
+    });
+  }
+  function riepilogo() {
+    coloraBarra();
+    vista.innerHTML = `${testa(4)}<h1 style="margin:6px 0 20px">${pulito(giurato)}, confermi?</h1>
+      <form class="pila"><div class="voci">${VOCI.map((v, i) => `<button type="button" class="voce" ${tinta(v)} data-cambia="${i}" aria-label="${v.nome}: ${voti[v.id]}. Tocca per cambiare">${icona(v.id)}<span>${v.nome}</span><span class="numero">${voti[v.id]}</span></button>`).join("")}</div>
+      <label class="campo" style="margin-top:8px">Cosa hai mangiato?<input type="text" name="mangiato" maxlength="80" autocomplete="off" placeholder="Facoltativo"></label>
+      <div class="fondo"><button class="primario">Conferma il voto</button></div></form>`;
+    scrollTo(0, 0);
+    const modulo = vista.querySelector("form");
+    modulo.mangiato.value = mangiato; modulo.mangiato.oninput = () => mangiato = modulo.mangiato.value;
+    vista.querySelector("#indietro").onclick = () => history.back();
+    vista.querySelectorAll("[data-cambia]").forEach(b => b.onclick = () => avanti(+b.dataset.cambia));
+    modulo.onsubmit = e => {
+      e.preventDefault();
+      if (fermo) return;
+      if (!rete) return avvisa("Mi sto ancora collegando, riprova tra un attimo.");
+      fermo = true;
+      const voto = { ...voti, mangiato: mangiato.trim() }, ora = trova(p.id);
+      if (ora) { ora.voti = { ...ora.voti, [giurato]: voto }; spedisci(rete.vota(p.id, giurato, voto)); }
+      inVoto = null;
+      dopo = () => { if (!ora) { avvisa("Questa pasticceria è stata eliminata."); return vai("#/", true); } location.hash === "#/vota/" + p.id ? naviga() : vai("#/vota/" + p.id, true); };
+      history.go(-livello());                          // si tolgono i passi del voto dalla cronologia
+    };
+  }
+  inVoto = mostra;
+  avanti(0);
 }
+addEventListener("popstate", () => {
+  if (dopo) { const f = dopo; dopo = null; return f(); }
+  if (!inVoto) return;
+  const passo = history.state?.passo;
+  passo === undefined ? naviga() : inVoto(passo);
+});
 
 function verdetto(p) {
   if (!completa(p)) return vai("#/vota/" + p.id, true);
@@ -314,77 +345,80 @@ function verdetto(p) {
   occupato = true;
   let svelati = 0;
   const mostra = () => {
-    const prossimo = p.giuria[svelati];
-    vista.innerHTML = `
-      <div class="testa"><a class="testo" href="#/">← Classifica</a></div>
-      <p class="tenue">Il verdetto per</p><h1 style="overflow-wrap:anywhere">${pulito(p.nome)}</h1>
-      <ul class="verdetti">${p.giuria.map((g, i) => `<li><b>${pulito(g)}</b><span class="numero ${i < svelati ? (i === svelati - 1 ? "entra" : "") : "coperto"}">${i < svelati ? scrivi(daGiurato(p.voti[g])) : "?"}</span>${i < svelati && p.voti[g].mangiato ? `<small>${pulito(p.voti[g].mangiato)}</small>` : ""}</li>`).join("")}</ul>
-      <div class="fondo"><button class="primario">${prossimo ? "Scopri il voto di " + pulito(prossimo) : "Scopri il risultato finale"}</button></div>`;
+    const ora = p.giuria[svelati - 1], prossimo = p.giuria[svelati];
+    vista.innerHTML = `${indietro("#/")}
+      <div class="palco" style="min-height:calc(100dvh - 320px)">${ora ? `${dolce(ora).replace("<svg", '<svg style="width:min(130px,32vw)"')}<h2 style="font-size:28px">${pulito(ora)}</h2><div class="numero entra">${scrivi(daGiurato(p.voti[ora]))}</div>${p.voti[ora].mangiato ? `<p>${pulito(p.voti[ora].mangiato)}</p>` : ""}` : `<p>Il verdetto per</p><h1>${pulito(p.nome)}</h1>`}</div>
+      <ul class="panchina" aria-label="Voti dei giurati">${p.giuria.map((g, i) => `<li class="${i < svelati ? "" : "spento"}" aria-label="${pulito(g)}">${dolce(g)}<span>${i < svelati ? scrivi(daGiurato(p.voti[g])) : "?"}</span></li>`).join("")}</ul>
+      <div class="fondo"><button class="primario">${prossimo ? "Scopri " + pulito(prossimo) : "E il totale è…"}</button></div>`;
     vista.querySelector(".fondo button").onclick = () => { if (prossimo) { svelati++; mostra(); } else finale(); };
   };
   function finale() {
     segnaVista(p);
     const lista = classifica(""), riga = lista.find(r => r.p.id === p.id), pari = lista.filter(r => r.pos === riga.pos).length > 1;
-    const frase = lista.length === 1 ? "È la prima in classifica. Adesso tocca alle altre batterla!" : riga.pos === 1 ? (pari ? "Primo posto a pari merito!" : "Primo posto! La classifica si ribalta.") : `${pari ? "A pari merito, è" : "È"} al ${riga.pos}º posto su ${lista.length}.`;
-    vista.innerHTML = `<div class="testa"></div><div class="esito">${torta(mediePerVoce(p), { cresce: true, ciliegina: riga.pos === 1, etichetta: descriviTorta(p) })}<h2 style="margin-top:8px;overflow-wrap:anywhere">${pulito(p.nome)}</h2><div class="numero entra">${scrivi(riga.voto)}</div><p style="margin:6px auto 0;font-weight:600">${frase}</p></div>
-      <div class="fondo"><a class="primario" href="#/">Vai alla classifica</a></div>`;
+    const frase = lista.length === 1 ? "La prima da battere!" : riga.pos === 1 ? (pari ? "Primo posto a pari merito!" : "Primo posto!") : `${pari ? "A pari merito, " : ""}${riga.pos}º posto su ${lista.length}`;
+    vista.innerHTML = `<div class="testa"></div><div class="esito">${torta(VOCI, mediePerVoce(p), { cresce: true, ciliegina: riga.pos === 1, etichetta: descriviTorta(p) })}<h1>${pulito(p.nome)}</h1><div class="numero entra" style="animation-delay:1.1s;animation-fill-mode:backwards">${scrivi(riga.voto)}</div><h2>${frase}</h2></div>
+      <div class="fondo"><a class="primario" href="#/">Classifica</a></div>`;
     scrollTo(0, 0);
-    if (riga.pos === 1) coriandoli();
+    if (riga.pos === 1) setTimeout(coriandoli, 1100);
   }
   mostra();
 }
 function coriandoli() {
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   const c = document.createElement("div"); c.className = "confetti";
-  for (let i = 0; i < 60; i++) { const s = document.createElement("i"); s.style.cssText = `left:${Math.random() * 100}%;background:${VOCI[i % 4].colore};animation-duration:${1.8 + Math.random() * 1.8}s;animation-delay:${Math.random() * .8}s`; c.append(s); }
+  for (let i = 0; i < 70; i++) { const s = document.createElement("i"); s.style.cssText = `left:${Math.random() * 100}%;background:${VOCI[i % 4].colore};animation-duration:${1.8 + Math.random() * 1.8}s;animation-delay:${Math.random() * .8}s`; c.append(s); }
   document.body.append(c); setTimeout(() => c.remove(), 4800);
 }
 
 function scheda(p) {
   if (!completa(p) || !vista_(p)) return vai("#/verdetto/" + p.id, true);
   const riga = classifica("").find(r => r.p.id === p.id);
-  vista.innerHTML = `
-    <div class="testa"><a class="testo" href="#/">← Classifica</a><b>${riga.pos}º posto</b></div>
-    <div class="esito">${torta(mediePerVoce(p), { ciliegina: riga.pos === 1, etichetta: descriviTorta(p) })}<h1 style="font-size:clamp(32px,9vw,44px);overflow-wrap:anywhere;margin-top:8px">${pulito(p.nome)}</h1><p class="tenue" style="margin:6px auto 0">${dove(p)}</p><div class="numero" style="font-size:72px">${scrivi(riga.voto)}</div></div>
-    <div class="scorri"><table><thead><tr><th scope="col"><span hidden>Giurato</span></th>${VOCI.map(v => `<th scope="col"><span class="bollo" style="background:${v.colore}"></span>${v.nome}</th>`).join("")}</tr></thead>
-      <tbody>${p.giuria.map(g => `<tr><th scope="row">${pulito(g)}</th>${VOCI.map(v => `<td>${p.voti[g][v.id]}</td>`).join("")}</tr>`).join("")}</tbody>
-      <tfoot><tr><th scope="row">Media</th>${VOCI.map(v => `<td>${scrivi(votoDi(p, v.id))}</td>`).join("")}</tr></tfoot></table></div>
-    ${p.giuria.some(g => p.voti[g].mangiato) ? `<h2 style="margin:26px 0 4px">Cosa abbiamo mangiato</h2><ul class="verdetti" style="margin-top:0">${p.giuria.filter(g => p.voti[g].mangiato).map(g => `<li><b>${pulito(g)}</b><small>${pulito(p.voti[g].mangiato)}</small></li>`).join("")}</ul>` : ""}
-    <details><summary>Correggi o elimina</summary><div class="pila">${p.giuria.map(g => `<button class="secondario" data-rifai="${pulito(g)}">Rifai il voto di ${pulito(g)}</button>`).join("")}<button class="secondario" id="elimina" style="color:var(--lampone-scuro);border-color:currentColor">Elimina questa pasticceria</button></div></details>`;
-  vista.querySelectorAll("[data-rifai]").forEach(b => b.onclick = () => b.dataset.rifai === io ? compilaVoto(p, io) : passa(p, b.dataset.rifai));
+  vista.innerHTML = `${indietro("#/", `<h2>${riga.pos}º posto</h2>${tastoElimina}`)}
+    <div class="esito">${torta(VOCI, mediePerVoce(p), { ciliegina: riga.pos === 1, etichetta: descriviTorta(p) })}<h1>${pulito(p.nome)}</h1><div class="numero">${scrivi(riga.voto)}</div><p class="tenue">${dove(p)}</p></div>
+    <div class="voci">${VOCI.map(v => `<div class="voce" ${tinta(v)}>${icona(v.id)}<span>${v.nome}</span><span class="numero">${scrivi(votoDi(p, v.id))}</span></div>`).join("")}</div>
+    <ul class="pagelle">${p.giuria.map(g => `<li><button data-giurato="${pulito(g)}">${dolce(g)}<div><h2>${pulito(g)}</h2>${p.voti[g].mangiato ? `<p class="tenue">${pulito(p.voti[g].mangiato)}</p>` : ""}</div><span class="numero">${scrivi(daGiurato(p.voti[g]))}</span></button></li>`).join("")}</ul>`;
+  vista.querySelectorAll("[data-giurato]").forEach(b => b.onclick = () => {
+    const g = b.dataset.giurato;
+    const d = pannello(`${dolce(g)}<h2 style="margin:10px 0 18px">${pulito(g)}</h2><div class="voci">${VOCI.map(v => `<div class="voce" ${tinta(v)}>${icona(v.id)}<span>${v.nome}</span><span class="numero">${p.voti[g][v.id]}</span></div>`).join("")}</div>
+      <div class="pila" style="margin-top:20px"><button class="primario" data-chiudi>Chiudi</button><button class="secondario" id="rifai" data-chiudi>Rifai il voto</button></div>`);
+    d.querySelector("#rifai").onclick = () => g === io ? compilaVoto(p, io) : passa(p, g);
+  });
   preparaElimina(p);
 }
 function preparaElimina(p) {
-  const elimina = vista.querySelector("#elimina");
-  elimina.onclick = () => {
-    if (!elimina.dataset.sicuro) { elimina.dataset.sicuro = 1; elimina.textContent = "Tocca ancora per eliminarla per sempre"; setTimeout(() => { delete elimina.dataset.sicuro; elimina.textContent = "Elimina questa pasticceria"; }, 4000); return; }
-    if (!rete) return avvisa("Mi sto ancora collegando, riprova tra un attimo.");
-    pasticcerie = pasticcerie.filter(x => x.id !== p.id);
-    spedisci(rete.elimina(p.id));
-    vai("#/", true); avvisa(`${p.nome} eliminata.`);
+  vista.querySelector("#elimina").onclick = () => {
+    const d = pannello(`<h2 style="margin-bottom:10px">Elimino ${pulito(p.nome)}?</h2><p class="tenue" style="margin-bottom:22px">Sparisce dai telefoni di tutti, per sempre.</p>
+      <div class="pila"><button class="secondario pericolo" id="conferma" data-chiudi>Elimina</button><button class="secondario" data-chiudi>Tienila</button></div>`);
+    d.querySelector("#conferma").onclick = () => {
+      if (!rete) return avvisa("Mi sto ancora collegando, riprova tra un attimo.");
+      pasticcerie = pasticcerie.filter(x => x.id !== p.id);
+      spedisci(rete.elimina(p.id));
+      vai("#/", true); avvisa(`${p.nome} eliminata.`);
+    };
   };
 }
 
 // ---------- navigazione: col tasto indietro del telefono si torna alla schermata prima ----------
 function naviga(soloDati) {
-  if (!soloDati) document.querySelector(".confetti")?.remove();
-  occupato = false;
+  if (!soloDati) { document.querySelector(".confetti")?.remove(); document.querySelector("dialog")?.close(); }
+  occupato = false; inVoto = null; coloraBarra();
   const [, pagina, id] = location.hash.split("/");
   if (pagina === "entra" && CODICE.test(id)) return usaCodice(id);
   if (!codice) entra();
   else if (pasticcerie === null || guasto) attesa();
   else if (!GIURIA.includes(io)) chiSei();
   else {
-    const p = id && trova(id), aperto = soloDati && vista.querySelector("details")?.open;
+    const p = id && trova(id), scorsa = soloDati && vista.querySelector(".filtri")?.scrollLeft;
     if (pagina === "nuova") nuova();
     else if (p && pagina === "vota") vota(p);
     else if (p && pagina === "verdetto") verdetto(p);
     else if (p && pagina === "scheda") scheda(p);
     else casa();
-    if (aperto && vista.querySelector("details")) vista.querySelector("details").open = true;
+    if (scorsa && vista.querySelector(".filtri")) vista.querySelector(".filtri").scrollLeft = scorsa;
   }
   if (!soloDati) scrollTo(0, 0);
 }
+if (history.state?.passo !== undefined) history.replaceState(null, "");      // pagina ricaricata a metà voto
 addEventListener("hashchange", () => naviga());
 for (const e of ["online", "offline"]) addEventListener(e, () => occupato || naviga(true));
 naviga();
