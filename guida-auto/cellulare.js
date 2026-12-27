@@ -89,12 +89,17 @@ async function usaCellulare() {
   addEventListener("deviceorientation", inclina);
   navigator.getGamepads = () => [finto];
   document.body.classList.add("cellulare");
-  try {                                                    // schermo intero e orizzontale, dove si può
+  aggiorna();                                              // i bottoni partono subito, senza aspettare il telefono
+  schermoIntero();
+}
+
+// schermo intero e orizzontale, dove si può. Su alcuni Android il blocco non risponde mai: non va aspettato.
+async function schermoIntero() {
+  try {
     await document.documentElement.requestFullscreen();
     await screen.orientation.lock("landscape");
   } catch { /* non tutti i telefoni lo permettono */ }
   dispatchEvent(new Event("resize"));
-  aggiorna();
 }
 
 // ---------- la domanda in partenza ----------
