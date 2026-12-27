@@ -1,5 +1,5 @@
 // Alzare la versione a ogni modifica dell'app
-const CACHE = "pasticcerie-v1";
+const CACHE = "pasticcerie-v2";
 const FILE = ["./", "./manifest.webmanifest", "./rete.js", "./icone/icona-192.png", "./icone/icona-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILE))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

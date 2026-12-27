@@ -241,6 +241,7 @@ function nuova() {
     if (GIURIA.some(g => g.toLowerCase() === quinto.toLowerCase())) { avvisa(`${quinto} è già in giuria.`); return e.target.quinto.focus(); }
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), dati = { nome: t("nome"), zona: t("zona"), data: f.get("data"), giuria: [...GIURIA, ...(quinto ? [quinto] : [])], voti: {} };
     if (!rete) return avvisa("Mi sto ancora collegando, riprova tra un attimo.");
+    e.target.onsubmit = x => x.preventDefault();      // un doppio tocco non ne crea due
     pasticcerie = [...pasticcerie, { id, ...dati }];
     spedisci(rete.crea(id, dati));
     vai("#/vota/" + id, true);
@@ -256,7 +257,9 @@ function vota(p) {
     <ul class="giuria" aria-label="Giuria">${p.giuria.map(g => `<li class="${p.voti[g] ? "fatto" : ""}">${pulito(g)}${p.voti[g] ? " ✓" : ""}</li>`).join("")}</ul>
     ${mio ? `<h2 style="margin:26px 0 6px">${pulito(io)}, tocca a te</h2><p>Il voto è segreto: si scopre solo quando hanno votato tutti.</p>` : `<h2 style="margin:26px 0 6px">${altri.length > 1 ? "Mancano ancora in " + altri.length : "Manca solo " + pulito(altri[0])}</h2><p>Appena votano tutti qui arriva il verdetto.</p>`}
     ${altri.length ? `<details ${mio ? "" : "open"}><summary>Vota da questo telefono qualcun altro</summary><div class="pila">${altri.map(g => `<button class="secondario" data-passa="${pulito(g)}">Passa il telefono a ${pulito(g)}</button>`).join("")}</div></details>` : ""}
+    <details><summary>Creata per sbaglio?</summary><div class="pila"><button class="secondario" id="elimina" style="color:var(--lampone-scuro);border-color:currentColor">Elimina questa pasticceria</button></div></details>
     ${mio ? `<div class="fondo"><button class="primario">Voto io</button></div>` : ""}`;
+  preparaElimina(p);
   if (mio) vista.querySelector(".fondo button").onclick = () => compilaVoto(p, io);
   vista.querySelectorAll("[data-passa]").forEach(b => b.onclick = () => passa(p, b.dataset.passa));
 }
@@ -349,9 +352,13 @@ function scheda(p) {
     ${p.giuria.some(g => p.voti[g].mangiato) ? `<h2 style="margin:26px 0 4px">Cosa abbiamo mangiato</h2><ul class="verdetti" style="margin-top:0">${p.giuria.filter(g => p.voti[g].mangiato).map(g => `<li><b>${pulito(g)}</b><small>${pulito(p.voti[g].mangiato)}</small></li>`).join("")}</ul>` : ""}
     <details><summary>Correggi o elimina</summary><div class="pila">${p.giuria.map(g => `<button class="secondario" data-rifai="${pulito(g)}">Rifai il voto di ${pulito(g)}</button>`).join("")}<button class="secondario" id="elimina" style="color:var(--lampone-scuro);border-color:currentColor">Elimina questa pasticceria</button></div></details>`;
   vista.querySelectorAll("[data-rifai]").forEach(b => b.onclick = () => b.dataset.rifai === io ? compilaVoto(p, io) : passa(p, b.dataset.rifai));
+  preparaElimina(p);
+}
+function preparaElimina(p) {
   const elimina = vista.querySelector("#elimina");
   elimina.onclick = () => {
     if (!elimina.dataset.sicuro) { elimina.dataset.sicuro = 1; elimina.textContent = "Tocca ancora per eliminarla per sempre"; setTimeout(() => { delete elimina.dataset.sicuro; elimina.textContent = "Elimina questa pasticceria"; }, 4000); return; }
+    if (!rete) return avvisa("Mi sto ancora collegando, riprova tra un attimo.");
     pasticcerie = pasticcerie.filter(x => x.id !== p.id);
     spedisci(rete.elimina(p.id));
     vai("#/", true); avvisa(`${p.nome} eliminata.`);
