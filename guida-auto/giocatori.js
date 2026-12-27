@@ -106,8 +106,20 @@ export function chiudi() {
   pagina = null;
 }
 
+// Emergenza Volo ha una classifica tutta sua: può sostituire quella delle corse e usare le stesse schermate
+let altraClassifica = null;
+export const impostaClassifica = f => altraClassifica = f;
+export function schermata(titolo, contenuto, azioni, parti = 0) {
+  mostra("schermata");
+  const righe = crea("div", "", "riga");
+  azioni.forEach(([testo, azione]) => righe.append(voce(testo, azione)));
+  menu.append(crea("h1", titolo), ...contenuto, righe);
+  evidenzia(parti);
+}
+export { voce, evidenzia };
+
 // Chi guida? Elenco dei giocatori salvati, nuovo giocatore e classifica
-export function scegliGiocatore(quandoScelto) {
+export function scegliGiocatore(quandoScelto, titolo = "Chi guida?") {
   if (!archivio.giocatori.length) return nuovoNome(quandoScelto);
   mostra("giocatori");
   const prendi = nome => { archivio.ultimo = nome; salva(); chiudi(); quandoScelto(nome); };
@@ -115,8 +127,8 @@ export function scegliGiocatore(quandoScelto) {
   for (const nome of archivio.giocatori) riga.append(voce("👤 " + nome, () => prendi(nome)));
   const altro = crea("div", "", "riga");
   altro.append(voce("➕ Nuovo giocatore", () => nuovoNome(quandoScelto)),
-               voce("🏆 Classifica", () => risultati(archivio.ultimo, null, [["← Indietro", () => scegliGiocatore(quandoScelto)]])));
-  menu.append(crea("h1", "Chi guida?"), riga, altro, crea("div", "Frecce per scegliere, tondo in basso o gas per confermare", "piccolo"));
+               voce("🏆 Classifica", () => altraClassifica ? altraClassifica(() => scegliGiocatore(quandoScelto, titolo)) : risultati(archivio.ultimo, null, [["← Indietro", () => scegliGiocatore(quandoScelto, titolo)]])));
+  menu.append(crea("h1", titolo), riga, altro, crea("div", "Frecce per scegliere, tondo in basso o gas per confermare", "piccolo"));
   evidenzia(Math.max(0, archivio.giocatori.indexOf(archivio.ultimo)));
 }
 

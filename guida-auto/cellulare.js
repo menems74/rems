@@ -1,6 +1,6 @@
 // Scelta "volante o cellulare". Col cellulare si crea un volante finto (inclinazione + bottoni a video):
 // i giochi lo leggono come quello vero, quindi la logica di guida non cambia.
-const gioco = document.body.dataset.gioco;                 // "citta" o "corsa"
+const gioco = document.body.dataset.gioco;                 // "citta", "corsa" o "volo"
 const finto = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
 const premuti = new Set();                                 // numeri dei bottoni tenuti col dito
 let inclinazione = 0, frecce = 0;
@@ -42,9 +42,16 @@ function tasto(n, testo, quando, posizione, lato = 56) {
 // guida: sterzo a sinistra, pedali a destra
 tasto("sx", "◀", "guida", "left:14px;bottom:14px", 84);
 tasto("dx", "▶", "guida", "left:112px;bottom:14px", 84);
-tasto(7, "GAS", "guida", "right:14px;bottom:14px", 100);
-tasto(6, "STOP", "guida", "right:128px;bottom:14px", 80);
-const extra = gioco === "citta"
+if (gioco === "volo") {                                    // in aereo: muso su e giù a destra, motori accanto
+  tasto(5, "▲", "guida", "right:14px;bottom:112px", 88); tasto(4, "▼", "guida", "right:14px;bottom:14px", 88);
+  tasto(7, "+", "guida", "right:114px;bottom:104px", 70); tasto(6, "−", "guida", "right:114px;bottom:18px", 70);
+  tasto(1, "🛞", "guida", "right:198px;bottom:76px", 56); tasto(2, "🪽", "guida", "right:198px;bottom:14px", 56);
+  tasto(0, "📻", "guida", "left:14px;bottom:108px", 64); tasto(3, "🎥", "guida", "left:88px;bottom:112px", 48);
+} else {
+  tasto(7, "GAS", "guida", "right:14px;bottom:14px", 100);
+  tasto(6, "STOP", "guida", "right:128px;bottom:14px", 80);
+}
+const extra = gioco === "volo" ? [] : gioco === "citta"
   ? [[0, "📯"], [10, "🗺️"], [11, "🛒"], [3, "🎥"], [4, "🦘"], [5, "🪽"], [9, "🏁"]]
   : [[0, "📯"], [1, "⚡"], [11, "⚙️"], [4, "➖"], [5, "➕"]];
 extra.forEach(([n, testo], i) => tasto(n, testo, "guida", `right:${14 + (i % 3) * 54}px;bottom:${126 + Math.floor(i / 3) * 52}px`, 46));
