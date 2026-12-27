@@ -1096,17 +1096,34 @@ cliente.scale.setScalar(1.6);
 segnaleConsegna.add(cliente);
 scena.add(segnaleRitiro, segnaleConsegna);
 
-function nuovaMeta() {
-  const qui = vicinaSempre(x, z), minima = Math.min(700, 220 + 80 * livello());
-  let scelto, lungo = 0;
-  for (let n = 0; n < 200; n++) {
-    const q = sparso();
-    if (n < 120 && Math.hypot(punto(q.e, q.s).x - x, punto(q.e, q.s).z - z) > minima + 300) continue;
-    if (ponteSu(q.e) || q.e.nome === "Svincolo" || RAMPE.some(r => r.e === q.e)) continue;
-    scelto = q;
-    lungo = percorso(qui, q).lungo;
-    if (lungo >= minima && lungo <= minima + 300) break;
+// Le quattro zone delle consegne: il pacco si ritira dove sei e si porta in un'altra zona
+const NOMI_ZONE = { citta1: "🏙️ Città 1", citta2: "🏙️ Città 2", montagna: "⛰️ Montagna", spiaggia: "🏖️ Spiaggia" };
+const zonaDi = (px, pz) => pz < -200 ? "montagna" : pz > 960 ? "spiaggia" : px < 930 ? "citta1" : "citta2";
+let INDIRIZZI = null, sacchetto = [];
+function indirizzi() {                             // tutti i punti dove si può consegnare, divisi per zona
+  if (INDIRIZZI) return INDIRIZZI;
+  INDIRIZZI = { citta1: [], citta2: [], montagna: [], spiaggia: [] };
+  for (const e of strade) {
+    if (e.tipo === "auto" || e.tipo === "rotonda" || e.nome === "Svincolo" || ponteSu(e) || RAMPE.some(r => r.e === e)) continue;
+    for (let k = 10; k < e.lungo - 10; k += 18) { const p = punto(e, k); INDIRIZZI[zonaDi(p.x, p.z)].push({ e, s: k }); }
   }
+  return INDIRIZZI;
+}
+function prossimaZona(qui) {                       // a turno, così capitano tutte lo stesso numero di volte
+  if (!sacchetto.some(n => n !== qui)) sacchetto = Object.keys(NOMI_ZONE).sort(() => Math.random() - 0.5);
+  return sacchetto.splice(sacchetto.findIndex(n => n !== qui), 1)[0];
+}
+function nuovaMeta() {
+  const qui = vicinaSempre(x, z), dove = zonaDi(x, z);
+  const lontano = q => { const p = punto(q.e, q.s); return Math.hypot(p.x - x, p.z - z); };
+  let elenco;
+  if (pacco) elenco = indirizzi()[prossimaZona(dove)];                       // consegna: in un'altra zona
+  else {                                                                     // ritiro: vicino a dove sei
+    const tutti = Object.values(indirizzi()).flat();
+    elenco = tutti.filter(q => { const d = lontano(q); return d > 80 && d < 320; });
+    if (!elenco.length) elenco = indirizzi()[dove];
+  }
+  const scelto = scegli(elenco), lungo = percorso(qui, scelto).lungo;
   const p = punto(scelto.e, scelto.s), y = quota(p.x, p.z);
   meta = { ...scelto, x: p.x, z: p.z, nome: scegli(CLIENTI), lungo };
   const segno = pacco ? segnaleConsegna : segnaleRitiro;
@@ -1127,7 +1144,7 @@ function metaRaggiunta() {
     avviso("📦 Pacco a bordo! +5", 1500);
   } else {
     const intatto = urti === urtiAlRitiro, prima = livello();
-    const punti = Math.round((15 + 5 * prima + (intatto ? 10 : 0)) * (1 + 0.25 * livelloDi("mancia"))) + (mia.extra ?? 0);
+    const punti = Math.round((15 + 5 * prima + (intatto ? 10 : 0)) * (1 + 0.25 * livelloDi("mancia"))) + (mia.extra ?? 0) + Math.round(meta.lungo / 100);   // più è lontano, più vale
     premio += punti;
     consegne++;
     incassa();
@@ -1929,7 +1946,7 @@ function aggiorna(istante) {
   pannello.style.display = inMenu() ? "none" : "block";
   if (volo) document.getElementById("cambio").textContent = `🪽 ${Math.max(0, Math.ceil(DURATA_VOLO - volo))} s`;
   pannello.className = pacco ? "consegna" : "ritiro";
-  document.getElementById("cosa").textContent = pacco ? `Consegna a ${meta.nome}` : "Ritira il pacco";
+  document.getElementById("cosa").textContent = pacco ? `Consegna a ${meta.nome} · ${NOMI_ZONE[zonaDi(meta.x, meta.z)]}` : "Ritira il pacco";
   document.getElementById("dove").textContent = `${meta.e.nome} · ${Math.round(Math.hypot(meta.x - x, meta.z - z) / 10) * 10} m in linea d'aria`;
   document.getElementById("freccia").style.transform = `rotate(${Math.atan2(meta.x - x, z - meta.z) - angolo}rad)`;
 
