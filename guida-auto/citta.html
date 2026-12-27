@@ -30,7 +30,7 @@
   #grandemappa{position:fixed;inset:0;width:100vw;height:100vh;z-index:25;display:none}
   #mappetta{position:fixed;left:12px;bottom:12px;width:min(320px,40vh);height:min(320px,40vh);z-index:10;border:4px solid #fff;border-radius:50%;box-shadow:0 4px 14px #0006}
   #consegna{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:12;display:none;pointer-events:none;padding:8px 22px;border-radius:14px;border:4px solid #fff;color:#fff;font-size:24px;font-weight:800;white-space:nowrap;text-align:center}
-  #consegna.ritiro{background:#c26a00}#consegna.consegna{background:#1b7f3b}
+  #consegna{border:2px solid #ffffffb0;border-radius:18px;box-shadow:0 8px 24px #0005}#consegna.ritiro{background:linear-gradient(#e88a1a,#b35c00)}#consegna.consegna{background:linear-gradient(#2ba653,#14692f)}
   #consegna small{display:block;font-size:17px;font-weight:600}
   #freccia{display:inline-block;font-size:30px;line-height:1}
   #garage{justify-content:safe center}
@@ -48,9 +48,18 @@
   #ztl{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:12;display:none;padding:6px 18px;border-radius:30px;border:5px solid #d50000;background:#fff;color:#111;font-size:22px;font-weight:900;white-space:nowrap;pointer-events:none}
   #ztl.troppo{background:#d50000;color:#fff;border-color:#fff;animation:pulsa .3s infinite alternate}
   #fuochi{position:fixed;inset:0;z-index:9;pointer-events:none;display:none}
+
+  /* aspetto moderno dei pannelli */
+  .riquadro{background:linear-gradient(160deg,#1c2430d9,#0c1016d9);border:1px solid #ffffff24;border-radius:18px;box-shadow:0 8px 24px #0005,inset 0 1px 0 #ffffff1f}
+  #velocita{font-variant-numeric:tabular-nums;letter-spacing:-2px;font-weight:900;background:linear-gradient(#fff,#a9c4e4);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #avviso{font-size:clamp(30px,5.2vw,56px);font-weight:900;letter-spacing:-.5px;text-shadow:0 2px 0 #0008,0 8px 26px #000a}
+  #garage,#negozio{background:radial-gradient(circle at 50% 0,#24344ef2,#0b0f15f7 70%)}
+  #schede button,#scaffale button{background:linear-gradient(170deg,#303c4c,#1a212b);border-color:#ffffff14;box-shadow:0 10px 24px #0006}
+  #schede button.scelta,#scaffale button.scelta{background:linear-gradient(170deg,#475b75,#273140);border-color:#ffb000;box-shadow:0 0 0 4px #ffb00033,0 14px 34px #0009}
 </style>
 </head>
 <body data-gioco="citta">
+<div id="carica" style="position:fixed;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;color:#fff;font:800 24px system-ui,sans-serif;text-shadow:0 2px 8px #0008">🏗️ Costruisco il mondo…</div>
 <a id="tornaMenu" href="./" style="position:fixed;top:12px;left:12px;z-index:100;padding:12px 20px;border-radius:14px;background:#d92b2b;color:#fff;font:800 18px system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 12px #0006">⬅ Menu giochi</a>
 <svg id="abitacolo" viewBox="0 0 1000 300" preserveAspectRatio="none">
   <path id="cofano" d="M140 215 Q260 95 500 85 Q740 95 860 215 Z" fill="#d92b2b"/>
@@ -83,10 +92,12 @@
 <div id="audioOff" class="riquadro" style="top:12px;right:12px">🔈 Clicca qui per attivare l'audio</div>
 
 <script type="module">
-import { creaTablet } from "./tablet.js";
+import { creaTablet } from "./tablet.js?v=3";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as Giocatori from "./giocatori.js";
-import { materiale, cubo, caso, scegli, fondi, ombra, matScenario, MODELLI, creaAuto, creaMoto, coloriTraffico } from "./modelli.js";
+import { materiale, caso, scegli, fondi, MODELLI, creaAuto, creaMoto, muoviAuto, dettaglioAuto, coloriTraffico, sagomaPersona, schiera, dettaglio, maglia, tubo } from "./modelli.js?v=3";
+import { STRATO, METRI, matOpaco, matTerreno, matAcqua, matMontagna } from "./trame.js?v=3";
+import { creaGrafica, creaPrato, catena, QUALITA } from "./grafica.js?v=3";
 Giocatori.impostaModo("pacchi");
 
 function leggi(chiave, predefinito) {
@@ -384,11 +395,8 @@ function percorso(da, a) {
 
 // ---------- Scena ----------
 const scena = new THREE.Scene();
-scena.background = new THREE.Color("#8ecbff");
-scena.fog = new THREE.Fog("#cbe4fb", 180, 540);
-const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.8, 620);
-const disegno = new THREE.WebGLRenderer({ antialias: true });
-disegno.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.6, 2600);
+const disegno = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 disegno.setSize(innerWidth, innerHeight);
 document.body.prepend(disegno.domElement);
 addEventListener("resize", () => {
@@ -396,10 +404,12 @@ addEventListener("resize", () => {
   camera.updateProjectionMatrix();
   disegno.setSize(innerWidth, innerHeight);
 });
-scena.add(new THREE.HemisphereLight("#dcefff", "#77805a", 1.9));
-const sole = new THREE.DirectionalLight("#ffe9bd", 2.1);
-sole.position.set(140, 170, 40);
-scena.add(sole);
+const grafica = creaGrafica({ disegno, scena, camera, nebbia: [230, 880] });
+{ // montagne all'orizzonte: a nord, est e ovest (a sud c'è il mare)
+  const nord = a => { const d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return sfuma((d - 0.95) / 0.7); };
+  catena(grafica.cielo, { raggio: 1950, spessore: 760, minimo: 90, massimo: 620, fase: 1.3, dove: nord, materiale: matMontagna({ foschia: 0.62, quotaNeve: 0.42, scala: 0.006 }) });
+  catena(grafica.cielo, { raggio: 1330, spessore: 520, minimo: 20, massimo: 300, fase: 4.1, dove: nord, materiale: matMontagna({ foschia: 0.42, quotaNeve: 0.78, scala: 0.009 }) });
+}
 
 // ---------- Zone a traffico limitato ----------
 const ZTL = [[1.4, 1.1, 62, 0], [5.6, 2.2, 58, 0], [3.2, 5.6, 65, 0], [2.6, 1.2, 62, SECONDA], [4.8, 5.2, 60, SECONDA]].map(([i, j, r, ox]) => ({ ...curva(i * L, j * L, ox), r }));
@@ -410,15 +420,17 @@ const META = (N - 1) * L;
 const LIMITE = { x0: -300, x1: 2060, z0: -700 };
 {
   const X0 = -420, X1 = 2180, Z0 = -780, Z1 = 1420, P = 10;
-  const nx = (X1 - X0) / P, nz = (Z1 - Z0) / P, v = [], c = [], indici = [];
-  const prato = new THREE.Color("#6a9f55"), bosco = new THREE.Color("#4f8247"), roccia = new THREE.Color("#8d9078"), riva = new THREE.Color("#b9b39a"), sabbia = new THREE.Color("#ecd9a0"), t = new THREE.Color();
+  const nx = (X1 - X0) / P, nz = (Z1 - Z0) / P, v = [], c = [], indici = [], uv = [], mix = [];
+  const prato = new THREE.Color("#728748"), secco = new THREE.Color("#8f9053"), bosco = new THREE.Color("#5c7746"), bianco = new THREE.Color("#c9bfa6"), t = new THREE.Color();
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = X0 + i * P, z = Z0 + j * P, h = quota(x, z), acqua = Math.abs(z - FIUME) < 16;
     const mare = z > costa(x);
     v.push(x, acqua || mare ? -3 : h - 0.3, z);
-    if (z > costa(x) - 75) t.copy(sabbia);
-    else if (acqua || Math.abs(z - FIUME) < 26) t.copy(riva);
-    else t.copy(prato).lerp(bosco, sfuma(h / 18)).lerp(roccia, sfuma((h - 34) / 20));
+    uv.push(x / METRI.erba, z / METRI.erba);
+    const rena = sfuma((z - costa(x) + 92) / 22), riva = Math.abs(z - FIUME) < 26 ? 0.75 : 0;
+    const chiazza = 0.5 + 0.5 * Math.sin(x / 61 + Math.sin(z / 47) * 2) * Math.sin(z / 73 + Math.sin(x / 39));   // prati più verdi e più secchi
+    mix.push(Math.max(rena, riva), sfuma((h - 36) / 16));
+    t.copy(prato).lerp(secco, chiazza * 0.6).lerp(bosco, sfuma(h / 18) * 0.75).lerp(rena ? bianco.set("#f3cd94") : bianco.set("#cdb88f"), Math.max(rena, riva, sfuma((h - 36) / 16)));
     c.push(t.r, t.g, t.b);
   }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -428,22 +440,45 @@ const LIMITE = { x0: -300, x1: 2060, z0: -700 };
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("miscela", new THREE.Float32BufferAttribute(mix, 2));
   g.setIndex(indici);
   g.computeVertexNormals();
-  scena.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
-  const fiume = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, 34).rotateX(-Math.PI / 2), materiale("#2a6fb0"));
+  // il terreno si divide in riquadri: quelli fuori dallo schermo non si disegnano
+  for (let zj = 0; zj < nz; zj += 28) for (let zi = 0; zi < nx; zi += 26) {
+    const parte = new THREE.BufferGeometry(), quali = [], palla = new THREE.Box3(), p = new THREE.Vector3();
+    for (const nome of ["position", "normal", "color", "uv", "miscela"]) parte.setAttribute(nome, g.getAttribute(nome));
+    for (let j = zj; j < Math.min(nz, zj + 28); j++) for (let i = zi; i < Math.min(nx, zi + 26); i++) {
+      const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1;
+      quali.push(a, d, b, b, d, d + 1);
+      for (const k of [a, d + 1]) palla.expandByPoint(p.fromBufferAttribute(g.getAttribute("position"), k));
+    }
+    parte.setIndex(quali);
+    parte.boundingSphere = palla.expandByScalar(12).getBoundingSphere(new THREE.Sphere());
+    const suolo = new THREE.Mesh(parte, matTerreno);
+    suolo.receiveShadow = true;
+    scena.add(suolo);
+  }
+  const fiume = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0 + 2400, 34).rotateX(-Math.PI / 2), matAcqua({ fondo: "#1d5a63", chiaro: "#3f9a90" }));
   fiume.position.set((X0 + X1) / 2, -1.4, FIUME);
-  scena.add(fiume);
-  const mare = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, 320).rotateX(-Math.PI / 2), materiale("#1f86c4"));
-  mare.position.set((X0 + X1) / 2, -1.1, 1275);
-  scena.add(mare);
+  const mare = new THREE.Mesh(new THREE.PlaneGeometry(9000, 3600).rotateX(-Math.PI / 2), matAcqua({ riva: true }));
+  mare.position.set((X0 + X1) / 2, -1.1, 1115 + 1800);
+  const attorno = new THREE.Mesh(new THREE.PlaneGeometry(7000, 3400).rotateX(-Math.PI / 2), materiale("#7f9c55"));   // campagna oltre il bordo della mappa
+  attorno.position.set(880, -5, -580);
+  scena.add(fiume, mare, attorno);
 }
 // i pezzi piatti sono raccolti per colore e appoggiati sul terreno
-const piani = {};
+const zolle = new Map(), TRAMA_DI = { "#4a4f59": ["asfalto", "#646260"], "#3f444d": ["asfalto", "#5b5a59"], "#8a4b45": ["asfalto", "#9a5e54"], "#66635e": ["asfalto", "#7d776e"],
+  "#c4bfb2": ["marciapiede", "#cfc8ba"], "#9a9a92": ["marciapiede", "#b3b0a6"], "#6a9f55": ["erba", "#728748"], "#ffffff": ["bianco", "#e9e9e4"], "#eeeeee": ["bianco", "#e4e4de"], "#ffd54a": ["bianco", "#f2bd3a"], "#e8e2cf": ["bianco", "#ddd6c2"], cordolo: ["pietra", "#d9d5cb"] };
+const tintaDi = {};
 const vertice = (p, y) => [p.x, quota(p.x, p.z) + y, p.z];
-function quadro(colore, a, b, c, d, y) {
-  (piani[colore] ??= []).push(...vertice(a, y), ...vertice(b, y), ...vertice(c, y), ...vertice(a, y), ...vertice(c, y), ...vertice(d, y));
+function riquadro(colore, punti, y) {
+  const [trama, tinta] = TRAMA_DI[colore], c = tintaDi[colore] ??= new THREE.Color(tinta), k = Math.floor(punti[0].x / 260) + "," + Math.floor(punti[0].z / 260), m = METRI[trama];
+  if (!zolle.has(k)) zolle.set(k, { p: [], c: [], u: [], s: [] });
+  const g = zolle.get(k);
+  for (const q of punti) { g.p.push(...vertice(q, y)); g.c.push(c.r, c.g, c.b); g.u.push(q.x / m, q.z / m); g.s.push(STRATO[trama]); }
 }
+const quadro = (colore, a, b, c, d, y) => riquadro(colore, [a, b, c, a, c, d], y);
 const spostato = (p, l) => ({ x: p.x - p.tz * l, z: p.z + p.tx * l });   // l > 0: a destra di chi percorre la strada
 function fascia(colore, e, da, a, sinistra, destra, y) {
   const n = Math.max(1, Math.ceil((a - da) / 4));
@@ -457,12 +492,13 @@ function fascia(colore, e, da, a, sinistra, destra, y) {
 function disco(colore, c, r, y) {
   for (let i = 0; i < 16; i++) {
     const a = i / 16 * Math.PI * 2, b = (i + 1) / 16 * Math.PI * 2;
-    (piani[colore] ??= []).push(...vertice(c, y), ...vertice({ x: c.x + Math.cos(b) * r, z: c.z + Math.sin(b) * r }, y), ...vertice({ x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r }, y));
+    riquadro(colore, [c, { x: c.x + Math.cos(b) * r, z: c.z + Math.sin(b) * r }, { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r }], y);
   }
 }
 strade.forEach((e, n) => {
   const m = e.mezza, y = 0.02 + (n % 7) * 0.002;
   if (e.tipo === "citta" || e.tipo === "rotonda") fascia(e.ponte ? "#9a9a92" : "#c4bfb2", e, 0, e.lungo, -m - (e.ponte ? 1.5 : 4), m + (e.ponte ? 1.5 : 4), -0.1 - (n % 5) * 0.004);
+  if (e.tipo === "citta" || e.tipo === "rotonda") for (const l of [-1, 1]) fascia("cordolo", e, 0, e.lungo, l > 0 ? m : -m - 0.32, l > 0 ? m + 0.32 : -m, 0.012);   // bordo in pietra
   const asfalto = e.tipo === "auto" ? "#3f444d" : e.tipo === "monte" ? "#66635e" : "#4a4f59";
   if (e.tipo === "citta" || e.tipo === "rotonda")           // nelle ZTL l'asfalto è rossastro
     for (let s = 0; s < e.lungo; s += 4) { const q = punto(e, s + 2); fascia(inZtl(q.x, q.z) ? "#8a4b45" : asfalto, e, s, Math.min(e.lungo, s + 4), -m, m, y); }
@@ -494,7 +530,7 @@ for (const c of centri) { disco("#eeeeee", c, RAGGIO - 6.2, 0.09); disco("#6a9f5
   c.font = "900 52px system-ui"; c.fillText("ZTL", 128, 188);
   const mappa = new THREE.CanvasTexture(tela);
   mappa.colorSpace = THREE.SRGBColorSpace;
-  const tondo = new THREE.SpriteMaterial({ map: mappa }), palo = new THREE.CylinderGeometry(0.14, 0.14, 4.6, 8);
+  const tondo = new THREE.SpriteMaterial({ map: mappa, toneMapped: false }), palo = new THREE.CylinderGeometry(0.14, 0.14, 4.6, 8);
   for (const e of strade.filter(e => e.tipo === "citta")) {
     let prima = inZtl(e.punti[0].x, e.punti[0].z);
     for (let s = 3; s < e.lungo; s += 3) {
@@ -513,15 +549,18 @@ for (const c of centri) { disco("#eeeeee", c, RAGGIO - 6.2, 0.09); disco("#6a9f5
   }
 }
 
-for (const [colore, v] of Object.entries(piani)) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+for (const { p, c, u, s } of zolle.values()) {
+  const g = new THREE.BufferGeometry(), n = p.length / 3;
+  for (const [nome, dati, d] of [["position", p, 3], ["color", c, 3], ["uv", u, 2], ["strato", s, 1], ["vento", new Float32Array(n), 1]]) g.setAttribute(nome, new THREE.Float32BufferAttribute(dati, d));
   g.computeVertexNormals();
-  scena.add(new THREE.Mesh(g, materiale(colore)));
+  const o = new THREE.Mesh(g, matOpaco);
+  o.receiveShadow = true;
+  scena.add(o);
 }
 
 // ---------- Case, alberi e montagne ----------
 // Case, alberi e lampioni non si possono attraversare: per ognuno si tiene l'ingombro a terra
+const gruppi = [];
 const ostacoli = [], caselleOstacoli = new Map();
 const CASE = ["villa", "cascina", "palazzo", "chiesa", "chalet"], RAGGI = { albero: 0.6, abete: 0.6, cipresso: 0.6, lampione: 0.3 };
 const impronte = new Map();
@@ -563,8 +602,8 @@ function aggiungiOstacolo(o) {
     posa.rotation.set(0, giro, 0);
     posa.scale.set(scala, alto, scala);
     posa.updateMatrix();
-    const chiave = forma.uuid + Math.floor(x / 200) + "," + Math.floor(z / 200);
-    if (!deposito.has(chiave)) deposito.set(chiave, { forma, matrici: [] });
+    const chiave = forma.uuid + Math.floor(x / 130) + "," + Math.floor(z / 130);
+    if (!deposito.has(chiave)) deposito.set(chiave, { nome, forma, x: (Math.floor(x / 130) + 0.5) * 130, z: (Math.floor(z / 130) + 0.5) * 130, matrici: [] });
     deposito.get(chiave).matrici.push(posa.matrix.clone());
     return true;
   };
@@ -638,19 +677,53 @@ function aggiungiOstacolo(o) {
     for (let k = 0; k < 22; k++) { const x = cx - 300 + sorte() * 600; metti("barca", x, costa(x) + 14 + sorte() * 90, sorte() * 6, 1, 1, -0.9); }
   }
   // montagne sullo sfondo, a nord e ai lati
-  for (let x = -520; x <= 2280; x += 150) { const alto = 130 + sorte() * 150; metti("rupe", x, -850 - sorte() * 80, sorte() * 6, alto * 0.8, alto, 0); }
-  for (const x of [-560, 2320]) for (let z = -700; z < 900; z += 190) { const alto = 110 + sorte() * 120; metti("rupe", x, z, sorte() * 6, alto * 0.8, alto, 0); }
+  for (let x = -520; x <= 2280; x += 150) { const alto = 130 + sorte() * 150; metti("rupe", x, -880 - sorte() * 80, sorte() * 6, alto * 1.35, alto, -4); }
+  for (const x of [-560, 2320]) for (let z = -700; z < 900; z += 190) { const alto = 110 + sorte() * 120; metti("rupe", x + Math.sign(x) * 60, z, sorte() * 6, alto * 1.35, alto, -4); }
   // parapetti dei ponti
   for (const e of strade) if (ponteSu(e)) for (let s = 0; s < e.lungo; s += 6.4) {
     const p = punto(e, s);
     if (Math.abs(p.z - FIUME) < 18) for (const l of [-1, 1]) { const c = spostato(p, l * (e.mezza + 1)); metti("recinto", c.x, c.z, Math.atan2(p.tx, p.tz)); }
   }
-  for (const { forma, matrici } of deposito.values()) {
-    const insieme = new THREE.InstancedMesh(forma, matScenario, matrici.length);
-    matrici.forEach((m, k) => insieme.setMatrixAt(k, m));
+  const tinta = new THREE.Color();
+  for (const { nome, forma, x, z, matrici } of deposito.values()) {
+    const verde = ["albero", "abete", "cipresso", "cespuglio", "palma", "fiori"].includes(nome);
+    const insieme = schiera(forma, matrici, nome === "rupe" ? null : () => { const k = 0.88 + sorte() * 0.22; return verde ? tinta.setRGB(k * (0.94 + sorte() * 0.14), k, k * (0.9 + sorte() * 0.12)) : tinta.setScalar(0.94 + sorte() * 0.08); });
+    gruppi.push({ insieme, x, z, limite: nome === "rupe" ? 9e9 : CASE.includes(nome) || nome === "faro" ? 860 : verde && nome !== "fiori" && nome !== "cespuglio" ? 640 : 330 });
     scena.add(insieme);
   }
 }
+// si disegna solo quello che è abbastanza vicino; da lontano, in versione leggera
+let distante = 1, prossimoSfoltimento = 0;
+function sfoltisci() {
+  for (const g of gruppi) {
+    const d = Math.hypot(g.x - x, g.z - z) - 92;
+    g.insieme.visible = d < g.limite * distante;
+    if (g.insieme.visible) dettaglio(g.insieme, d < 50 * distante);
+  }
+}
+// ---------- L'erba: cresce dove non ci sono strade, case, acqua e sabbia ----------
+const prato = (() => {
+  const X0 = -420, Z0 = -780, larga = 2600, alta = 2200, K = 0.8, tela = document.createElement("canvas");
+  tela.width = larga * K; tela.height = alta * K;
+  const c = tela.getContext("2d", { willReadFrequently: true });
+  c.scale(K, K); c.translate(-X0, -Z0);
+  c.fillStyle = "#fff"; c.fillRect(X0, Z0, larga, alta);
+  c.fillStyle = c.strokeStyle = "#000"; c.lineJoin = c.lineCap = "round";
+  c.fillRect(X0, FIUME - 30, larga, 60);
+  c.beginPath(); c.moveTo(X0, 3000); for (let x = X0; x <= X0 + larga; x += 20) c.lineTo(x, costa(x) - 84); c.lineTo(X0 + larga, 3000); c.fill();
+  for (const e of strade) { c.lineWidth = 2 * e.mezza + (e.tipo === "citta" || e.tipo === "rotonda" ? 9.6 : 2.4); c.beginPath(); e.punti.forEach((p, i) => i ? c.lineTo(p.x, p.z) : c.moveTo(p.x, p.z)); c.stroke(); }
+  for (const o of ostacoli) if (o.hx > 2) { c.save(); c.translate(o.x, o.z); c.transform(o.c, -o.s, o.s, o.c, 0, 0); c.fillRect(-o.hx - 0.7, -o.hz - 0.7, 2 * o.hx + 1.4, 2 * o.hz + 1.4); c.restore(); }
+  c.fillStyle = "#fff"; for (const q of centri) { c.beginPath(); c.arc(q.x, q.z, RAGGIO - 7.6, 0, 7); c.fill(); }
+  const p = c.getImageData(0, 0, tela.width, tela.height).data, dati = new Uint8Array(tela.width * tela.height);
+  for (let i = 0; i < dati.length; i++) dati[i] = p[i * 4];
+  const t = new THREE.DataTexture(dati, tela.width, tela.height, THREE.RedFormat);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  const erba = creaPrato(t, [X0, Z0, larga, alta], `float sfumaV(float t) { t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+    float quotaTerra(vec2 p) { return sfumaV((-135.0 - p.y) / 340.0) * (0.3 + 0.7 * sfumaV(abs(p.x - 930.0) / 220.0)) * (38.0 + 9.0 * sin(p.x / 95.0) + 6.0 * sin(p.y / 75.0 + p.x / 150.0)); }`);
+  scena.add(erba.oggetto);
+  return erba;
+})();
+grafica.quandoCambia(q => { prato.densita(q.erba); distante = q.lontano; prossimoSfoltimento = 0; });
 function percorribile(x, z, r = 1.1) {
   if (x < LIMITE.x0 || x > LIMITE.x1 || z < LIMITE.z0 || z > costa(x) - 4) return false;   // limiti della mappa e mare
   if (Math.abs(z - FIUME) < 16 && !suStrada(x, z, -0.3)) return false;      // fiume: solo sui ponti
@@ -672,7 +745,7 @@ const GARAGE = [
 ];
 let scelta = Math.max(0, leggi("citta.veicolo", 0)), mia = GARAGE[scelta] ?? GARAGE[scelta = 0];
 let stato, giocatore = "", conto, ultimoNumero, finita, urtato, urti, saluti, distrutte, consegne, premio, metri;
-let x, z, angolo, velocita, angoloCamera, miaAuto, altissima = leggi("citta.altissima", false), grande = false;
+let x, z, angolo, velocita, angoloCamera, miaAuto, vista = leggi("citta.vista", 0), grande = false;
 let gasLibero = false, sterzoLibero = true, premutiPrima = {};
 const manuale = false, marcia = 1, MARCE = [1];
 
@@ -688,7 +761,7 @@ const RAMPE = strade.filter((e, n) => !ponteSu(e) && e.lungo > 60 && e.nome !== 
   const q = [], pendio = Math.atan2(1.3, 7);
   for (let k = 0; k < 5; k++) q.push(["cubo", k % 2 ? "#222222" : "#ffc400", [0, 0.13 + k * 0.26, 2.8 - k * 1.4], [4.2, 0.14, 1.43], [pendio, 0, 0]]);
   for (const lx of [-2.15, 2.15]) for (let k = 0; k < 5; k++) q.push(["cubo", "#c62828", [lx, (k + 0.5) * 0.13, 2.8 - k * 1.4], [0.18, (k + 0.5) * 0.26, 1.4]]);
-  const m = new THREE.Mesh(fondi(q), matScenario);
+  const m = maglia(fondi(q));
   m.position.set(c.x, quota(c.x, c.z), c.z);
   m.rotation.y = -Math.atan2(dir.x, -dir.z);
   scena.add(m);
@@ -755,6 +828,7 @@ function muoviTraffico(durata, fermo) {
     m.position.y = quota(m.position.x, m.position.z);
     c.direzione += girato(c.direzione, p.angolo) * k;
     m.rotation.y = -c.direzione;
+    dettaglioAuto(m, Math.hypot(m.position.x - x, m.position.z - z) < 75);
     if (Math.hypot(m.position.x - x, m.position.z - z) > 430) nuovaAuto(c);   // troppo lontana: torna vicino
   }
 }
@@ -764,43 +838,12 @@ function lancia(c, ax, az) {
 }
 
 // ---------- Persone sui marciapiedi: con il cane, in famiglia, col passeggino ----------
-// Persone: gambe e braccia in due posizioni, così camminano davvero (davanti = -z)
-function sagomaPersona(x, z, alta, maglia, capelli, { passo = 1, pelle = "#e8b48c", gambe = "#2b3a5c", gonna, lunghi, zaino, borsa } = {}) {
-  const k = alta, p = [];
-  const P = (forma, colore, px, py, pz, l, h, f, giro) => p.push([forma, colore, [x + px * k, py * k, z + pz * k], [l * k, h * k, f * k], giro]);
-  // un arto che oscilla attorno al suo attacco in alto
-  const arto = (forma, colore, px, py, a, lungo, grosso, da = 0) => P(forma, colore, px, py - Math.cos(a) * (da + lungo / 2), -Math.sin(a) * (da + lungo / 2), grosso, lungo, grosso, [a, 0, 0]);
-  for (const lato of [-1, 1]) {
-    const a = 0.38 * passo * lato;
-    arto("fusto", gonna ? pelle : gambe, lato * 0.13, 0.92, a, 0.84, 0.24);
-    P("cubo", "#2a2320", lato * 0.13, 0.92 - Math.cos(a) * 0.87, -Math.sin(a) * 0.87 - 0.05, 0.16, 0.1, 0.3);
-    arto("tondo", maglia, lato * 0.37, 1.5, -a, 0.34, 0.15);
-    arto("tondo", pelle, lato * 0.37, 1.5, -a, 0.3, 0.11, 0.33);
-    arto("palla", pelle, lato * 0.37, 1.5, -a, 0.13, 0.12, 0.6);
-    P("palla", maglia, lato * 0.31, 1.48, 0, 0.23, 0.22, 0.26);
-  }
-  if (gonna) P("fusto", gonna, 0, 0.82, 0, 0.62, 0.46, 0.46);
-  else P("tondo", gambe, 0, 0.93, 0, 0.42, 0.18, 0.28);
-  P("fusto", maglia, 0, 1.28, 0, 0.62, 0.56, 0.38, [Math.PI, 0, 0]);
-  P("tondo", "#3a2d26", 0, 1.0, 0, 0.43, 0.06, 0.29);
-  P("tondo", pelle, 0, 1.6, 0, 0.13, 0.12, 0.13);
-  P("palla", pelle, 0, 1.79, 0, 0.36, 0.42, 0.36);
-  P("palla", capelli, 0, 1.91, 0.04, 0.42, 0.28, 0.42);
-  P("palla", capelli, 0, 1.8, 0.1, 0.38, 0.36, 0.24);
-  if (lunghi) P("cubo", capelli, 0, 1.64, 0.14, 0.36, 0.4, 0.1);
-  for (const lato of [-1, 1]) { P("cubo", "#2b1d14", lato * 0.07, 1.82, -0.175, 0.045, 0.035, 0.02); P("palla", pelle, lato * 0.18, 1.78, 0, 0.06, 0.1, 0.08); }
-  P("cubo", pelle, 0, 1.75, -0.18, 0.045, 0.08, 0.05);
-  P("cubo", "#a5524a", 0, 1.68, -0.165, 0.1, 0.025, 0.02);
-  if (zaino) { P("cubo", zaino, 0, 1.3, 0.28, 0.4, 0.46, 0.2); P("palla", zaino, 0, 1.5, 0.28, 0.4, 0.18, 0.2); }
-  if (borsa) P("cubo", borsa, 0.46, 0.82, -0.02, 0.1, 0.24, 0.3);
-  return p;
-}
 function sagomaCane(x, z, pelo, passo) {
-  return [["palla", pelo, [x, 0.52, z], [0.4, 0.4, 0.9]], ["palla", pelo, [x, 0.6, z - 0.28], [0.34, 0.4, 0.4]], ["palla", pelo, [x, 0.84, z - 0.52], [0.34, 0.32, 0.34]],
+  return [["capsula", pelo, [x, 0.54, z], [0.34, 0.42, 0.36], [Math.PI / 2, 0, 0]], ["palla", pelo, [x, 0.6, z - 0.28], [0.34, 0.4, 0.4]], ["palla", pelo, [x, 0.84, z - 0.52], [0.34, 0.32, 0.34]],
     ["cubo", pelo, [x, 0.78, z - 0.72], [0.15, 0.13, 0.2]], ["palla", "#1c1c1c", [x, 0.81, z - 0.82], [0.08, 0.07, 0.07]],
     ...[-1, 1].flatMap(l => [["cono", "#5a3a24", [x + l * 0.12, 1.02, z - 0.48], [0.13, 0.2, 0.1]], ["cubo", "#111111", [x + l * 0.08, 0.89, z - 0.68], [0.04, 0.04, 0.02]]]),
-    ["tondo", "#c62828", [x, 0.72, z - 0.4], [0.3, 0.07, 0.3], [0.5, 0, 0]], ["fusto", pelo, [x, 0.74, z + 0.5], [0.1, 0.38, 0.1], [0.7, 0, passo * 0.3]],
-    ...[-1, 1].flatMap(l => [-1, 1].map(d => { const a = 0.4 * passo * l * d; return ["fusto", pelo, [x + l * 0.13, 0.22, z + d * 0.28 - Math.sin(a) * 0.2], [0.13, 0.46, 0.13], [a, 0, 0]]; }))];
+    ["tondo", "#c62828", [x, 0.72, z - 0.4], [0.3, 0.07, 0.3], [0.5, 0, 0]], ["fusto", pelo, [x, 0.74, z + 0.5], [0.1, 0.38, 0.1], [0.7, 0, Math.sin(passo * 2) * 0.35]],
+    ...[-1, 1].flatMap(l => [-1, 1].map(d => { const a = 0.45 * Math.sin(passo + (l * d > 0 ? 0 : 3.14)); return ["fusto", pelo, [x + l * 0.13, 0.22, z + d * 0.28 - Math.sin(a) * 0.2], [0.13, 0.46, 0.13], [a, 0, 0]]; }))];
 }
 const sagomaPasseggino = (x, z, colore) => [["cubo", colore, [x, 0.82, z], [0.56, 0.3, 0.8]], ["palla", colore, [x, 0.82, z], [0.62, 0.44, 0.86]], ["palla", colore, [x, 1.12, z + 0.2], [0.66, 0.6, 0.52]],
   ["palla", "#e8b48c", [x, 1.08, z - 0.14], [0.26, 0.26, 0.26]], ["palla", "#ffffff", [x, 0.98, z - 0.3], [0.4, 0.18, 0.3]],
@@ -810,17 +853,17 @@ const sagomaPasseggino = (x, z, colore) => [["cubo", colore, [x, 0.82, z], [0.56
     ["tondo", "#555555", [x + dx * 0.8, 0.45, z + dz * 0.8], [0.05, 0.46, 0.05]]]))];
 const SCENE = [
   n => [...sagomaPersona(-0.4, 0, 1, "#d32f2f", "#3e2723", { passo: n }), ...sagomaCane(0.55, -0.4, "#a1662f", n)],
-  n => [...sagomaPersona(-0.4, 0, 0.95, "#00897b", "#d9a441", { passo: n, gonna: "#37474f", lunghi: true, borsa: "#6d4c41" }), ...sagomaCane(0.55, -0.5, "#e9e2d0", -n)],
-  n => [...sagomaPersona(-0.8, 0, 1.02, "#1565c0", "#212121", { passo: n, gambe: "#555b66" }), ...sagomaPersona(0.8, 0, 0.93, "#ec407a", "#6d4c41", { passo: -n, gonna: "#4a2f6b", lunghi: true }), ...sagomaPersona(0, -0.1, 0.62, "#fdd835", "#8d6e63", { passo: n, zaino: "#e53935" })],
-  n => [...sagomaPersona(-0.7, 0, 1, "#6a1b9a", "#5d4037", { passo: n, pelle: "#8d5a3b" }), ...sagomaPersona(0, -0.2, 0.55, "#43a047", "#212121", { passo: -n, pelle: "#8d5a3b", zaino: "#1e88e5" }), ...sagomaPersona(0.6, -0.1, 0.68, "#fb8c00", "#b5651d", { passo: n, gonna: "#c2185b", lunghi: true }), ...sagomaCane(1.2, -0.5, "#3b3b3b", n)],
+  n => [...sagomaPersona(-0.4, 0, 0.95, "#00897b", "#d9a441", { passo: n, gonna: "#37474f", lunghi: true, borsa: "#6d4c41" }), ...sagomaCane(0.55, -0.5, "#e9e2d0", n + 1.5)],
+  n => [...sagomaPersona(-0.8, 0, 1.02, "#1565c0", "#212121", { passo: n, gambe: "#555b66" }), ...sagomaPersona(0.8, 0, 0.93, "#ec407a", "#6d4c41", { passo: n + 3.14, gonna: "#4a2f6b", lunghi: true }), ...sagomaPersona(0, -0.1, 0.62, "#fdd835", "#8d6e63", { passo: n, zaino: "#e53935" })],
+  n => [...sagomaPersona(-0.7, 0, 1, "#6a1b9a", "#5d4037", { passo: n, pelle: "#8d5a3b" }), ...sagomaPersona(0, -0.2, 0.55, "#43a047", "#212121", { passo: n + 3.14, pelle: "#8d5a3b", zaino: "#1e88e5" }), ...sagomaPersona(0.6, -0.1, 0.68, "#fb8c00", "#b5651d", { passo: n, gonna: "#c2185b", lunghi: true }), ...sagomaCane(1.2, -0.5, "#3b3b3b", n)],
   n => [...sagomaPersona(0, 0.95, 1, "#ef6c00", "#4e342e", { passo: n, gambe: "#4e5d46" }), ...sagomaPasseggino(0, -0.1, "#c62828")],
-  n => [...sagomaPersona(-0.35, 0.95, 0.96, "#3949ab", "#bf360c", { passo: n, lunghi: true, borsa: "#212121" }), ...sagomaPasseggino(-0.35, -0.1, "#00838f"), ...sagomaPersona(0.55, 0.5, 0.65, "#e91e63", "#212121", { passo: -n, zaino: "#fbc02d" })]
+  n => [...sagomaPersona(-0.35, 0.95, 0.96, "#3949ab", "#bf360c", { passo: n, lunghi: true, borsa: "#212121" }), ...sagomaPasseggino(-0.35, -0.1, "#00838f"), ...sagomaPersona(0.55, 0.5, 0.65, "#e91e63", "#212121", { passo: n + 3.14, zaino: "#fbc02d" })]
 ];
-const GRUPPI = SCENE.map(scena => [fondi(scena(1)), fondi(scena(-1))]);   // le due fasi del passo
+const FASI = 8, GRUPPI = SCENE.map(scena => Array.from({ length: FASI }, (_, k) => fondi(scena(k / FASI * Math.PI * 2), false)));   // le fasi del passo
 const VIE_PEDONI = strade.filter(e => e.tipo === "citta" && !ponteSu(e) && e.nome !== "Svincolo");
 const pedoni = Array.from({ length: 56 }, (_, n) => {
-  const modello = new THREE.Mesh(GRUPPI[n % GRUPPI.length][0], matScenario);
-  modello.scale.setScalar(1.15);
+  const modello = maglia(GRUPPI[n % GRUPPI.length][0]);
+  modello.scale.setScalar(1.12);
   scena.add(modello);
   return { modello, fasi: GRUPPI[n % GRUPPI.length], e: null, s: 0, verso: 1, lato: 1, scanso: 0, direzione: 0 };
 });
@@ -845,7 +888,7 @@ function muoviPedoni(durata, corre) {
   for (const p of pedoni) {
     if (stato === "negozio") break;
     p.s += p.verso * 1.3 * durata;
-    p.modello.geometry = p.fasi[Math.floor(p.s * 1.6) & 1];
+    p.modello.geometry = p.fasi[Math.floor(p.s * p.verso * 5.2 + 8000) % FASI];
     if (p.s > p.e.lungo - 6 || p.s < 6) {           // in fondo alla via: attraversa e continua da un'altra parte
       const n = p.verso > 0 ? p.e.b : p.e.a, scelte = nodi[n].vie.filter(e => e !== p.e && VIE_PEDONI.includes(e));
       if (scelte.length) {
@@ -854,12 +897,13 @@ function muoviPedoni(durata, corre) {
         p.s = p.verso > 0 ? 8 : p.e.lungo - 8;
       } else { p.verso = -p.verso; p.s += p.verso; }
     }
+    p.modello.visible = Math.hypot(p.modello.position.x - x, p.modello.position.z - z) < 120;
     const q = postoPedone(p), m = p.modello, k = Math.min(1, durata * 2);
     m.position.x += (q.x - m.position.x) * (p.scanso ? Math.min(1, durata * 10) : k);
     m.position.z += (q.z - m.position.z) * (p.scanso ? Math.min(1, durata * 10) : k);
     p.direzione += girato(p.direzione, q.angolo) * k;
     m.rotation.y = -p.direzione;
-    m.position.y = quota(m.position.x, m.position.z) + (p.scanso > 1.4 ? Math.sin((2 - p.scanso) / 0.6 * Math.PI) * 1.2 : Math.abs(Math.sin(p.s * 4)) * 0.08);
+    m.position.y = quota(m.position.x, m.position.z) + (p.scanso > 1.4 ? Math.sin((2 - p.scanso) / 0.6 * Math.PI) * 1.2 : 0);
     // nessuno si fa male: se arrivi troppo vicino saltano di lato, e tu perdi punti
     if (p.scanso) p.scanso = Math.max(0, p.scanso - durata);
     else if (corre && !volo && !salto && Math.abs(velocita) > 1 && Math.hypot(m.position.x - x, m.position.z - z) < 3.2) {
@@ -1086,14 +1130,13 @@ const faro = colore => {
 };
 const piazzola = colore => [["disco", colore, [0, 0.06, 0], [11, 1, 11]], ["disco", "#ffffff", [0, 0.08, 0], [8, 1, 8]], ["disco", colore, [0, 0.1, 0], [6, 1, 6]]];
 const segnaleRitiro = new THREE.Group(), segnaleConsegna = new THREE.Group();
-segnaleRitiro.add(new THREE.Mesh(fondi(piazzola("#ff9800")), matScenario), faro("#ffb300"));
-const scatola = new THREE.Mesh(fondi([["cubo", "#c9975a", [0, 0, 0], [2.2, 1.8, 2.2]], ["cubo", "#8d5a2b", [0, 0, 0], [2.24, 0.32, 2.24]],
-  ["cubo", "#e8d3ac", [0, 0.91, 0], [0.5, 0.04, 2.22]]]), matScenario);
+segnaleRitiro.add(maglia(fondi(piazzola("#ff9800"), false)), faro("#ffb300"));
+const scatola = maglia(fondi([["cubo", "#d0a066", [0, 0, 0], [2.2, 1.8, 2.2], undefined, 0, { s: "legno" }], ["cubo", "#a8743c", [0, 0, 0], [2.23, 0.3, 2.23]],
+  ["cubo", "#efdfba", [0, 0.91, 0], [0.46, 0.04, 2.22]], ["cubo", "#ffffff", [0.5, 0.4, 1.11], [0.8, 0.5, 0.03]], ["cubo", "#222222", [0.5, 0.36, 1.13], [0.6, 0.14, 0.02]]], false));
 segnaleRitiro.add(scatola);
-segnaleConsegna.add(new THREE.Mesh(fondi(piazzola("#2e9e4f")), matScenario), faro("#3ddc6d"));
-const cliente = new THREE.Mesh(fondi([ombra(1.4), ["cubo", "#26344f", [0, 0.45, 0], [0.55, 0.9, 0.3]], ["cubo", "#8e24aa", [0, 1.25, 0], [0.75, 0.8, 0.42]],
-  ["palla", "#e8b48c", [0, 1.95, 0], [0.52, 0.56, 0.52]], ["palla", "#5d4037", [0, 2.14, 0], [0.56, 0.3, 0.56]],
-  ["cubo", "#8e24aa", [-0.55, 1.75, 0], [0.18, 0.8, 0.2], [0, 0, 0.6]], ["cubo", "#8e24aa", [0.55, 1.75, 0], [0.18, 0.8, 0.2], [0, 0, -0.6]]]), matScenario);
+segnaleConsegna.add(maglia(fondi(piazzola("#2e9e4f"), false)), faro("#3ddc6d"));
+const cliente = maglia(fondi([...sagomaPersona(0, 0, 1, "#8e24aa", "#5d4037", { passo: 0 }).filter((_, i) => ![3, 4, 5, 9, 10, 11].includes(i)),   // braccia alzate: "sono qui!"
+  ...[-1, 1].flatMap(l => [["capsula", "#8e24aa", [l * 0.38, 1.6, 0], [0.14, 0.17, 0.14], [0, 0, -l * 0.8]], ["capsula", "#e8b48c", [l * 0.52, 1.86, 0], [0.1, 0.16, 0.1], [0, 0, -l * 0.25]], ["palla", "#e8b48c", [l * 0.56, 2.03, 0], [0.12, 0.13, 0.12]]])], false));
 cliente.scale.setScalar(1.6);
 segnaleConsegna.add(cliente);
 scena.add(segnaleRitiro, segnaleConsegna);
@@ -1278,7 +1321,8 @@ function nuovoOrdine() {
 }
 const tablet = creaTablet({
   stato: () => stato, ferma: () => velocita = 0, suona, avviso, nuovoOrdine,
-  muto: () => muto, cambiaSuoni: () => muto = !muto, cambiaVista: () => visuale(), negozio: () => apriNegozio(),
+  muto: () => muto, cambiaSuoni: () => muto = !muto, cambiaVista: () => visuale(), vista: () => ["Dietro al furgone", "Media", "Dall'alto"][vista],
+  qualita: () => QUALITA.find(q => q[0] === grafica.qualita())[1], cambiaQualita: () => grafica.scegliQualita(QUALITA[(QUALITA.findIndex(q => q[0] === grafica.qualita()) + 1) % QUALITA.length][0]), negozio: () => apriNegozio(),
   disegnaMappa: (tela, largo, alto) => disegnaTutta(tela, largo, alto),
   statistiche: () => [["Corriere", giocatore], ["Furgone", mia.nome], ["Punti", Giocatori.punteggio(metri, urti, saluti, distrutte, premio)],
     ["Monete 🪙", cassa.saldo], ["Consegne", consegne], ["Livello", livello()], ["Chilometri", (metri / 1000).toFixed(1)], ["Urti", urti]],
@@ -1350,7 +1394,7 @@ const marchio = (() => {                          // la scritta "NICO REMS" su f
   const mappa = new THREE.CanvasTexture(tela);
   mappa.colorSpace = THREE.SRGBColorSpace;
   mappa.anisotropy = 4;
-  return new THREE.MeshBasicMaterial({ map: mappa });
+  return new THREE.MeshLambertMaterial({ map: mappa, emissive: "#2a2410" });
 })();
 function scriviMarchio(modello) {
   const targa = (larga, alta, x, y, z, rx, ry) => {
@@ -1359,23 +1403,15 @@ function scriviMarchio(modello) {
     m.rotation.set(rx, ry, 0);
     modello.add(m);
   };
-  for (const lato of [-1, 1]) targa(2.5, 0.66, lato * 0.995, 1.62, 0.7, 0, lato * Math.PI / 2);
-  targa(1.56, 0.45, 0, 1.6, 2.42, 0, 0);
-  targa(1.66, 0.7, 0, 2.47, 0.75, -Math.PI / 2, 0);
+  for (const lato of [-1, 1]) targa(2.9, 0.76, lato * 0.985, 1.72, 0.75, 0, lato * Math.PI / 2);
+  targa(1.5, 0.42, 0, 1.42, 2.8, 0, 0);
+  targa(1.5, 0.62, 0, 2.415, 0.7, -Math.PI / 2, 0);
 }
 function creaVeicolo(g) {
-  const modello = g.moto ? creaMoto(g.colore) : creaAuto(g.colore, g.tipo);
-  if (g.furgone) scriviMarchio(modello);
+  const modello = g.moto ? creaMoto(g.colore) : creaAuto(g.colore, g.tipo, { vive: true, ruota: g.mostro ? 1.75 : 1 });
+  if (g.furgone) scriviMarchio(modello.userData.corpo);
   if (g.taglia) modello.scale.setScalar(g.taglia);
-  if (g.furgone) modello.scale.z *= 1.35;           // passo lungo, da vero furgone
-  if (g.mostro) {                                 // carrozzeria alzata su quattro ruotone
-    modello.scale.setScalar(1.35);
-    for (const lx of [-1.15, 1.15]) for (const lz of [-1.35, 1.35]) {
-      const ruota = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.6, 16).rotateZ(Math.PI / 2), materiale("#15171a"));
-      ruota.position.set(lx, 0.62, lz);
-      modello.add(ruota);
-    }
-  }
+  if (g.mostro) { modello.scale.setScalar(1.3); modello.userData.corpo.position.y = 0.55; }   // carrozzeria alzata su quattro ruotone
   return modello;
 }
 function mettiVeicolo() {
@@ -1626,12 +1662,12 @@ function animaPoteri(durata) {
 
 function fotografie() {                           // un ritratto 3D per ogni auto
   const sala = new THREE.Scene();
-  sala.background = new THREE.Color("#8ecbff");
-  sala.add(new THREE.HemisphereLight("#ffffff", "#5a6a4a", 2));
-  const faro = new THREE.DirectionalLight("#fff2d0", 1.5);
+  sala.background = new THREE.Color("#3a4656");
+  sala.add(new THREE.HemisphereLight("#ffffff", "#5a6a4a", 1.6));
+  const faro = new THREE.DirectionalLight("#fff2d0", 3);
   faro.position.set(60, 100, 80);
   sala.add(faro);
-  const occhio = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 100);
+  const occhio = new THREE.PerspectiveCamera(22, 16 / 9, 0.1, 100);
   occhio.position.set(0, 3.2, 10.5);
   occhio.lookAt(0, 0.8, 0);
   const prima = disegno.getSize(new THREE.Vector2());
@@ -1744,8 +1780,8 @@ function leggiMenu(volante) {
 
 
 function visuale() {
-  altissima = !altissima;
-  salva("citta.altissima", altissima);
+  vista = (vista + 1) % 3;                          // dietro al furgone, media, dall'alto
+  salva("citta.vista", vista);
 }
 function nuovaGara() {
   stato = "attesa";
@@ -1812,7 +1848,7 @@ function leggiComandi() {
 // ---------- Ciclo di gioco ----------
 let istantePrima = performance.now();
 function aggiorna(istante) {
-  const durata = Math.max(0, Math.min((istante - istantePrima) / 1000, 0.05));
+  const trascorso = (istante - istantePrima) / 1000, durata = Math.max(0, Math.min(trascorso, 0.05));
   istantePrima = istante;
   const comandi = leggiComandi();
   // bottone per tornare al menu dei giochi: nelle schermate iniziali e a fine partita (tasto casetta del volante)
@@ -1958,11 +1994,14 @@ function aggiorna(istante) {
   angoloCamera += girato(angoloCamera, angolo) * Math.min(1, durata * 6);
   const sx = Math.sin(angoloCamera), cz = -Math.cos(angoloCamera);
   const scossa = urtato > 0.8 ? (Math.random() - 0.5) * 0.3 : 0;
-  const distanza = altissima ? 18 : 12, altezza = altissima ? 32 : 13;
+  const [distanza, altezza, mira, su] = [[10.5, 5.1, 15, 1.7], [12, 13, 9, 0], [18, 32, 9, 0]][vista] ?? [12, 13, 9, 0];
   const px = x - sx * distanza, pz = z - cz * distanza;
   camera.position.set(px, Math.max(base, quota(px, pz)) + altezza + alto * 0.8 + scossa, pz);
-  camera.lookAt(x + sx * 9, quota(x + sx * 9, z + cz * 9) + alto * 0.6, z + cz * 9);
-  cielo.position.set(x, 0, z);
+  camera.lookAt(x + sx * mira, (vista ? quota(x + sx * mira, z + cz * mira) : base * 0.4 + quota(x + sx * mira, z + cz * mira) * 0.6) + su + alto * 0.6, z + cz * mira);
+  muoviAuto(miaAuto, velocita, comandi.sterzo, durata, corre ? (gas ? -gas : freno) : 0);
+  if (istante > prossimoSfoltimento) { prossimoSfoltimento = istante + 250; sfoltisci(); }
+  prato.sposta(x + sx * 34, z + cz * 34);
+  grafica.aggiorna(durata, trascorso, x, base, z, angoloCamera);
   for (const id of ["abitacolo", "volantino"]) document.getElementById(id).style.display = "none";
   document.getElementById("volantino").style.transform = `rotate(${comandi.sterzo * 100}deg)`;
 
@@ -1984,34 +2023,6 @@ function aggiorna(istante) {
   disegno.render(scena, camera);
   requestAnimationFrame(aggiorna);
 }
-
-// ---------- Cielo con sole e nuvole ----------
-const cielo = new THREE.Group();
-cielo.scale.setScalar(0.28);
-{
-  const g = new THREE.SphereGeometry(2000, 32, 16), pos = g.getAttribute("position"), colori = [];
-  const su = new THREE.Color("#2f7fd6"), giu = new THREE.Color("#d4ecff"), tinta = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    tinta.copy(giu).lerp(su, Math.pow(Math.max(0, pos.getY(i) / 2000), 0.55));
-    colori.push(tinta.r, tinta.g, tinta.b);
-  }
-  g.setAttribute("color", new THREE.Float32BufferAttribute(colori, 3));
-  cielo.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
-  const nuvola = new THREE.MeshBasicMaterial({ color: "#ffffff", fog: false });
-  for (let i = 0; i < 22; i++) {
-    const a = i / 22 * Math.PI * 2, r = 1500, gruppo = new THREE.Group();
-    for (let k = 0; k < 5; k++) {
-      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(50 - Math.abs(k - 2) * 11, 1), nuvola);
-      m.position.set((k - 2) * 45, caso(0, 14), caso(-15, 15));
-      m.scale.y = 0.55;
-      gruppo.add(m);
-    }
-    gruppo.position.set(Math.sin(a) * r, caso(330, 620), Math.cos(a) * r);
-    gruppo.rotation.y = a;
-    cielo.add(gruppo);
-  }
-}
-scena.add(cielo);
 
 // ---------- Fine gara ----------
 let ultimoRisultato, nuovoRecord;
@@ -2042,6 +2053,13 @@ window.vai = (nx, nz, a) => { x = nx; z = nz; if (a !== undefined) angolo = ango
 window.allaMeta = () => { x = meta.x; z = meta.z; };
 window.suolo = () => ({ tipo: terreno(x, z), libero: percorribile(x, z), quota: quota(x, z) });
 window.scadi = () => fine();
+window.grafica = grafica;
+window.peso = () => {                              // quanto pesa ogni famiglia di oggetti nell'inquadratura
+  const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), conto = {};
+  const nomi = new Map(Object.entries(MODELLI).flatMap(([n, l]) => l.flatMap(g => [[g, n], [g.userData.lontano, n + "·"]])));
+  scena.traverseVisible(o => { if (!o.isMesh || (o.frustumCulled && !f.intersectsObject(o))) return; const g = o.geometry, t = (g.index?.count ?? g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1), n = nomi.get(g) ?? (g.isInstancedBufferGeometry ? "erba" : o.parent?.parent === scena || o.parent?.parent?.parent === scena ? "auto/cielo" : "altro"); (conto[n] ??= [0, 0])[0] += Math.round(t); conto[n][1]++; });
+  return conto;
+};
 window.faville = () => faville.length;
 window.suoni = () => { urletto(); schianto(); };
 window.intera = v => mappaIntera(v);
@@ -2052,6 +2070,7 @@ window.dai = id => { cassa.livelli[id] = 1; salvaCassa(); };
 window.regala = n => { cassa.saldo += n; salvaCassa(); };
 window.cassa = () => ({ stato, saldo: cassa.saldo, livelli: cassa.livelli, auto: Object.keys(cassa.auto), mia: mia.nome, volo, alto });
 
+document.getElementById("carica").remove();
 apriGiocatore();
 requestAnimationFrame(aggiorna);
 </script>

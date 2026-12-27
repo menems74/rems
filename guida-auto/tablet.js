@@ -100,7 +100,7 @@ export function creaTablet(gioco) {
       riga("La radio suona quando chiudi il tablet.");
     else if (schermata === "opzioni") html = riga("Non disturbare (niente chiamate)", `<button data-fai="disturbo">${nonDisturbare ? "Acceso" : "Spento"}</button>`) +
       riga("Suoni del gioco", `<button data-fai="suoni">${gioco.muto() ? "Spenti" : "Accesi"}</button>`) +
-      riga("Vista dall'alto", `<button data-fai="vista">Cambia</button>`);
+      riga("Vista", `<button data-fai="vista">${gioco.vista()}</button>`) + riga("Grafica (Automatica si regola da sola)", `<button data-fai="qualita">${gioco.qualita()}</button>`);
     corpo.innerHTML = html;
     if (schermata === "mappa") {
       const tela = corpo.querySelector("canvas");
@@ -124,6 +124,7 @@ export function creaTablet(gioco) {
     else if (nome === "disturbo") { nonDisturbare = !nonDisturbare; if (nonDisturbare) chiudiChiamata(); }
     else if (nome === "suoni") gioco.cambiaSuoni();
     else if (nome === "vista") gioco.cambiaVista();
+    else if (nome === "qualita") gioco.cambiaQualita();
     else { schermata = nome; indice = 0; return disegna(); }
     const tieni = indice; disegna(); scegli(tieni);
   }
