@@ -16,10 +16,11 @@ export const MISSIONI = [
 const AIUTI = { tutorial: [0.45, 0.9], facile: [0.4, 0.8], medio: [0.22, 0.5], difficile: [0.08, 0.15] };
 
 // i posti da raggiungere: si vedono davvero dal finestrino
+const ALTO = 885, SOTTO = 535;                              // si viaggia sopra il mare di nuvole, oppure sotto
 export const TAPPE = {
-  fontanella: { nome: "Fontanella", x: -1500, y: 400, z: -5100 }, pale: { nome: "Pale eoliche", x: -3000, y: 360, z: -2300 }, vulcano: { nome: "Vulcano", x: 4000, y: 540, z: 900 },
-  borgo: { nome: "Borgo Tiglio", x: 1500, y: 400, z: 5600 }, lago: { nome: "Lago Smeraldo", x: -2000, y: 340, z: 4700 }, castello: { nome: "Castello", x: 2300, y: 360, z: 8000 },
-  vignale: { nome: "Vignale", x: 2500, y: 430, z: 14600 }, montechiaro: { nome: "Montechiaro", x: -2700, y: 420, z: 11600 }, pista: { nome: "Pista", x: -550, y: 360, z: 9500 } };
+  fontanella: { nome: "Fontanella", x: -1500, y: 400, z: -5100 }, pale: { nome: "Pale eoliche", x: -3000, y: 360, z: -2300 }, vulcano: { nome: "Vulcano", x: 4000, y: ALTO, z: 900 },
+  citta: { nome: "Rivalta", x: 1650, y: 430, z: 4900 }, lago: { nome: "Lago Smeraldo", x: -2000, y: 340, z: 4700 }, castello: { nome: "Castello", x: 2300, y: 360, z: 8000 },
+  vignale: { nome: "Vignale", x: 2500, y: 430, z: 14600 }, palloni: { nome: "Mongolfiere", x: 2300, y: ALTO, z: 14000 }, montechiaro: { nome: "Montechiaro", x: -2700, y: 420, z: 11500 }, pista: { nome: "Pista", x: -550, y: 360, z: 9500 } };
 
 // mezzo = "volante" oppure altro (cellulare e tastiera usano le stesse parole)
 export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
@@ -38,6 +39,8 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
       const e = s.meta ? gira(Math.atan2(s.meta.x - s.x, s.z - s.meta.z) - s.rotta) * 1.6 : -(gira(s.rotta) + s.x / 1300) * 3;
       c = { sterzo: stringi(e - tira() * 0.24, -0.45, 0.45) };
       s.gamma += ((s.meta ? stringi((s.meta.y - s.y) / 900, -0.08, 0.08) : 0) - s.gamma) * Math.min(1, dt * 1.5); s.manetta += ((s.meta ? 0.58 : 0.42) - s.manetta) * Math.min(1, dt);
+    } else if (s.meta && passo?.curve) {                   // si sale o si scende tra le nuvole: alle curve pensa il pilota automatico
+      const e = gira(Math.atan2(s.meta.x - s.x, s.z - s.meta.z) - s.rotta); c = { ...c, sterzo: stringi(e * 1.6 - tira() * 0.24, -0.45, 0.45) };
     } else if (s.meta && !s.terra) {                       // in viaggio: tiene un po' la quota e, quando si è quasi in rotta, il verso. Le curve si fanno a mano
       const e = gira(Math.atan2(s.meta.x - s.x, s.z - s.meta.z) - s.rotta), [muso, curve] = AIUTI[missione];
       if (!c.su && !c.giu) s.gamma += (stringi((s.meta.y - s.y) / 1300, -0.07, 0.07) - s.gamma) * muso * dt;
@@ -181,6 +184,9 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
   const nuvola = id => tasto("tergi", "Siamo passati dentro una nuvola, e il vetro è tutto bagnato. Accendi i tergicristalli: è il tasto giallo.", "Tergicristalli", () => s.tasti.tergi, { assistito: true, verso: TAPPE[id], inizio: () => { s.bagnato = true; } });
   const ghiaccio = { ...ruote, voce: "Le ruote sono bloccate dal ghiaccio! Tieni premuto il tasto giallo, senza lasciarlo, finché scendono.", breve: "Tieni premuto: sblocca le ruote", inizio: () => { base = 0; s.bloccato = true; },
     fatto: (c, dt) => { if (s.bloccato) { base = c.tenuto === "ruote" ? base + dt : Math.max(0, base - dt); if (base > 3) { s.bloccato = false; premuto = true; s.carrelloVoluto = 1; evento("tasto", { id: "ruote", acceso: true }); } } return !s.bloccato && s.carrello > 0.98; }, avanti: () => s.bloccato ? base / 3 : 1 };
+  // attraversare il mare di nuvole, in su e in giù
+  const sali = (id, voce) => ({ voce, breve: "Sali sopra le nuvole", luce: "su", curve: true, verso: TAPPE[id], salva: true, motori: 0.9, fatto: () => s.y > ALTO - 45, avanti: () => stringi((s.y - 400) / (ALTO - 445), 0, 1), aiuto: () => s.y > 610 && s.y < 775 ? "Siamo dentro la nuvola, è normale non vedere niente. Continua a salire!" : s.gamma < 3 * G ? ANCORA : null });
+  const scendi = (id, voce) => ({ voce, breve: "Scendi sotto le nuvole", luce: "giu", curve: true, verso: TAPPE[id], salva: true, motori: 0.42, fatto: () => s.y < SOTTO, avanti: () => stringi((ALTO - s.y) / (ALTO - SOTTO), 0, 1), aiuto: () => s.y > 610 && s.y < 775 ? "Siamo dentro la nuvola. Tranquillo, continua a scendere piano." : s.gamma > -3 * G ? ANCORA : null });
   const decollo = [
     { chi: MARCO, voce: "Aiuto! Il comandante è svenuto, e stiamo già correndo in pista!", breve: "Il pilota è svenuto!", fermo: true, durata: 3.6 },
     { voce: "Qui torre di controllo! È troppo tardi per frenare, dobbiamo decollare. Motore al massimo!", breve: "Motore al massimo!", luce: "piu", subito: true, salva: true, fatto: () => s.manetta > 0.9, avanti: () => s.manetta },
@@ -220,38 +226,48 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
       { chi: MARCO, voce: "Aiuto! Il comandante è svenuto! Presto, siediti tu ai comandi!", breve: "Il pilota è svenuto!", fermo: true, durata: 4.5 },
       risposta,
       { voce: "Bravissimo! Al comandante pensa un medico di bordo. Noi facciamo un giro e torniamo all'aeroporto: segui la freccia, e guarda la mappa.", breve: "Ascolta la torre", durata: 8, fermo: true },
-      tappa("castello", "Prima tappa: il castello. È quello con le torri, sulla collina.", "Che bello, vero? Lo costruirono mille anni fa. Adesso ci vivono solo i pipistrelli."),
+      scendi("citta", "Guarda che mare di nuvole! La terra è là sotto. Abbassa il muso, e buchiamo le nuvole: alle curve penso io."),
+      tappa("citta", "Eccola, la terra! E quella grande città è Rivalta: guarda quanti grattacieli.", "Vedi la ruota panoramica, vicino al fiume? E laggiù c'è anche lo stadio."),
+      tappa("castello", "Adesso andiamo al castello. È quello con le torri, sulla collina.", "Che bello, vero? Lo costruirono mille anni fa. Adesso ci vivono solo i pipistrelli."),
       cinture("vignale"),
       tappa("vignale", "Adesso andiamo verso Vignale, il paese con il campanile.", "Laggiù si fa la festa dell'uva. Ci salutano tutti con la mano!"),
-      tappa("montechiaro", "Bravissimo! Ora una bella curva, verso Montechiaro.", "Il comandante sta meglio: ha aperto un occhio e ha chiesto una cioccolata."),
+      tappa("montechiaro", "Bravissimo! Ora una bella curva, verso Montechiaro, la città con lo stadio.", "Il comandante sta meglio: ha aperto un occhio e ha chiesto una cioccolata."),
       ...rientro],
     medio: [...decollo,
       tappa("fontanella", "Il giro comincia da Fontanella, il paese ai piedi dei monti. Segui la freccia, e guarda la mappa.", "Al comandante pensa un medico di bordo. Respira bene, stai tranquillo."),
       tappa("pale", "Bravissimo! Adesso a sinistra: vedi le pale eoliche? Andiamo là.", "Quelle pale fanno la luce per tutta la valle, solo con il vento."),
+      sali("vulcano", "Adesso viene il bello: saliamo sopra le nuvole! Alle curve penso io, tu tieni su il muso."),
       manca("vulcano"),
-      tappa("vulcano", "Bravissimo, adesso respirano tutti! Ora attraversiamo la valle, fino al vulcano.", "Da quassù l'aeroporto sembra un giocattolo. Più tardi atterriamo proprio lì."),
-      tappa("borgo", "Guarda, il vulcano fuma! Meglio stargli lontano. Giriamo verso Borgo Tiglio.", "Il vulcano dorme da cento anni: quel fumo è solo un po' di vapore."),
-      nuvola("lago"),
-      tappa("lago", "Ecco, ora si vede bene! Prossima tappa: il Lago Smeraldo.", null),
+      tappa("vulcano", "Bravissimo, adesso respirano tutti! Guarda che mare di nuvole. E là in fondo spunta il vulcano!", "Quassù c'è sempre il sole. La terra è là sotto, nascosta dalle nuvole."),
+      scendi("citta", "Guarda, il vulcano fuma! Meglio stargli lontano. Adesso buchiamo le nuvole: abbassa il muso, e vediamo cosa c'è sotto."),
+      nuvola("citta"),
+      tappa("citta", "Ecco, ora si vede bene! Quella grande città è Rivalta: guarda quanti grattacieli.", "Vedi la ruota panoramica, vicino al fiume? E laggiù c'è anche lo stadio."),
+      tappa("lago", "Che bella Rivalta! Prossima tappa: il Lago Smeraldo.", null),
       tappa("castello", "Che spettacolo il lago! Adesso torniamo indietro, verso il castello con le torri.", "I passeggeri stanno facendo le foto dal finestrino. Sei bravissimo!"),
-      cinture("vignale"),
-      tappa("vignale", "Ora andiamo verso Vignale, il paese con il campanile.", "Laggiù si fa la festa dell'uva. Ci salutano tutti con la mano!"),
-      tappa("montechiaro", "Siamo quasi a casa! Una bella curva, verso Montechiaro.", "Il comandante sta meglio: ha aperto un occhio e ha chiesto una cioccolata."),
+      sali("palloni", "Che bello il castello! Adesso saliamo di nuovo sopra le nuvole. Tira su il muso."),
+      cinture("palloni"),
+      tappa("palloni", "Guarda laggiù: ci sono delle mongolfiere sopra le nuvole! Andiamo a salutarle.", "Fai piano piano: le mongolfiere vanno dove le porta il vento."),
+      scendi("montechiaro", "Ciao ciao, mongolfiere! Adesso si torna giù: abbassa il muso, e buchiamo le nuvole."),
+      tappa("montechiaro", "Eccola, la terra! Siamo quasi a casa: andiamo verso Montechiaro, la città con lo stadio.", "Il comandante sta meglio: ha aperto un occhio e ha chiesto una cioccolata."),
       ...rientro],
     difficile: [...decollo,
       tappa("fontanella", "Il giro comincia da Fontanella, il paese ai piedi dei monti. Oggi c'è vento, tieni ben fermi i comandi.", "Al comandante pensa un medico di bordo. Respira bene, stai tranquillo."),
       tappa("pale", "Bravissimo! Adesso a sinistra: vedi le pale eoliche? Andiamo là.", "Guarda come girano: il vento è proprio forte."),
+      sali("vulcano", "Adesso viene il bello: saliamo sopra le nuvole! Alle curve penso io, tu tieni su il muso."),
       manca("vulcano"),
-      tappa("vulcano", "Bravissimo, adesso respirano tutti! Ora attraversiamo la valle, fino al vulcano.", null),
-      tappa("borgo", "Guarda, il vulcano fuma! Meglio stargli lontano. Giriamo verso Borgo Tiglio.", "Il vulcano dorme da cento anni: quel fumo è solo un po' di vapore."),
-      nuvola("lago"),
-      tappa("lago", "Ecco, ora si vede bene! Prossima tappa: il Lago Smeraldo.", null),
+      tappa("vulcano", "Bravissimo, adesso respirano tutti! Guarda che mare di nuvole. E là in fondo spunta il vulcano!", null),
+      scendi("citta", "Guarda, il vulcano fuma! Meglio stargli lontano. Adesso buchiamo le nuvole: abbassa il muso, e vediamo cosa c'è sotto."),
+      nuvola("citta"),
+      tappa("citta", "Ecco, ora si vede bene! Quella grande città è Rivalta: guarda quanti grattacieli.", "Vedi la ruota panoramica, vicino al fiume? E laggiù c'è anche lo stadio."),
+      tappa("lago", "Che bella Rivalta! Prossima tappa: il Lago Smeraldo.", null),
       tasto("motore1", "Il motore sinistro ha preso fuoco! Niente panico: spegnilo dal tasto giallo.", "Spegni il motore sinistro!", () => !s.motori[0], { assistito: true, verso: TAPPE.castello, inizio: () => { s.fuoco = true; s.motoreRotto = true; evento("allarme"); } }),
       tasto("estintore", "Bravo. Adesso ci vuole l'estintore: premi il tasto giallo e spegniamo le fiamme.", "Estintore!", () => !s.fuoco, { assistito: true }),
       tappa("castello", "Fuoco spento! Con un motore solo si vola lo stesso, ma l'aereo tira a sinistra: tieni girato un po' a destra. Andiamo al castello.", "Stai volando con un motore solo. Lo sanno fare in pochi!"),
-      cinture("vignale"),
-      tappa("vignale", "Ora andiamo verso Vignale, il paese con il campanile.", null),
-      tappa("montechiaro", "Siamo quasi a casa! Una bella curva, verso Montechiaro.", "Il comandante sta meglio: ha aperto un occhio e ha chiesto una cioccolata."),
+      sali("palloni", "Che bello il castello! Adesso saliamo di nuovo sopra le nuvole. Tira su il muso."),
+      cinture("palloni"),
+      tappa("palloni", "Guarda laggiù: ci sono delle mongolfiere sopra le nuvole! Andiamo a salutarle.", "Fai piano piano: le mongolfiere vanno dove le porta il vento."),
+      scendi("montechiaro", "Ciao ciao, mongolfiere! Adesso si torna giù: abbassa il muso, e buchiamo le nuvole."),
+      tappa("montechiaro", "Eccola, la terra! Siamo quasi a casa: andiamo verso Montechiaro, la città con lo stadio.", "Il comandante sta meglio: ha aperto un occhio e ha chiesto una cioccolata."),
       ...rientro.slice(0, 2), ghiaccio, flap, allinea, ...discesa]
   };
 
@@ -332,8 +348,8 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
   }
 
   // partenze
-  if (missione === "tutorial") Object.assign(s, { x: -900, y: 760, z: 16500, v: 95, manetta: 0.48, carrello: 0, carrelloVoluto: 0, aiuto: true });
-  else if (missione === "facile") Object.assign(s, { x: 2300, y: 520, z: 2600, rotta: Math.PI, v: 95, manetta: 0.5, carrello: 0, carrelloVoluto: 0, aiuto: true });
+  if (missione === "tutorial") Object.assign(s, { x: -900, y: 900, z: 16500, v: 95, manetta: 0.48, carrello: 0, carrelloVoluto: 0, aiuto: true });
+  else if (missione === "facile") Object.assign(s, { x: 1500, y: ALTO, z: -2600, rotta: Math.PI, v: 95, manetta: 0.5, carrello: 0, carrelloVoluto: 0, aiuto: true });
   else Object.assign(s, { x: 0, z: 1230, v: 30, manetta: 0.3, flap: 0.6, flapVoluto: 0, terra: true });
   if (missione === "difficile") Object.assign(s, { vento: 1.6, turbolenza: 0.4 });
   if (s.terra) s.y = quota(s.x, s.z);

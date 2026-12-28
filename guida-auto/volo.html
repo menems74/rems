@@ -74,9 +74,10 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as Giocatori from "./giocatori.js?v=2";
 import { creaGrafica } from "./grafica.js?v=3";
-import { creaMondo, quota, acqua, nuvole } from "./volo-mondo.js?v=3";
-import { creaAereo, creaCabina } from "./volo-aereo.js?v=3";
-import { creaVolo, MISSIONI } from "./volo-pilota.js?v=3";
+import { creaMondo, quota, acqua, nuvole } from "./volo-mondo.js?v=4";
+import { creaNubi } from "./volo-nubi.js?v=1";
+import { creaAereo, creaCabina } from "./volo-aereo.js?v=4";
+import { creaVolo, MISSIONI } from "./volo-pilota.js?v=4";
 
 const $ = id => document.getElementById(id), stringi = (v, a, b) => Math.min(b, Math.max(a, v)), G = Math.PI / 180;
 const leggi = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch { return v; } }, salva = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -93,7 +94,8 @@ for (const [x, z, giro] of [[405, 90, 1.57], [405, -70, 1.57], [360, -250, 0.4]]
 disegno.autoClear = false;
 function misura() { disegno.setSize(innerWidth, innerHeight); for (const c of [camera, cabina.camera]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); } }
 addEventListener("resize", misura); misura();
-nuvole(scena, { quante: leggero ? 20 : 36, basse: 640, alte: 1250 });
+nuvole(scena, { quante: leggero ? 20 : 36, basse: 650, alte: 730 }).children.forEach(o => o.renderOrder = 7);
+const nubi = creaNubi(scena, leggero);
 
 // ---------- suoni ----------
 let audio, motori, vento, muto = leggi("volo.muto", false);
@@ -279,7 +281,7 @@ function mostra(s, c, dt, vera) {
   trema.x = (Math.random() - 0.5) * f; trema.y = (Math.random() - 0.5) * f;
   const o = aereo.oggetto; o.position.set(s.x, s.y, s.z); o.rotation.set(s.muso, -s.rotta, -s.rollio, "YXZ"); o.visible = !interno; aereo.aggiorna(s, dt, tempo);
   const dx = Math.sin(s.rotta), dz = -Math.cos(s.rotta);
-  sguardo += ((s.meta && !s.assistito ? 6.5 : 3.4) - sguardo) * Math.min(1, dt * 0.6);        // in viaggio si guarda un po' più in basso, verso i posti
+  sguardo += ((!s.meta || s.gamma > 0.05 ? 3.4 : s.y < 560 ? 11.5 : 9) - sguardo) * Math.min(1, dt * 0.6);        // in viaggio si guarda un po' più in basso, verso i posti
   if (interno) {
     camera.position.set(s.x + dx * 15, s.y + 5.4, s.z + dz * 15);
     camera.rotation.set(s.gamma + Math.max(0, s.muso - s.gamma) * 0.3 - sguardo * G + trema.y * 0.8, -s.rotta, -s.rollio + trema.x * 0.3, "YXZ");
@@ -291,7 +293,7 @@ function mostra(s, c, dt, vera) {
     camera.position.copy(dove); camera.position.x += trema.x * 6; camera.position.y += trema.y * 6; camera.lookAt(guarda.set(s.x + bx * 60, s.y + 5 + Math.sin(s.gamma) * 60, s.z + bz * 60));
   }
   camera.updateMatrixWorld();
-  mondo.campo.aggiorna(tempo, s.x, s.y, s.z); mondo.posti.aggiorna(tempo, dt); cartello(s);
+  mondo.campo.aggiorna(tempo, s.x, s.y, s.z); mondo.posti.aggiorna(tempo, dt); mondo.citta.aggiorna(tempo, dt, camera.position); nubi.aggiorna(camera.position, tempo); cartello(s);
   // i soccorsi corrono verso l'aereo fermo
   const acceso = tempo % 0.5 < 0.25; mondo.mezzi.forEach((m, i) => { m.userData.luce.visible = acceso !== (i % 2 === 0); if (stato === "festa" || stato === "risultati") { const tx = finale.x + 15 + i * 4.5, tz = finale.z - 9 + i * 7, ax = tx - m.position.x, az = tz - m.position.z, d = Math.hypot(ax, az); if (d > 1) { const p = Math.min(d, dt * Math.min(70, d * 0.9 + 4)); m.position.x += ax / d * p; m.position.z += az / d * p; m.position.y = quota(m.position.x, m.position.z); m.rotation.y = Math.atan2(-ax, -az); } } });
   grafica.aggiorna(dt, vera, s.x, s.y, s.z, s.rotta);
@@ -300,10 +302,10 @@ function mostra(s, c, dt, vera) {
   scritte(s); suoni(s);
 }
 // il cartello che indica la prossima tappa, piantato nel paesaggio
-const punta = new THREE.Vector3(), LUOGHI = { "Pale eoliche": [-3170, 210, -2290], "Vulcano": [5750, 700, 1100], "Castello": [2750, 210, 8500] };
+const punta = new THREE.Vector3(), LUOGHI = { "Pale eoliche": [-3170, 210, -2290], "Vulcano": [5750, 890, 1100], "Rivalta": [1950, 260, 4560], "Montechiaro": [-3000, 200, 11300], "Mongolfiere": [2350, 960, 14700], "Castello": [2750, 210, 8500] };
 function cartello(s) {
   const m = stato === "volo" && !s.assistito ? s.meta : null, c = $("cartello");
-  if (m) { const l = LUOGHI[m.nome] || [m.x, 160, m.z], base = m.nome === "Vulcano" ? 0 : quota(l[0], l[2]); punta.set(l[0], base + l[1], l[2]); const lontano = Math.hypot(l[0] - s.x, l[2] - s.z); punta.project(camera);
+  if (m) { const l = LUOGHI[m.nome] || [m.x, 160, m.z], base = l[1] > 800 ? 0 : quota(l[0], l[2]); punta.set(l[0], base + l[1], l[2]); const lontano = Math.hypot(l[0] - s.x, l[2] - s.z); punta.project(camera);
     const si = punta.z < 1 && Math.abs(punta.x) < 0.8 && lontano > 700; c.style.opacity = si ? 1 : 0;
     if (si) { c.style.left = (punta.x + 1) * 50 + "%"; c.style.top = Math.max(document.body.classList.contains("cellulare") ? 53 : 43, Math.min(62, (1 - punta.y) * 50)) + "%"; const t = `${m.nome}<small>${(lontano / 1000).toFixed(1).replace(".", ",")} km</small>`; if (c.dataset.t !== t) { c.dataset.t = t; c.firstChild.innerHTML = t; } } }
   else c.style.opacity = 0;
@@ -314,7 +316,7 @@ function scritte(s) {
   $("allarme").style.display = stato === "volo" && (s.stallo || s.fuoco || s.aria === false && !s.tasti.mascherine || s.consiglio?.urgente) ? "block" : "none";
   if (stato !== "volo" || tempo < prossimeScritte) return;
   prossimeScritte = tempo + 0.08;
-  $("vel").textContent = Math.round(s.v * 3.6); $("alt").textContent = Math.max(0, Math.round(s.y - quota(s.x, s.z))); $("mot").style.width = s.manetta * 100 + "%"; $("calma").style.width = s.calma + "%"; $("calma").style.background = s.calma > 60 ? "#3dff7a" : s.calma > 30 ? "#ffcf33" : "#ff3b30"; $("visi").textContent = (s.calma > 75 ? "😀" : s.calma > 50 ? "😐" : s.calma > 25 ? "😨" : "😱") + " Passeggeri";
+  $("vel").textContent = Math.round(s.v * 3.6); $("alt").textContent = Math.max(0, Math.round(s.y)); $("mot").style.width = s.manetta * 100 + "%"; $("calma").style.width = s.calma + "%"; $("calma").style.background = s.calma > 60 ? "#3dff7a" : s.calma > 30 ? "#ffcf33" : "#ff3b30"; $("visi").textContent = (s.calma > 75 ? "😀" : s.calma > 50 ? "😐" : s.calma > 25 ? "😨" : "😱") + " Passeggeri";
   $("barra").style.visibility = s.avanti == null ? "hidden" : "visible"; $("barra").firstChild.style.width = (s.avanti ?? 0) * 100 + "%";
   $("compito").style.top = Math.max(mezzo === "cellulare" ? 66 : 118, $("radio").getBoundingClientRect().bottom + 10) + "px";
   $("aiutoTasti").style.opacity = s.tempo > 40 ? 0 : 1;
