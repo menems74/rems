@@ -25,23 +25,30 @@ function creaOvatta(N) {
 const forma = `
   uniform sampler2D rumore, ovatta; uniform float tempo;
   vec2 gonfio(vec2 p) {                                      // altezza e altezza sfumata, da 0 a 1 circa
-    p += tempo * vec2(5.0, 2.0);
     return texture2D(ovatta, p / ${LATO}.0).rg + (texture2D(rumore, p / 21000.0).r - 0.5) * 0.5;
   }`;
 
 export function creaNubi(scena, leggero) {
-  const giri = leggero ? 44 : 70, spicchi = leggero ? 72 : 120, v = [], indici = [];
-  for (let j = 0; j <= giri; j++) { const r = j ? 40 * Math.pow(15200 / 40, (j - 1) / (giri - 1)) : 0; for (let i = 0; i <= spicchi; i++) { const a = i / spicchi * Math.PI * 2; v.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
-  for (let j = giri - 1; j >= 0; j--) for (let i = 0; i < spicchi; i++) { const a = j * (spicchi + 1) + i, b = a + spicchi + 1; indici.push(a, a + 1, b, a + 1, b + 1, b); }      // dal più lontano al più vicino: si sovrappongono nel verso giusto
+  // griglie quadrate una dentro l'altra, sempre più larghe. Si spostano a scatti interi, così ogni punto resta fermo sul mondo come il terreno
+  const N = leggero ? 48 : 64, BASE = leggero ? 60 : 40, v = [], celle = [], indici = [];
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) v.push(i - N / 2, 0, j - N / 2);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) celle.push([Math.hypot(i + 0.5 - N / 2, j + 0.5 - N / 2), j * (N + 1) + i]);
+  for (const [, a] of celle.sort((a, b) => b[0] - a[0])) { const b = a + N + 1; indici.push(a, b, a + 1, b, b + 1, a + 1); }      // dal più lontano al più vicino: si sovrappongono nel verso giusto
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setIndex(indici);
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: { rumore: comuni.rumore, ovatta: { value: creaOvatta(leggero ? 256 : 512) }, tempo: comuni.tempo, coloreNebbia: comuni.coloreNebbia, versoSole: comuni.versoSole, sopra: { value: 0 }, buio: { value: 0 }, occhio: { value: new THREE.Vector3() } },
-    vertexShader: `${forma} varying vec3 vP; uniform float sopra;
-      void main() { vec4 p = modelMatrix * vec4(position, 1.0); p.y += (gonfio(p.xz).x - 0.5) * mix(60.0, 215.0, sopra); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: `${forma} varying vec3 vP; uniform vec3 coloreNebbia, versoSole, occhio; uniform float sopra, buio;
+    vertexShader: `${forma} varying vec3 vP; uniform float sopra, passo; uniform vec3 occhio, angolo;
+      void main() {
+        vec3 p = vec3(position.x * passo + angolo.x, angolo.y, position.z * passo + angolo.z);
+        vec2 l = abs(p.xz - occhio.xz) / (passo * ${(N / 2).toFixed(1)}); float k = smoothstep(0.7, 0.9, max(l.x, l.y));
+        p.xz -= fract(position.xz * 0.5) * 2.0 * passo * k;    // verso il bordo i punti si uniscono a quelli della griglia più larga: niente fessure
+        vec2 h = gonfio(p.xz); p.y += (mix(h.x, h.y, smoothstep(1200.0, 5000.0, distance(p.xz, occhio.xz))) - 0.5) * mix(60.0, 215.0, sopra);
+        vP = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `${forma} varying vec3 vP; uniform vec3 coloreNebbia, versoSole, occhio; uniform float sopra, buio; uniform vec3 buco;
       #include <common>
       void main() {
+        if (max(abs(vP.x - buco.x), abs(vP.z - buco.y)) < buco.z) discard;      // qui c'è già la griglia più fitta
         float d = distance(vP, occhio), e = 11.0 + d * 0.006, lontano = smoothstep(1500.0, 9000.0, d);
         vec2 q = gonfio(vP.xz), qx = gonfio(vP.xz + vec2(e, 0.0)), qz = gonfio(vP.xz + vec2(0.0, e));
         float h = mix(q.x, q.y, lontano);
@@ -57,17 +64,26 @@ export function creaNubi(scena, leggero) {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, coloreNebbia, smoothstep(5000.0, 15000.0, d) * 0.8);
       }`
   });
-  const mare = new THREE.Mesh(g, m); mare.frustumCulled = false; mare.renderOrder = 6; scena.add(mare);
+  const livelli = Array.from({ length: 5 }, (_, i) => {
+    const q = m.clone(); for (const k of Object.keys(m.uniforms)) q.uniforms[k] = m.uniforms[k];
+    Object.assign(q.uniforms, { passo: { value: BASE * 2 ** i }, angolo: { value: new THREE.Vector3() }, buco: { value: new THREE.Vector3(0, 0, -1) } });
+    const o = new THREE.Mesh(g, q); o.frustumCulled = false; o.renderOrder = 6 - i * 0.01; scena.add(o); return q.uniforms; });
   // dentro la nuvola non si vede quasi niente: un bianco che va e viene
   const bianco = new THREE.Mesh(new THREE.SphereGeometry(20, 12, 8), new THREE.MeshBasicMaterial({ color: "#eef3f9", side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, fog: false })); bianco.renderOrder = 20; const chiaro = new THREE.Color("#eef3f9"), scuro = new THREE.Color("#4b545f"); bianco.frustumCulled = false; scena.add(bianco);
   return { aggiorna(o, tempo, buio = 0) {
     const centro = (NUBI.sotto + NUBI.sopra) / 2, mezzo = (NUBI.sopra - NUBI.sotto) / 2, k = Math.abs(o.y - centro) / mezzo;
     m.uniforms.buio.value = buio; m.uniforms.sopra.value = o.y > centro ? 1 : 0; m.uniforms.occhio.value.copy(o);
-    mare.position.set(o.x, centro, o.z);
+    livelli.forEach((u, i) => { const d = u.passo.value * 2, x = Math.round(o.x / d) * d, z = Math.round(o.z / d) * d; u.angolo.value.set(x, centro, z); if (livelli[i + 1]) livelli[i + 1].buco.value.set(x, z, u.passo.value * N / 2 - 2); });
     const fitto = Math.min(1, Math.max(0, (1.25 - k) / 0.45));
     // nella tempesta si vola in mezzo a brandelli grigi, che però restano dietro all'aereo
     const strappi = buio * (0.5 + 0.26 * Math.sin(tempo * 0.9) + 0.16 * Math.sin(tempo * 2.3)), fuori = strappi > fitto;
     bianco.position.copy(o); bianco.scale.setScalar(fuori ? 7 : 1); bianco.material.depthTest = fuori; bianco.material.color.copy(chiaro).lerp(scuro, buio);
     bianco.material.opacity = Math.max(strappi, fitto * (0.95 + 0.05 * Math.sin(tempo * 2.3))); bianco.visible = bianco.material.opacity > 0.005;
   } };
+}
+
+// i batuffoli sono figurine sempre rivolte a chi guarda: senza questo, in curva si inclinerebbero insieme all'aereo
+export function raddrizza(figure, camera) {
+  const e = camera.matrixWorld.elements, giro = Math.atan2(e[1], e[5]);
+  for (const o of figure) if (o.isSprite) { o.userData.giro ??= o.material.rotation; o.material.rotation = o.userData.giro - giro; }
 }

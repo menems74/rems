@@ -10,7 +10,7 @@ export const inPista = (x, z) => Math.abs(x) < PISTA.mezza && z < PISTA.inizio &
 export const MISSIONI = [
   { id: "tutorial", icona: "🎓", nome: "Tutorial", nota: "Impari i comandi, uno alla volta" },
   { id: "facile", icona: "🟢", nome: "Facile", nota: "Sei già in volo: pochi ostacoli e si atterra" },
-  { id: "medio", icona: "🟡", nome: "Medio", nota: "Decolli tu: 10 minuti tra aerei, stormi e tempesta" },
+  { id: "medio", icona: "🟡", nome: "Medio", nota: "Decolli tu: ostacoli, tempesta e passeggeri da aiutare" },
   { id: "difficile", icona: "🔴", nome: "Difficile", nota: "Più ostacoli, vento, guasti e meno aiuti" }];
 // quanto aiuta il pilota automatico di nascosto: [muso, curve]
 const AIUTI = { tutorial: [0.45, 0.9], facile: [0.4, 0.8], medio: [0.22, 0.5], difficile: [0.08, 0.15] };
@@ -28,7 +28,7 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
   const s = {
     x: 0, y: 0, z: 0, rotta: 0, gamma: 0, rollio: 0, muso: 0, v: 95, manetta: 0.5, freno: 0,
     carrello: 1, carrelloVoluto: 1, flap: 0, flapVoluto: 0, terra: false, motoreRotto: false, vento: 0, turbolenza: 0,
-    guida: false, tempo: 0, calma: 100, inLinea: 0, inFinale: 0, motori: [true, true], fuoco: false, tasti: { cinture: false, luci: false, mascherine: false, tergi: false }, rimbalzi: 0, ostacoli: [], incontri: 0, evitati: 0, tempesta: 0, tempestaVoluta: 0, raffica: 0, schiva: null, bagnato: false, tocco: null, stallo: false, finita: false, sale: 0
+    guida: false, tempo: 0, calma: 100, inLinea: 0, inFinale: 0, motori: [true, true], fuoco: false, tasti: { cinture: false, luci: false, mascherine: false, tergi: false }, rimbalzi: 0, ostacoli: [], incontri: 0, evitati: 0, tempesta: 0, tempestaVoluta: 0, raffica: 0, schiva: null, inCabina: null, tornato: false, aiutati: 0, bagnato: false, tocco: null, stallo: false, finita: false, sale: 0
   };
   let spinta = 0, fase = 0;                                // velocità con cui cambia la salita; fase della turbolenza
 
@@ -125,7 +125,7 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
     const centro = t.pista ? Math.round(20 * stringi(1.15 - Math.abs(t.x) / 30 - Math.max(0, Math.abs(t.z - 850) - 250) / 1500, 0.2, 1)) : 0;
     const linea = s.inFinale > 3 ? Math.round(20 * stringi(s.inLinea / s.inFinale * 1.15, 0, 1)) : 10, calma = Math.round(s.calma / 5);
     const punti = Math.max(0, dolce) + centro + linea + calma;
-    evento("fine", { esito: esito === "ammaraggio" ? esito : t.pista ? "pista" : "prato", punti, stelle: punti >= 84 && t.pista ? 3 : punti >= 60 ? 2 : 1, voci: { dolce: Math.max(0, dolce), centro, linea, calma }, colpo: t.colpo, rimbalzi: s.rimbalzi, evitati: s.evitati, incontri: s.incontri });
+    evento("fine", { esito: esito === "ammaraggio" ? esito : t.pista ? "pista" : "prato", punti, stelle: punti >= 84 && t.pista ? 3 : punti >= 60 ? 2 : 1, voci: { dolce: Math.max(0, dolce), centro, linea, calma }, colpo: t.colpo, rimbalzi: s.rimbalzi, evitati: s.evitati, incontri: s.incontri, aiutati: s.aiutati });
   }
 
   // ---------- un consiglio alla volta: finché non è risolto (o passa un po' di tempo) non se ne dà un altro ----------
@@ -231,6 +231,12 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
     { voce: "Adesso tieni forte! Il vento ci spinge: quando vedi la freccia, gira da quella parte e tieni l'aereo dritto.", breve: "Tieni l'aereo dritto", reggi: forza, verso: META, salva: true, attesa: 0.5,
       inizio: () => { s.schiva = "lato"; s.tempestaVoluta = 1; s.bagnato = true; s.ostacoli = []; if (STRADA[missione]) { s.z = GIU + STRADA[missione][1]; s.x *= 0.3; } evento("fulmine", { lontano: 0, forte: true }); },
       get luce() { return gradi() > 7 ? "sinistra" : gradi() < -7 ? "destra" : ""; }, fatto: () => daQuanto > durata, avanti: () => stringi(daQuanto / durata, 0, 1) }];
+  // pilota automatico: l'aereo va da solo, e si va in cabina ad aiutare i passeggeri. Il volo riprende con torna()
+  const passeggeri = (quanti, tema, voce, altro = { verso: META }) => tasto("auto", voce, "Pilota automatico", () => s.tornato, { assistito: true, salva: true, servizio: { quanti, tema }, inizio: () => { s.tornato = false; s.schiva = null; s.tempestaVoluta = 0; s.bagnato = s.tasti.tergi = false; }, ...altro });
+  function torna(aiutati) {
+    const libero = !passo.servizio; if (!libero) minimo = 0; s.inCabina = null; s.tasti.auto = false; s.tornato = true; s.aiutati += aiutati; s.calma = Math.min(100, s.calma + 6 * aiutati); fuoco = null; pausa = 3;
+    if (libero) { di("Bentornato ai comandi! I passeggeri sono molto più contenti."); ultimoAiuto = 5; }
+  }
   const manca = tasto("mascherine", "Attenzione, in cabina manca l'aria! Presto, fai scendere le mascherine: è il tasto giallo.", "Mascherine!", () => s.tasti.mascherine, { assistito: true, verso: META, salva: true, inizio: () => { s.aria = false; evento("allarme"); } });
   const ghiaccio = { ...ruote, voce: "Le ruote sono bloccate dal ghiaccio! Tieni premuto il tasto giallo, senza lasciarlo, finché scendono.", breve: "Tieni premuto: sblocca le ruote", inizio: () => { base = 0; s.bloccato = true; },
     fatto: (c, dt) => { if (s.bloccato) { base = c.tenuto === "ruote" ? base + dt : Math.max(0, base - dt); if (base > 3) { s.bloccato = false; premuto = true; s.carrelloVoluto = 1; evento("tasto", { id: "ruote", acceso: true }); } } return !s.bloccato && s.carrello > 0.98; }, avanti: () => s.bloccato ? base / 3 : 1 };
@@ -270,7 +276,8 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
       { voce: "Senti come spingono? " + dici("Per rallentare, premi il pedale del freno.", "Per rallentare, premi il tasto meno."), breve: "Rallenta", luce: "meno", fatto: () => s.manetta < 0.45, avanti: () => stringi((0.8 - s.manetta) / 0.35, 0, 1), aiuto: () => ANCORA },
       tasto("cinture", "Ora guarda i tasti dell'aereo. Quando ne serve uno, diventa giallo. Proviamo: accendi il segnale delle cinture.", "Allaccia le cinture", () => s.tasti.cinture, { assistito: true }),
       tasto("mascherine", "Bene! Questo invece fa scendere le mascherine, se in cabina manca l'aria. Provalo.", "Mascherine", () => s.tasti.mascherine, { assistito: true }),
-      tasto("motore1", "Questo accende e spegne il motore sinistro. Spegnilo, senza paura.", "Spegni il motore sinistro", () => !s.motori[0], { assistito: true }),
+      passeggeri(2, "misto", "Quando siamo tranquilli puoi mettere il pilota automatico, e andare ad aiutare i passeggeri. Prova!", {}),
+      tasto("motore1", "Bentornato! Questo accende e spegne il motore sinistro. Spegnilo, senza paura.", "Spegni il motore sinistro", () => !s.motori[0], { assistito: true }),
       tasto("motore1", "Visto? Con un motore solo si vola lo stesso. Adesso riaccendilo.", "Riaccendi il motore", () => s.motori[0], { assistito: true }),
       tasto("luci", "Queste sono le luci: così dalla pista ci vedono arrivare. Accendile.", "Accendi le luci", () => s.tasti.luci, { assistito: true }),
       ruote, flap,
@@ -281,12 +288,16 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
       viaggio("Bravissimo! Al comandante pensa un medico di bordo. La pista è dritta davanti a noi: vola in quella direzione.", 14),
       schiva("aereo", 1, "Attento, c'è un altro aereo che ci viene incontro! Gira a destra e lascialo passare.", "Aereo! Gira a destra"),
       viaggio("Perfetto! Adesso torna verso la pista: segui la freccia.", 17),
+      passeggeri(2, "cibo", "Siamo tranquilli, e i passeggeri hanno bisogno di te. Metti il pilota automatico: è il tasto giallo."),
+      viaggio("Bravissimo, sono tutti contenti! Eccoti di nuovo ai comandi.", 8),
       schiva("mongolfiera", -1, "Guarda, una mongolfiera proprio davanti! Passa a sinistra, senza spaventarla.", "Mongolfiera! Gira a sinistra"),
       viaggio("Bravissimo, ti hanno salutato! Torna verso la pista.", 17, "Il comandante sta meglio: ha aperto un occhio e ha chiesto una cioccolata."),
       schiva("uccelli", 1, "Uno stormo di oche! Alza il muso e passaci sopra.", "Uccelli! Vai su"),
       viaggio("Che bravo! Le oche ringraziano.", 12),
       ...tempesta(9, 20),
-      viaggio("Ce l'hai fatta! È tornato il sole. La pista è vicina!"),
+      viaggio("Ce l'hai fatta! È tornato il sole.", 6),
+      passeggeri(2, "cure", "Nella tempesta qualcuno si è fatto male! Metti il pilota automatico, e vai a curarli."),
+      viaggio("Sei stato un dottore bravissimo! Adesso la pista è vicina."),
       ...rientro],
     medio: [...decollo,
       viaggio("Guarda che mare di nuvole! La pista è lontana, ma è sempre dritta davanti a noi: vola in quella direzione.", 15),
@@ -294,6 +305,8 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
       viaggio("Bravissimo, adesso respirano tutti! Continua dritto.", 14),
       schiva("aereo", 1, "Attento, c'è un altro aereo che ci viene incontro! Gira a destra e lascialo passare.", "Aereo! Gira a destra"),
       viaggio("Perfetto! Adesso torna verso la pista: segui la freccia.", 18, "Al comandante pensa un medico di bordo. Tu stai andando benissimo."),
+      passeggeri(3, "cibo", "Siamo tranquilli, e i passeggeri hanno bisogno di te. Metti il pilota automatico: è il tasto giallo."),
+      viaggio("Bravissimo, sono tutti contenti! Eccoti di nuovo ai comandi.", 8),
       schiva("mongolfiera", -1, "Mongolfiere sulla nostra strada! Questa la passi a sinistra.", "Mongolfiera! Gira a sinistra"),
       schiva("mongolfiera", 1, "Eccone un'altra! Questa la passi a destra.", "Mongolfiera! Gira a destra"),
       viaggio("Che slalom! Torna verso la pista.", 17),
@@ -303,7 +316,9 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
       schiva("temporale", -1, "Un altro nuvolone! Stavolta passa a sinistra.", "Temporale! Gira a sinistra"),
       viaggio("Ottimo lavoro! Torna verso la pista.", 15),
       ...tempesta(13, 32),
-      viaggio("Ce l'hai fatta! È tornato il sole, e i passeggeri applaudono. Vai verso la pista.", 16),
+      viaggio("Ce l'hai fatta! È tornato il sole, e i passeggeri applaudono.", 7),
+      passeggeri(3, "cure", "Nella tempesta qualcuno si è fatto male! Metti il pilota automatico, e vai a curarli."),
+      viaggio("Sei stato un dottore bravissimo! Riprendi i comandi, e vai verso la pista.", 9),
       schiva("traverso", -1, "Attento, un aereo ci taglia la strada! Abbassa il muso e passaci sotto.", "Aereo! Vai giù"),
       viaggio("Per un soffio! La pista è vicina: continua dritto."),
       ...rientro],
@@ -314,6 +329,8 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
       schiva("aereo", 1, "Attento, un aereo ci viene incontro! Gira a destra, subito!", "Aereo! Gira a destra"),
       schiva("aereo", -1, "Eccone un altro! Questo passalo a sinistra!", "Aereo! Gira a sinistra"),
       viaggio("Che riflessi! Torna verso la pista.", 15),
+      passeggeri(3, "cibo", "Un attimo di calma: metti il pilota automatico, e vai a vedere di cosa hanno bisogno i passeggeri."),
+      viaggio("Bravissimo! Eccoti di nuovo ai comandi.", 7),
       schiva("mongolfiera", 1, "Mongolfiere sulla nostra strada! Questa la passi a destra.", "Mongolfiera! Gira a destra"),
       schiva("mongolfiera", -1, "Un'altra! Passa a sinistra.", "Mongolfiera! Gira a sinistra"),
       schiva("uccelli", 1, "E adesso uno stormo di oche! Alza il muso.", "Uccelli! Vai su"),
@@ -325,7 +342,9 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
       viaggio("Ce l'hai fatta! È tornato il sole.", 9),
       tasto("motore1", "Un fulmine ha colpito il motore sinistro, e ha preso fuoco! Niente panico: spegnilo dal tasto giallo.", "Spegni il motore sinistro!", () => !s.motori[0], { assistito: true, verso: META, salva: true, inizio: () => { s.fuoco = true; s.motoreRotto = true; evento("allarme"); } }),
       tasto("estintore", "Bravo. Adesso ci vuole l'estintore: premi il tasto giallo e spegniamo le fiamme.", "Estintore!", () => !s.fuoco, { assistito: true }),
-      viaggio("Fuoco spento! Con un motore solo si vola lo stesso, ma l'aereo tira a sinistra: tieni girato un po' a destra.", 15),
+      viaggio("Fuoco spento! Con un motore solo si vola lo stesso, ma l'aereo tira a sinistra: tieni girato un po' a destra.", 9),
+      passeggeri(4, "cure", "Nella tempesta qualcuno si è fatto male! Metti il pilota automatico, e vai a curarli."),
+      viaggio("Sei stato un dottore bravissimo! Riprendi i comandi.", 7),
       schiva("traverso", -1, "Attento, un aereo ci taglia la strada! Abbassa il muso, subito!", "Aereo! Vai giù"),
       viaggio("Per un soffio! La pista è vicina: continua dritto."),
       ...rientro.slice(0, 2), ghiaccio, flap, allinea, ...discesa]
@@ -337,6 +356,11 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
     if (s.finita || (!s.guida && id !== "radio")) return;
     const fatto = acceso => evento("tasto", { id, acceso });
     if (passo?.tasto === id && !s.bloccato) { if (premuto) return; premuto = true; }      // un secondo tocco non disfa quello che la torre ha appena chiesto
+    if (id === "auto") {
+      const libero = passo.naviga && !s.finale && s.meta?.nome === "Pista" && s.y > 800 && s.tempesta < 0.1;
+      if (!passo.servizio && !libero) { evento("bloccato"); return passo.tasto || s.schiva ? undefined : di("Adesso mi servi ai comandi! Il pilota automatico si mette quando siamo tranquilli, sopra le nuvole."); }
+      s.tasti.auto = true; s.inCabina = passo.servizio ?? { quanti: 2, tema: "misto" }; fatto(true); return evento("cabina", { ...s.inCabina, indovina: missione === "difficile" });
+    }
     if (id === "radio") { s.risposto = true; return fatto(true); }
     if (id === "ruote") { if (s.terra) return; if (s.bloccato) return evento("bloccato"); s.carrelloVoluto = 1 - s.carrelloVoluto; return fatto(!!s.carrelloVoluto); }
     if (id === "flap") { if (s.terra) return; s.flapVoluto = 1 - s.flapVoluto; return fatto(!!s.flapVoluto); }
@@ -390,7 +414,7 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
   }
 
   function aggiorna(dt, c) {
-    if (s.finita) return;
+    if (s.finita || s.inCabina) return;
     s.tempo += dt;
     vola(dt, s.guida ? c : { sterzo: 0 });
     if (s.finita) return;
@@ -414,5 +438,5 @@ export function creaVolo({ missione, mezzo, quota, acqua, evento }) {
   else Object.assign(s, { x: 0, z: 1230, v: 30, manetta: 0.3, flap: 0.6, flapVoluto: 0, terra: true });
   if (missione === "difficile") Object.assign(s, { vento: 1.6, turbolenza: 0.4 });
   if (s.terra) s.y = quota(s.x, s.z);
-  return { s, aggiorna, premi, giro: missione === "tutorial" ? [] : [META], riprova, avvia: prossimo, get passo() { return passo; }, salta: z => { Object.assign(s, { x: 0, z, y: planata(z), rotta: 0, gamma: -DISCESA, v: 72, manetta: 0.42, carrello: 1, carrelloVoluto: 1, flap: 1, flapVoluto: 1 }); passi = discesa; n = -1; prossimo(); } };
+  return { s, aggiorna, premi, torna, giro: missione === "tutorial" ? [] : [META], riprova, avvia: prossimo, get passo() { return passo; }, salta: z => { Object.assign(s, { x: 0, z, y: planata(z), rotta: 0, gamma: -DISCESA, v: 72, manetta: 0.42, carrello: 1, carrelloVoluto: 1, flap: 1, flapVoluto: 1 }); passi = discesa; n = -1; prossimo(); } };
 }

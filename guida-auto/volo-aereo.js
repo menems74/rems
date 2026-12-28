@@ -1,6 +1,6 @@
 // L'aereo visto da fuori e la cabina di pilotaggio, con gli strumenti veri e il comandante svenuto accanto.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { PISTA, DISCESA, planata } from "./volo-pilota.js?v=5";
+import { PISTA, DISCESA, planata } from "./volo-pilota.js?v=6";
 const G = Math.PI / 180, stringi = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // ---------- l'aereo di linea: muso verso -z, le ruote toccano y = 0 ----------

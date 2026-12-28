@@ -1,7 +1,8 @@
 // Quello che si incontra in volo: altri aerei, oche, mongolfiere, nuvoloni con i fulmini e la grande tempesta.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import { comuni } from "./trame.js?v=3";
-import { creaAereo } from "./volo-aereo.js?v=5";
+import { raddrizza } from "./volo-nubi.js?v=3";
+import { creaAereo } from "./volo-aereo.js?v=6";
 
 const tra = (a, b) => a + Math.random() * (b - a);
 function batuffolo() {
@@ -23,7 +24,7 @@ function saetta(alta) {
 const materialeSaetta = () => new THREE.MeshBasicMaterial({ color: "#f2f0ff", side: THREE.DoubleSide, fog: false, toneMapped: false, transparent: true, depthWrite: false });
 
 export function creaOstacoli(scena, disegno, grafica, leggero) {
-  const mappa = batuffolo(), nascosti = [];
+  const mappa = batuffolo(), nascosti = []; let vista = null;
   const riserva = (quanti, crea) => { const v = Array.from({ length: quanti }, () => { const o = crea(); o.oggetto.visible = false; scena.add(o.oggetto); return o; }); nascosti.push(...v); return v; };
   // un altro aereo di linea, blu
   const aerei = riserva(2, () => { const a = creaAereo(), g = new THREE.Group(); a.oggetto.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; if (o.material.color?.getHexString() === "d92b2b") o.material.color.set("#1e63c8"); if (o.material.map) o.material.color.set("#d6e4fb"); } }); g.add(a.oggetto); g.scale.setScalar(2.5);
@@ -43,7 +44,7 @@ export function creaOstacoli(scena, disegno, grafica, leggero) {
       m.position.set(Math.cos(a) * r * 0.6, y, Math.sin(a) * r * 0.6); m.scale.set(l, l * 0.8, 1); m.renderOrder = 8; m.userData.buio = 0.1 + 0.62 * t * t * t; g.add(m); pezzi.push(m); }
     const luce = new THREE.Mesh(saetta(620), materialeSaetta()); luce.position.y = 60; luce.renderOrder = 9; g.add(luce);
     let fino = 0, prossimo = 1;
-    return { oggetto: g, muovi(k, tempo, dt, tuona) { g.position.set(k.x, k.y, k.z); if ((prossimo -= dt) < 0) { prossimo = tra(1.6, 4); fino = tempo + 0.28; luce.geometry.dispose(); luce.geometry = saetta(620); luce.position.x = tra(-140, 140); luce.position.z = 380; tuona(0.7); }
+    return { oggetto: g, muovi(k, tempo, dt, tuona) { g.position.set(k.x, k.y, k.z); raddrizza(pezzi, vista); if ((prossimo -= dt) < 0) { prossimo = tra(1.6, 4); fino = tempo + 0.28; luce.geometry.dispose(); luce.geometry = saetta(620); luce.position.x = tra(-140, 140); luce.position.z = 380; tuona(0.7); }
       const acceso = tempo < fino && tempo * 18 % 1 < 0.7; luce.visible = acceso; pezzi.forEach((m, i) => { const b = m.userData.buio + (acceso ? 0.5 * (0.5 + 0.5 * Math.sin(i * 5)) : 0); m.material.color.setRGB(b, b * 1.06, b * 1.22); }); } }; });
   const tipi = { aereo: aerei, traverso: aerei, uccelli: stormi, mongolfiera: palloni, temporale: nembi };
 
@@ -58,7 +59,7 @@ export function creaOstacoli(scena, disegno, grafica, leggero) {
   return {
     fulmina(camera, rotta, lontano, forte) { const a = rotta + tra(-0.55, 0.55), d = 700 + lontano * 1500; fulmine.geometry.dispose(); fulmine.geometry = saetta(900); fulmine.position.set(camera.x + Math.sin(a) * d, camera.y + 380, camera.z - Math.cos(a) * d); bagliore = forte ? 1.6 : 1 - lontano * 0.4; spento = 0.32; },
     aggiorna(s, camera, tempo, dt, tuona) {
-      const usati = new Set();
+      const usati = new Set(); vista = camera;
       for (const k of s.ostacoli ?? []) { const o = tipi[k.tipo].find(o => o.di === k.n && !usati.has(o)) ?? tipi[k.tipo].find(o => !usati.has(o) && !(s.ostacoli.some(q => q !== k && q.n === o.di))); if (!o) continue; o.di = k.n; usati.add(o); o.muovi(k, tempo, dt, tuona); }
       nascosti.forEach(o => o.oggetto.visible = usati.has(o));
       const buio = s.tempesta ?? 0; bagliore = Math.max(0, bagliore - dt * 3.2); spento -= dt; fulmine.visible = spento > 0 && spento * 16 % 1 < 0.75;

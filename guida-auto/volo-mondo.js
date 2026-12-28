@@ -5,7 +5,7 @@ import { fondi, schiera, maglia, creaAuto } from "./modelli.js?v=3";
 import { catena } from "./grafica.js?v=3";
 import { creste } from "./creste.js?v=3";
 import { CITTA, creaCitta } from "./volo-citta.js?v=1";
-import { PISTA, planata } from "./volo-pilota.js?v=5";
+import { PISTA, planata } from "./volo-pilota.js?v=6";
 
 const X0 = -8500, Z0 = -9500, LARGO = 17000, LUNGO = 27000;
 let seme = 41;
