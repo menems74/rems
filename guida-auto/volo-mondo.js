@@ -1,10 +1,10 @@
 // Il mondo di Emergenza Volo visto dall'alto: campi, paesi, fiume, lago, monti e l'aeroporto con la pista.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { comuni, STRATO, matAcqua, matMontagna } from "./trame.js?v=3";
-import { fondi, schiera, maglia, creaAuto } from "./modelli.js?v=3";
-import { catena } from "./grafica.js?v=3";
+import { comuni, STRATO, matAcqua, matMontagna } from "./trame.js?v=4";
+import { fondi, schiera, maglia, creaAuto } from "./modelli.js?v=4";
+import { catena } from "./grafica.js?v=4";
 import { creste } from "./creste.js?v=3";
-import { CITTA, creaCitta } from "./volo-citta.js?v=1";
+import { CITTA, creaCitta } from "./volo-citta.js?v=2";
 import { PISTA, planata } from "./volo-pilota.js?v=6";
 
 const X0 = -8500, Z0 = -9500, LARGO = 17000, LUNGO = 27000;
@@ -101,6 +101,8 @@ function terreno(scena, alta) {
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.33))), diffuseColor.rgb, 0.92) * 0.88;
         float n = texture2D(rumore, vDove.xz / 900.0).r - 0.5;
         vec3 sasso = texture(trame, vec3(vDove.xz / 60.0, ${STRATO.roccia}.0)).rgb * vec3(0.62, 0.6, 0.57);
+        float ombra = texture2D(rumore, vDove.xz / 5200.0 + 0.2).g * 0.7 + texture2D(rumore, vDove.xz / 1500.0).b * 0.3;      // le ombre delle nuvole sui campi
+        diffuseColor.rgb *= 1.06 - 0.36 * smoothstep(0.50, 0.62, ombra);
         float r = smoothstep(260.0, 430.0, vAlta + n * 260.0 + (0.9 - vRipido) * 500.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, sasso, r);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), smoothstep(560.0, 660.0, vAlta + n * 220.0));`);

@@ -1,6 +1,6 @@
 // Modelli 3D condivisi dai due giochi: alberi con foglie vere, edifici, persone e automobili con carrozzeria modellata.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { STRATO, METRI, RITAGLIO, matOpaco, matFoglie, matMontagna, ombraFoglie } from "./trame.js?v=3";
+import { STRATO, METRI, RITAGLIO, matOpaco, matFoglie, matMontagna, ombraFoglie } from "./trame.js?v=4";
 import { creste } from "./creste.js?v=3";
 const materiali = {};
 export const materiale = colore => materiali[colore] ??= new THREE.MeshLambertMaterial({ color: colore, side: THREE.DoubleSide });

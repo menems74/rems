@@ -95,9 +95,9 @@
 import { creaTablet } from "./tablet.js?v=5";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as Giocatori from "./giocatori.js";
-import { materiale, caso, scegli, fondi, MODELLI, creaAuto, creaMoto, muoviAuto, dettaglioAuto, coloriTraffico, sagomaPersona, schiera, dettaglio, maglia, tubo } from "./modelli.js?v=3";
-import { STRATO, METRI, matOpaco, matTerreno, matAcqua, matMontagna } from "./trame.js?v=3";
-import { creaGrafica, creaPrato, catena, QUALITA } from "./grafica.js?v=3";
+import { materiale, caso, scegli, fondi, MODELLI, creaAuto, creaMoto, muoviAuto, dettaglioAuto, coloriTraffico, sagomaPersona, schiera, dettaglio, maglia, tubo } from "./modelli.js?v=4";
+import { STRATO, METRI, matOpaco, matTerreno, matAcqua, matMontagna } from "./trame.js?v=4";
+import { creaGrafica, creaPrato, catena, QUALITA } from "./grafica.js?v=4";
 Giocatori.impostaModo("pacchi");
 
 function leggi(chiave, predefinito) {
@@ -2020,7 +2020,7 @@ function aggiorna(istante) {
   document.getElementById("dove").textContent = `${meta.e.nome} · ${Math.round(Math.hypot(meta.x - x, meta.z - z) / 10) * 10} m in linea d'aria`;
   document.getElementById("freccia").style.transform = `rotate(${Math.atan2(meta.x - x, z - meta.z) - angolo}rad)`;
 
-  disegno.render(scena, camera);
+  grafica.disegna(scena, camera, { spinta: Math.min(1, Math.max(0, (Math.abs(velocita) - 16) / 30)) * 0.5 });
   requestAnimationFrame(aggiorna);
 }
 

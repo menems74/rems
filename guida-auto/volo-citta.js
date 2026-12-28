@@ -1,6 +1,6 @@
 // Le città di Emergenza Volo: isolati, grattacieli con le finestre, parchi, stadio, ruota panoramica e traffico.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { fondi, schiera, maglia } from "./modelli.js?v=3";
+import { fondi, schiera, maglia } from "./modelli.js?v=4";
 
 // alto = il grattacielo più alto in metri
 export const CITTA = [
@@ -14,9 +14,10 @@ function vetrate() {                                       // le facciate: fines
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tipo; varying float vTipo; varying vec3 vMuro, vLato;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTipo = tipo; vLato = normal; vMuro = (position + vec3(0.5, 0.0, 0.5)) * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vTipo; varying vec3 vMuro, vLato;")
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vTipo; varying vec3 vMuro, vLato; float sole;")
+      .replace("#include <opaque_fragment>", "outgoingLight += vec3(1.5, 1.2, 0.8) * sole; #include <opaque_fragment>".replace("; #", ";\n#"))
       .replace("#include <color_fragment>", `#include <color_fragment>
-        if (vLato.y > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42), 0.6);
+        sole = 0.0; if (vLato.y > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42), 0.6);
         else {
           vec2 q = vec2(abs(vLato.x) > 0.5 ? vMuro.z : vMuro.x, vMuro.y) / (vTipo > 0.5 ? vec2(5.0, 7.0) : vec2(5.5, 4.6));
           vec2 f = abs(fract(q) - 0.5), w = fwidth(q);
@@ -26,6 +27,7 @@ function vetrate() {                                       // le facciate: fines
           finestra = mix(vTipo > 0.5 ? 0.78 : 0.34, finestra, vicino);
           vec3 vetro = vTipo > 0.5 ? mix(vec3(0.10, 0.24, 0.36), vec3(0.36, 0.62, 0.80), clamp(vMuro.y / 190.0 + caso * 0.25 * vicino, 0.0, 1.0)) : mix(vec3(0.10, 0.15, 0.22), vec3(0.34, 0.44, 0.52), caso * vicino);
           diffuseColor.rgb = mix(diffuseColor.rgb, vetro, finestra);
+          sole = finestra * step(0.5, vTipo) * smoothstep(0.75, 1.0, dot(vLato, normalize(vec3(0.62, 0.0, 0.42)))) * (0.4 + 0.6 * caso);      // i vetri verso il sole scintillano
           diffuseColor.rgb *= 0.72 + 0.28 * smoothstep(0.0, 22.0, vMuro.y);
         }`);
   };

@@ -1,6 +1,6 @@
 // Il mare di nuvole di Emergenza Volo: da sopra è una distesa bianca e gonfia, da sotto un cielo a nuvole con larghi squarci.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { comuni } from "./trame.js?v=3";
+import { comuni } from "./trame.js?v=4";
 
 export const NUBI = { sotto: 585, sopra: 800 };             // tra queste quote si è dentro la nuvola
 const LATO = 6400;                                          // ogni quanti metri il disegno si ripete
@@ -37,7 +37,7 @@ export function creaNubi(scena, leggero) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setIndex(indici);
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { rumore: comuni.rumore, ovatta: { value: creaOvatta(leggero ? 256 : 512) }, tempo: comuni.tempo, coloreNebbia: comuni.coloreNebbia, versoSole: comuni.versoSole, sopra: { value: 0 }, buio: { value: 0 }, occhio: { value: new THREE.Vector3() } },
+    uniforms: { rumore: comuni.rumore, ovatta: { value: creaOvatta(leggero ? 256 : 512) }, tempo: comuni.tempo, lineare: comuni.lineare, coloreNebbia: comuni.coloreNebbia, versoSole: comuni.versoSole, sopra: { value: 0 }, buio: { value: 0 }, occhio: { value: new THREE.Vector3() } },
     vertexShader: `${forma} varying vec3 vP; uniform float sopra, passo; uniform vec3 occhio, angolo;
       void main() {
         vec3 p = vec3(position.x * passo + angolo.x, angolo.y, position.z * passo + angolo.z);
@@ -45,7 +45,7 @@ export function creaNubi(scena, leggero) {
         p.xz -= fract(position.xz * 0.5) * 2.0 * passo * k;    // verso il bordo i punti si uniscono a quelli della griglia più larga: niente fessure
         vec2 h = gonfio(p.xz); p.y += (mix(h.x, h.y, smoothstep(1200.0, 5000.0, distance(p.xz, occhio.xz))) - 0.5) * mix(60.0, 215.0, sopra);
         vP = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `${forma} varying vec3 vP; uniform vec3 coloreNebbia, versoSole, occhio; uniform float sopra, buio; uniform vec3 buco;
+    fragmentShader: `${forma} varying vec3 vP; uniform vec3 coloreNebbia, versoSole, occhio; uniform float sopra, buio, lineare; uniform vec3 buco;
       #include <common>
       void main() {
         if (max(abs(vP.x - buco.x), abs(vP.z - buco.y)) < buco.z) discard;      // qui c'è già la griglia più fitta
@@ -54,14 +54,14 @@ export function creaNubi(scena, leggero) {
         float h = mix(q.x, q.y, lontano);
         float densa = smoothstep(mix(0.62, 0.10, sopra), mix(0.80, 0.24, sopra), h) * smoothstep(30.0, 170.0, d);
         if (densa < 0.01) discard;
-        vec3 n = normalize(vec3((h - mix(qx.x, qx.y, lontano)) * 330.0, e, (h - mix(qz.x, qz.y, lontano)) * 330.0));
+        vec3 n = normalize(vec3((h - mix(qx.x, qx.y, lontano)) * 430.0, e, (h - mix(qz.x, qz.y, lontano)) * 430.0));
         float luce = smoothstep(-0.25, 1.0, dot(n, versoSole)), aperto = clamp(0.72 + (q.x - q.y) * 2.6, 0.0, 1.0) * smoothstep(-0.1, 0.55, h);      // le conche sono più scure
-        vec3 alto = mix(vec3(0.30, 0.41, 0.62), vec3(1.25, 1.17, 1.06), luce * (0.3 + 0.7 * aperto));
+        vec3 alto = mix(vec3(0.19, 0.27, 0.46), vec3(0.86, 0.80, 0.72), luce * (0.3 + 0.7 * aperto));
         vec3 basso = mix(vec3(1.25, 1.27, 1.3), vec3(0.72, 0.78, 0.88), smoothstep(0.65, 1.0, h));
         gl_FragColor = vec4(mix(basso, alto, sopra) * mix(vec3(1.0), vec3(0.16, 0.19, 0.24), buio), densa * mix(0.9, 0.985, sopra));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, coloreNebbia, smoothstep(5000.0, 15000.0, d) * 0.8);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, coloreNebbia, pow(smoothstep(5000.0, 15000.0, d), 1.0 + lineare) * 0.75);
       }`
   });
   const livelli = Array.from({ length: 5 }, (_, i) => {

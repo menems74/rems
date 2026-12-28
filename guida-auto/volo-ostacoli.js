@@ -1,7 +1,7 @@
 // Quello che si incontra in volo: altri aerei, oche, mongolfiere, nuvoloni con i fulmini e la grande tempesta.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { comuni } from "./trame.js?v=3";
-import { raddrizza } from "./volo-nubi.js?v=3";
+import { comuni } from "./trame.js?v=4";
+import { raddrizza } from "./volo-nubi.js?v=4";
 import { creaAereo } from "./volo-aereo.js?v=6";
 
 const tra = (a, b) => a + Math.random() * (b - a);

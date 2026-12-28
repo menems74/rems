@@ -84,11 +84,11 @@
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as Giocatori from "./giocatori.js?v=2";
-import { creaGrafica } from "./grafica.js?v=3";
-import { creaMondo, quota, acqua, nuvole } from "./volo-mondo.js?v=6";
-import { creaNubi, raddrizza } from "./volo-nubi.js?v=3";
-import { creaOstacoli } from "./volo-ostacoli.js?v=2";
-import { creaPasseggeri } from "./volo-passeggeri.js?v=1";
+import { creaGrafica } from "./grafica.js?v=4";
+import { creaMondo, quota, acqua, nuvole } from "./volo-mondo.js?v=7";
+import { creaNubi, raddrizza } from "./volo-nubi.js?v=4";
+import { creaOstacoli } from "./volo-ostacoli.js?v=3";
+import { creaPasseggeri } from "./volo-passeggeri.js?v=2";
 import { OGGETTI } from "./volo-servizio.js?v=1";
 import { creaAereo, creaCabina } from "./volo-aereo.js?v=6";
 import { creaVolo, MISSIONI } from "./volo-pilota.js?v=6";
@@ -101,7 +101,7 @@ const leggero = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.he
 const scena = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 2, 16000);
 const disegno = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 document.body.prepend(disegno.domElement);
-const nebbia = [4200, 24000], grafica = creaGrafica({ disegno, scena, camera, nebbia, vista: 16000 });
+const nebbia = [4200, 24000], grafica = creaGrafica({ disegno, scena, camera, nebbia, vista: 16000, pulviscolo: false });
 const mondo = creaMondo(scena, grafica, leggero), aereo = creaAereo(), cabina = creaCabina();
 scena.add(aereo.oggetto);
 for (const [x, z, giro] of [[405, 90, 1.57], [405, -70, 1.57], [360, -250, 0.4]]) { const a = creaAereo(); a.aggiorna({ carrello: 1, flap: 0, manetta: 0 }, 0, 0.5); a.oggetto.position.set(x, 0, z); a.oggetto.rotation.y = -giro; scena.add(a.oggetto); }
@@ -260,7 +260,7 @@ function inCabina(c, dt) {
   const s = servizio.s, prima = Math.max(0, uscita - tempo);
   if (Math.abs(c.sterzo) > 0.3 && mezzo === "volante" && tempo > ultimaScelta) { ultimaScelta = tempo + 0.42; servizio.muovi(Math.sign(c.sterzo)); }
   bordo.aggiorna(dt, { avanti: c.su || c.piu > 0.3, indietro: c.giu || c.meno > 0.3 }, tempo);
-  disegno.toneMappingExposure = 1; disegno.clear(); disegno.render(bordo.scena, bordo.camera); suoni(volo.s);
+  disegno.toneMappingExposure = 1; grafica.disegna(bordo.scena, bordo.camera, { raggio: 0.24, lontano: 14, bagliore: 0.22 }); suoni(volo.s);
   const p = servizio.serve(), giusto = servizio.aiuto(), testo = s.finito ? "Tutti contenti! Torniamo ai comandi" : p ? (giusto ? "Dai: " + OGGETTI.find(o => o[0] === giusto)[2] : "Che cosa gli serve?") : s.davanti ? "Bravo!" : mezzo === "volante" ? "Tieni premuto il gas e vai avanti" : mezzo === "cellulare" ? "Tieni premuto ▲ e vai avanti" : "Tieni premuto ↑ e vai avanti";
   const riga = $("compito").firstElementChild; if (riga.textContent !== testo) riga.innerHTML = `<span>${testo}</span>`;
   $("compito").style.top = Math.max(mezzo === "cellulare" ? 66 : 118, $("radio").getBoundingClientRect().bottom + 10) + "px"; $("barra").style.visibility = "visible"; $("barra").firstChild.style.width = s.aiutati / s.richieste.length * 100 + "%";
@@ -355,8 +355,8 @@ function mostra(s, c, dt, vera) {
   // i soccorsi corrono verso l'aereo fermo
   const acceso = tempo % 0.5 < 0.25; mondo.mezzi.forEach((m, i) => { m.userData.luce.visible = acceso !== (i % 2 === 0); if (stato === "festa" || stato === "risultati") { const tx = finale.x + 15 + i * 4.5, tz = finale.z - 9 + i * 7, ax = tx - m.position.x, az = tz - m.position.z, d = Math.hypot(ax, az); if (d > 1) { const p = Math.min(d, dt * Math.min(70, d * 0.9 + 4)); m.position.x += ax / d * p; m.position.z += az / d * p; m.position.y = quota(m.position.x, m.position.z); m.rotation.y = Math.atan2(-ax, -az); } } });
   grafica.aggiorna(dt, vera, s.x, s.y, s.z, s.rotta);
-  disegno.clear(); disegno.render(scena, camera);
-  if (interno) { cabina.aggiorna(s, c, dt, tempo, volo.giro, leggero, trema); disegno.clearDepth(); const ombre = disegno.shadowMap.needsUpdate; disegno.render(cabina.scena, cabina.camera); disegno.shadowMap.needsUpdate = ombre; }
+  if (interno) cabina.aggiorna(s, c, dt, tempo, volo.giro, leggero, trema);
+  grafica.disegna(scena, camera, { sopra: interno ? cabina : null, raggio: interno ? 0.16 : 1.6, lontano: interno ? 8 : 160, bagliore: 0.16, soglia: 1.9, contrasto: 0.42, chiarore: 1.0 });
   scritte(s); suoni(s);
 }
 // i cartelli piantati nel paesaggio: bianco = la pista, rosso = l'ostacolo che arriva

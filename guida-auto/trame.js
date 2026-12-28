@@ -276,7 +276,7 @@ function creaRumore() {
 
 export const SOLE = new THREE.Vector3(0.62, 0.62, 0.42).normalize();   // da dove arriva la luce
 export const comuni = {                                                // valori condivisi da tutti i disegnatori
-  trame: { value: creaPila() }, rumore: { value: creaRumore() }, tempo: { value: 0 },
+  trame: { value: creaPila() }, rumore: { value: creaRumore() }, tempo: { value: 0 }, lineare: { value: 0 },                          // lineare = 1 quando si disegna con tutta la luce vera (vedi finitura.js)
   coloreNebbia: { value: new THREE.Color() },                          // la foschia, già nel colore finale dello schermo
   coloreAlto: { value: new THREE.Color("#1c5fc4") }, coloreBasso: { value: new THREE.Color("#b5d6f5") }, versoSole: { value: SOLE }
 };
@@ -291,7 +291,7 @@ function scenario({ taglio = false, terreno = false } = {}) {
     Object.assign(s.uniforms, comuni);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
       attribute float strato; attribute float vento; ${terreno ? "attribute vec2 miscela; varying vec2 vMiscela;" : ""}
-      uniform float tempo; varying vec3 vTrama; varying vec3 vMondo;`)
+      uniform float tempo; varying vec3 vTrama; varying vec3 vMondo; varying vec2 vSuolo;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
       vTrama = vec3(uv, strato);
       ${terreno ? "vMiscela = miscela;" : ""}
@@ -303,10 +303,16 @@ function scenario({ taglio = false, terreno = false } = {}) {
       transformed.x += vento * (sin(fase) * 0.10 + sin(fase * 2.7 + position.y * 1.3 + position.z) * 0.045);
       transformed.z += vento * (cos(fase * 0.8) * 0.07 + sin(fase * 3.1 + position.x * 1.7) * 0.04);`)
       .replace("#include <project_vertex>", `#include <project_vertex>
-      vMondo = -mvPosition.xyz;`);
+      vMondo = -mvPosition.xyz;
+      vec4 suolo = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        suolo = instanceMatrix * suolo;
+      #endif
+      suolo = modelMatrix * suolo; vSuolo = suolo.xz - suolo.y * vec2(1.0, 0.68);`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      uniform mediump sampler2DArray trame; varying vec3 vTrama; varying vec3 vMondo; ${terreno ? "varying vec2 vMiscela;" : ""}
-      ${cieloFinto}`)
+      uniform mediump sampler2DArray trame; varying vec3 vTrama; varying vec3 vMondo; varying vec2 vSuolo; uniform sampler2D rumore; uniform float tempo; ${terreno ? "varying vec2 vMiscela;" : ""}
+      ${cieloFinto}
+      float nubi() { vec2 p = (vSuolo - tempo * vec2(7.0, 3.0)) / 760.0; return 1.0 - 0.27 * smoothstep(0.52, 0.68, texture2D(rumore, p).r * 0.75 + texture2D(rumore, p * 3.7).g * 0.25); }      // l'ombra delle nuvole che passano`)
       .replace("#include <color_fragment>", terreno ? `
         vec3 prato = texture(trame, vec3(vTrama.xy, ${STRATO.erba}.0)).rgb;
         vec3 grande = texture(trame, vec3(vTrama.yx * 0.071, ${STRATO.erba}.0)).rgb;
@@ -314,9 +320,9 @@ function scenario({ taglio = false, terreno = false } = {}) {
         vec3 rena = texture(trame, vec3(vTrama.xy, ${STRATO.sabbia}.0)).rgb, sasso = texture(trame, vec3(vTrama.xy * 0.4, ${STRATO.roccia}.0)).rgb;
         prato = mix(prato, rena, vMiscela.x);
         prato = mix(prato, sasso, smoothstep(0.35, 0.65, vMiscela.y + (sasso.g - 0.6) * 0.5));
-        diffuseColor.rgb *= vColor * prato * 1.63;` : `
+        diffuseColor.rgb *= vColor * prato * 1.63 * nubi();` : `
         vec4 tela = texture(trame, vec3(vTrama.xy, floor(vTrama.z + 0.5)));
-        diffuseColor.rgb *= vColor * tela.rgb * 1.63;
+        diffuseColor.rgb *= vColor * tela.rgb * 1.63 * nubi();
         ${taglio ? `
         if (vTrama.z > ${RITAGLIO - 0.5}) {
           vec2 dx = dFdx(vTrama.xy) * 512.0, dy = dFdy(vTrama.xy) * 512.0;
@@ -327,12 +333,22 @@ function scenario({ taglio = false, terreno = false } = {}) {
         }` : ""}`)
       .replace("#include <normal_fragment_begin>", taglio ? `#include <normal_fragment_begin>
         if (vTrama.z > ${RITAGLIO - 0.5}) normal = normalize(vNormal);` : "#include <normal_fragment_begin>")
-      .replace("#include <opaque_fragment>", terreno || taglio ? "#include <opaque_fragment>" : `
+      .replace("#include <opaque_fragment>", terreno ? "#include <opaque_fragment>" : taglio ? `
+        if (vTrama.z > ${RITAGLIO - 0.5}) {                             // le foglie in controluce si accendono di verde chiaro
+          float contro = pow(max(dot(normalize(vMondo), -normalize((viewMatrix * vec4(versoSole, 0.0)).xyz)), 0.0), 2.0);
+          outgoingLight += diffuseColor.rgb * vec3(1.0, 1.05, 0.45) * (0.10 + 1.1 * contro);
+        }
+        #include <opaque_fragment>` : `
         float specchio = 1.0 - tela.a;
         if (specchio > 0.05) {                                          // i vetri riflettono il cielo
           vec3 V = normalize(vMondo), R = inverseTransformDirection(reflect(-V, normal), viewMatrix);
           outgoingLight = mix(outgoingLight, cieloVerso(R), specchio * (0.22 + 0.7 * pow(1.0 - clamp(dot(V, normal), 0.0, 1.0), 3.0)));
           outgoingLight += vec3(1.0, 0.9, 0.7) * pow(max(dot(R, versoSole), 0.0), 220.0) * specchio * 3.0;
+        }
+        if (abs(vTrama.z - ${STRATO.asfalto}.0) < 0.5) {               // l'asfalto, visto di striscio, riflette il cielo e il sole
+          vec3 V = normalize(vMondo), M = normalize(normal + (tela.rgb - 0.5) * 0.05), R = inverseTransformDirection(reflect(-V, M), viewMatrix);
+          float f = pow(1.0 - clamp(dot(V, M), 0.0, 1.0), 5.0);
+          outgoingLight = mix(outgoingLight, mix(vec3(dot(cieloVerso(R), vec3(0.33))), cieloVerso(R), 0.55) * 0.95, f * 0.32) + vec3(1.0, 0.86, 0.62) * pow(max(dot(R, versoSole), 0.0), 26.0) * 0.30;
         }
         #include <opaque_fragment>`);
   };
@@ -364,7 +380,7 @@ export function matMontagna({ prato = "#4f7a3c", bosco = "#2f5a33", roccia = "#8
         #endif
         vPosto = posto.xyz; vSu = su;`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      uniform mediump sampler2DArray trame; uniform sampler2D rumore; uniform vec3 cPrato, cBosco, cRoccia, cNeve; uniform float quotaNeve, foschia, scalaTrama; uniform vec3 coloreNebbia;
+      uniform mediump sampler2DArray trame; uniform sampler2D rumore; uniform vec3 cPrato, cBosco, cRoccia, cNeve; uniform float quotaNeve, foschia, scalaTrama; uniform vec3 coloreNebbia; uniform float lineare;
       varying float vAlt; varying vec3 vPosto; varying vec3 vSu; ${cieloFinto}`)
       .replace("#include <color_fragment>", `
         vec3 su = normalize(vSu); su.y = abs(su.y);
@@ -377,7 +393,7 @@ export function matMontagna({ prato = "#4f7a3c", bosco = "#2f5a33", roccia = "#8
         vec3 tinta = mix(verde, cRoccia * sasso, r);
         float n = smoothstep(quotaNeve - 0.05, quotaNeve + 0.07, vAlt + (grosso - 0.5) * 0.28 + (fine - 0.5) * 0.16 - ripido * 0.12);
         diffuseColor.rgb = mix(tinta, cNeve, n);`)
-      .replace("#include <fog_fragment>", `gl_FragColor.rgb = mix(gl_FragColor.rgb, coloreNebbia, (foschia + ${nebbia ? "min(0.42, length(vViewPosition) * 0.00042)" : "0.0"}) * (1.0 - 0.5 * vAlt));
+      .replace("#include <fog_fragment>", `gl_FragColor.rgb = mix(gl_FragColor.rgb, coloreNebbia, pow((foschia + ${nebbia ? "min(0.42, length(vViewPosition) * 0.00042)" : "0.0"}) * (1.0 - 0.5 * vAlt), 1.0 + lineare * 1.3));
         #include <fog_fragment>`);
   };
   m.customProgramCacheKey = () => "montagna" + nebbia;

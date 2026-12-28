@@ -1,7 +1,8 @@
 // La grafica comune ai due giochi: luce, ombre, cielo con nuvole, montagne lontane, aereo, uccelli, prati e qualità automatica.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { comuni, SOLE, STRATO, matMontagna, matFoglie } from "./trame.js?v=3";
-import { fondi, impostaRiflessi } from "./modelli.js?v=3";
+import { comuni, SOLE, STRATO, matMontagna, matFoglie } from "./trame.js?v=4";
+import { fondi, impostaRiflessi } from "./modelli.js?v=4";
+import { creaFinitura } from "./finitura.js?v=1";
 import { creste } from "./creste.js?v=3";
 
 const ammorbida = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -9,11 +10,12 @@ const caso = (a, b) => a + Math.random() * (b - a);
 
 // Dal più bello al più leggero: se il gioco rallenta si scende da soli di un gradino
 const GRADINI = [
-  { punti: 1.75, ombre: 2048, raggio: 80, ogni: 1, erba: 1, lontano: 1 },
-  { punti: 1.35, ombre: 2048, raggio: 70, ogni: 1, erba: 0.65, lontano: 0.9 },
-  { punti: 1.1, ombre: 1024, raggio: 55, ogni: 2, erba: 0.4, lontano: 0.75 },
-  { punti: 0.9, ombre: 1024, raggio: 45, ogni: 2, erba: 0.18, lontano: 0.62 },
-  { punti: 0.72, ombre: 0, raggio: 40, ogni: 3, erba: 0, lontano: 0.5 }];
+  { punti: 1.75, ombre: 2048, raggio: 80, ogni: 1, erba: 1, lontano: 1, finitura: 2 },
+  { punti: 1.35, ombre: 2048, raggio: 70, ogni: 1, erba: 0.65, lontano: 0.9, finitura: 2 },
+  { punti: 1.1, ombre: 1024, raggio: 55, ogni: 2, erba: 0.4, lontano: 0.75, finitura: 1 },
+  { punti: 1.1, ombre: 1024, raggio: 55, ogni: 2, erba: 0.4, lontano: 0.75, finitura: 0 },
+  { punti: 0.9, ombre: 1024, raggio: 45, ogni: 2, erba: 0.18, lontano: 0.62, finitura: 0 },
+  { punti: 0.72, ombre: 0, raggio: 40, ogni: 3, erba: 0, lontano: 0.5, finitura: 0 }];
 export const QUALITA = [["auto", "Automatica"], ["3", "Alta"], ["2", "Media"], ["1", "Bassa"]];
 const leggi = (k, v) => { try { return localStorage.getItem(k) ?? v; } catch { return v; } };
 const salva = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -127,7 +129,7 @@ function stormo() {
   return m;
 }
 
-export function creaGrafica({ disegno, scena, camera, nebbia, vista = 2600, catene = true }) {
+export function creaGrafica({ disegno, scena, camera, nebbia, vista = 2600, catene = true, pulviscolo = true }) {
   const cellulare = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900;
   disegno.toneMapping = THREE.ACESFilmicToneMapping;
   disegno.toneMappingExposure = 1.02;
@@ -161,7 +163,15 @@ export function creaGrafica({ disegno, scena, camera, nebbia, vista = 2600, cate
   palloni.forEach((p, i) => { p.scale.setScalar(2.4); p.userData = { a: i * 2.1 + 2.4, r: 620 + i * 160, y: 120 + i * 38 }; cielo.add(p); });
   let prossimoVolo = 6, rotta = null, tempo = 0, prossimoStormo = 3, giroStormo = null;
 
+  // ---------- pulviscolo: granelli e semini che galleggiano nella luce attorno a chi guida ----------
+  const N = pulviscolo ? cellulare ? 60 : 170 : 0, polvere = new THREE.BufferGeometry(); polvere.setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: N * 3 }, Math.random), 3));
+  const mPolvere = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tempo: comuni.tempo, alto: { value: 720 } },
+    vertexShader: "uniform float tempo, alto; varying float v; void main() { vec3 T = vec3(36.0, 11.0, 36.0), p = position * T + vec3(sin(tempo * 0.5 + position.y * 40.0) * 0.8 + tempo * 0.5, sin(tempo * 0.7 + position.x * 50.0) * 0.4 - tempo * 0.12, cos(tempo * 0.4 + position.z * 30.0) * 0.8); p = mod(p - cameraPosition, T) - T * 0.5; vec4 m = viewMatrix * vec4(p + cameraPosition, 1.0); float d = length(p); v = smoothstep(1.2, 3.5, d) * smoothstep(17.0, 8.0, d) * (0.45 + 0.55 * sin(tempo * 1.7 + position.x * 90.0)); gl_PointSize = alto * (0.028 + 0.03 * fract(position.z * 7.0)) / -m.z; gl_Position = projectionMatrix * m; }",
+    fragmentShader: "varying float v; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(1.5, 1.35, 1.0, max(0.0, 1.0 - r * r) * max(0.0, v) * 0.55); }" });
+  if (N) { const o = new THREE.Points(polvere, mPolvere); o.frustumCulled = false; o.renderOrder = 8; scena.add(o); }
+
   // ---------- qualità ----------
+  const finitura = creaFinitura(disegno, comuni);
   let scelta = leggi("grafica", "auto"), gradino = 0, tetto = 0, fermo = false, prova = null;
   const ascolta = [];
   const applica = g => {
@@ -175,13 +185,14 @@ export function creaGrafica({ disegno, scena, camera, nebbia, vista = 2600, cate
     Object.assign(c, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 420 }); c.updateProjectionMatrix();
     sole.shadow.normalBias = q.ombre ? 1.6 * 2 * R / q.ombre : 0;
     scena.fog.near = nebbia[0] * q.lontano; scena.fog.far = nebbia[1] * q.lontano;
+    finitura.imposta(q.finitura); mPolvere.uniforms.alto.value = innerHeight * disegno.getPixelRatio();
     tempi.length = 0; attesa = 1.5;
     ascolta.forEach(f => f(q));
   };
   const tempi = []; let attesa = 4, buoni = 0;
   function scegliQualita(v) {
     scelta = v; salva("grafica", v); fermo = false; prova = null;
-    applica(v === "3" ? 0 : v === "2" ? 2 : v === "1" ? 4 : +leggi("grafica.gradino", cellulare ? 2 : 0));
+    applica(v === "3" ? 0 : v === "2" ? 2 : v === "1" ? 5 : +leggi("grafica.gradino", cellulare ? 2 : 0));
   }
   function misura(vera) {                             // conta i fotogrammi: se arranca alleggerisce, se vola abbellisce
     if (scelta !== "auto" || fermo || document.hidden || vera > 0.5) return;
@@ -248,7 +259,7 @@ export function creaGrafica({ disegno, scena, camera, nebbia, vista = 2600, cate
   }
   scegliQualita(scelta);
   return {
-    aggiorna, cielo, sole, palloni, scegliQualita, qualita: () => scelta, gradino: () => gradino,
+    aggiorna, disegna: finitura.disegna, cielo, sole, palloni, scegliQualita, qualita: () => scelta, gradino: () => gradino,
     quandoCambia(f) { ascolta.push(f); f(GRADINI[gradino]); },
     chiamaAereo() { prossimoVolo = 0; prossimoStormo = 0; rotta = giroStormo = null; }
   };
