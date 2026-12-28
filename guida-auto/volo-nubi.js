@@ -36,10 +36,10 @@ export function creaNubi(scena, leggero) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setIndex(indici);
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { rumore: comuni.rumore, ovatta: { value: creaOvatta(leggero ? 256 : 512) }, tempo: comuni.tempo, coloreNebbia: comuni.coloreNebbia, versoSole: comuni.versoSole, sopra: { value: 0 }, occhio: { value: new THREE.Vector3() } },
+    uniforms: { rumore: comuni.rumore, ovatta: { value: creaOvatta(leggero ? 256 : 512) }, tempo: comuni.tempo, coloreNebbia: comuni.coloreNebbia, versoSole: comuni.versoSole, sopra: { value: 0 }, buio: { value: 0 }, occhio: { value: new THREE.Vector3() } },
     vertexShader: `${forma} varying vec3 vP; uniform float sopra;
       void main() { vec4 p = modelMatrix * vec4(position, 1.0); p.y += (gonfio(p.xz).x - 0.5) * mix(60.0, 215.0, sopra); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: `${forma} varying vec3 vP; uniform vec3 coloreNebbia, versoSole, occhio; uniform float sopra;
+    fragmentShader: `${forma} varying vec3 vP; uniform vec3 coloreNebbia, versoSole, occhio; uniform float sopra, buio;
       #include <common>
       void main() {
         float d = distance(vP, occhio), e = 11.0 + d * 0.006, lontano = smoothstep(1500.0, 9000.0, d);
@@ -51,7 +51,7 @@ export function creaNubi(scena, leggero) {
         float luce = smoothstep(-0.25, 1.0, dot(n, versoSole)), aperto = clamp(0.72 + (q.x - q.y) * 2.6, 0.0, 1.0) * smoothstep(-0.1, 0.55, h);      // le conche sono più scure
         vec3 alto = mix(vec3(0.30, 0.41, 0.62), vec3(1.25, 1.17, 1.06), luce * (0.3 + 0.7 * aperto));
         vec3 basso = mix(vec3(1.25, 1.27, 1.3), vec3(0.72, 0.78, 0.88), smoothstep(0.65, 1.0, h));
-        gl_FragColor = vec4(mix(basso, alto, sopra), densa * mix(0.9, 0.985, sopra));
+        gl_FragColor = vec4(mix(basso, alto, sopra) * mix(vec3(1.0), vec3(0.16, 0.19, 0.24), buio), densa * mix(0.9, 0.985, sopra));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         gl_FragColor.rgb = mix(gl_FragColor.rgb, coloreNebbia, smoothstep(5000.0, 15000.0, d) * 0.8);
@@ -59,12 +59,15 @@ export function creaNubi(scena, leggero) {
   });
   const mare = new THREE.Mesh(g, m); mare.frustumCulled = false; mare.renderOrder = 6; scena.add(mare);
   // dentro la nuvola non si vede quasi niente: un bianco che va e viene
-  const bianco = new THREE.Mesh(new THREE.SphereGeometry(20, 12, 8), new THREE.MeshBasicMaterial({ color: "#eef3f9", side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, fog: false })); bianco.renderOrder = 20; bianco.frustumCulled = false; scena.add(bianco);
-  return { aggiorna(o, tempo) {
+  const bianco = new THREE.Mesh(new THREE.SphereGeometry(20, 12, 8), new THREE.MeshBasicMaterial({ color: "#eef3f9", side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, fog: false })); bianco.renderOrder = 20; const chiaro = new THREE.Color("#eef3f9"), scuro = new THREE.Color("#4b545f"); bianco.frustumCulled = false; scena.add(bianco);
+  return { aggiorna(o, tempo, buio = 0) {
     const centro = (NUBI.sotto + NUBI.sopra) / 2, mezzo = (NUBI.sopra - NUBI.sotto) / 2, k = Math.abs(o.y - centro) / mezzo;
-    m.uniforms.sopra.value = o.y > centro ? 1 : 0; m.uniforms.occhio.value.copy(o);
+    m.uniforms.buio.value = buio; m.uniforms.sopra.value = o.y > centro ? 1 : 0; m.uniforms.occhio.value.copy(o);
     mare.position.set(o.x, centro, o.z);
     const fitto = Math.min(1, Math.max(0, (1.25 - k) / 0.45));
-    bianco.position.copy(o); bianco.material.opacity = fitto * (0.95 + 0.05 * Math.sin(tempo * 2.3)); bianco.visible = fitto > 0.005;
+    // nella tempesta si vola in mezzo a brandelli grigi, che però restano dietro all'aereo
+    const strappi = buio * (0.5 + 0.26 * Math.sin(tempo * 0.9) + 0.16 * Math.sin(tempo * 2.3)), fuori = strappi > fitto;
+    bianco.position.copy(o); bianco.scale.setScalar(fuori ? 7 : 1); bianco.material.depthTest = fuori; bianco.material.color.copy(chiaro).lerp(scuro, buio);
+    bianco.material.opacity = Math.max(strappi, fitto * (0.95 + 0.05 * Math.sin(tempo * 2.3))); bianco.visible = bianco.material.opacity > 0.005;
   } };
 }

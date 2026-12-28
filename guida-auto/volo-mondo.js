@@ -5,7 +5,7 @@ import { fondi, schiera, maglia, creaAuto } from "./modelli.js?v=3";
 import { catena } from "./grafica.js?v=3";
 import { creste } from "./creste.js?v=3";
 import { CITTA, creaCitta } from "./volo-citta.js?v=1";
-import { PISTA, planata } from "./volo-pilota.js?v=4";
+import { PISTA, planata } from "./volo-pilota.js?v=5";
 
 const X0 = -8500, Z0 = -9500, LARGO = 17000, LUNGO = 27000;
 let seme = 41;
@@ -23,7 +23,7 @@ function colline(x, z) {
 }
 // il corridoio attorno alla pista è in piano; ai lati e a nord si alzano i monti
 export function quota(x, z) {
-  const lato = sfuma((Math.abs(x) - 3700) / 3600), nord = sfuma((-6300 - z) / 2300), sud = sfuma((z - 9500) / 4500) * 0.16;
+  const lato = sfuma((Math.abs(x) - 3700) / 3600), nord = sfuma((-7400 - z) / 1900), sud = sfuma((z - 9500) / 4500) * 0.16;
   const m = Math.max(lato * 0.62, nord, sud * (0.4 + lato));
   const monte = (m < 0.3 ? colline(x, z) * (1 - m / 0.3) : 0) + (m <= 0 ? 0 : m * (90 + 900 * creste(x / 3100 + 3.1, z / 3100 - 1.7))), d = Math.hypot(x - VULCANO.x, z - VULCANO.z);
   if (d > VULCANO.r) return monte;

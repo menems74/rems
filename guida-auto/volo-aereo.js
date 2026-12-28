@@ -1,6 +1,6 @@
 // L'aereo visto da fuori e la cabina di pilotaggio, con gli strumenti veri e il comandante svenuto accanto.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { PISTA, DISCESA, planata } from "./volo-pilota.js?v=4";
+import { PISTA, DISCESA, planata } from "./volo-pilota.js?v=5";
 const G = Math.PI / 180, stringi = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // ---------- l'aereo di linea: muso verso -z, le ruote toccano y = 0 ----------
@@ -124,6 +124,9 @@ function creaStrumenti() {
     c.strokeStyle = "#2b3947"; c.lineWidth = 3; for (const r of [2500, 5000, 7500]) { c.beginPath(); c.arc(0, 0, r * K, 0, 7); c.stroke(); }
     c.strokeStyle = "#fff"; c.lineWidth = 7; c.beginPath(); c.moveTo(...P(0, 1300)); c.lineTo(...P(0, -1300)); c.stroke();
     c.setLineDash([10, 9]); c.strokeStyle = "#7f93a8"; c.lineWidth = 3; c.beginPath(); c.moveTo(...P(0, 1300)); c.lineTo(...P(0, 7000)); c.stroke(); c.setLineDash([]);
+    for (const k of s.ostacoli ?? []) if (k.z < s.z + 300) {   // il radar: gli ostacoli lampeggiano in rosso
+      const p = P(k.x, k.z), r = k.tipo === "temporale" ? 26 : 11; c.fillStyle = k.tipo === "temporale" ? "#ff3b3066" : tempo % 0.5 < 0.3 ? "#ff3b30" : "#ff9a90"; c.beginPath(); c.arc(...p, r, 0, 7); c.fill();
+    }
     if (giro.length) {                                     // il viaggio: tappe collegate, quella di adesso lampeggia
       c.strokeStyle = "#ffcf33"; c.lineWidth = 3; c.setLineDash([7, 7]); c.beginPath(); giro.forEach((p, i) => i ? c.lineTo(...P(p.x, p.z)) : c.moveTo(...P(p.x, p.z))); c.stroke(); c.setLineDash([]);
       for (const p of giro) { const qui = s.meta?.nome === p.nome; c.fillStyle = qui ? (tempo % 0.8 < 0.5 ? "#fff" : "#ffcf33") : "#a8842a"; c.beginPath(); c.arc(...P(p.x, p.z), qui ? 12 : 6, 0, 7); c.fill(); }
