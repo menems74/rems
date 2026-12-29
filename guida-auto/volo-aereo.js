@@ -1,5 +1,6 @@
 // L'aereo visto da fuori e la cabina di pilotaggio, con gli strumenti veri e il comandante svenuto accanto.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
+import { cieloRiflesso } from "./modelli.js?v=5";
 import { PISTA, DISCESA, planata } from "./volo-pilota.js?v=6";
 const G = Math.PI / 180, stringi = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -41,8 +42,8 @@ function alone() {
 }
 let disegnoLivrea;
 export function creaAereo() {
-  const g = new THREE.Group(), lucida = (color, altro = {}) => new THREE.MeshPhongMaterial({ color, shininess: 60, specular: "#444a55", side: THREE.DoubleSide, ...altro });
-  const bianca = lucida("#eef1f5"), grigia = lucida("#c9d0d9"), rossa = lucida("#d92b2b"), scura = lucida("#3a3f47", { shininess: 20 }), gomma = new THREE.MeshLambertMaterial({ color: "#1a1b1d" });
+  const g = new THREE.Group(), lucida = (color, { ruvida = 0.26, metallo = 0.12, ...altro } = {}) => new THREE.MeshStandardMaterial({ color, roughness: ruvida, metalness: metallo, envMap: cieloRiflesso(), envMapIntensity: 0.85, side: THREE.DoubleSide, ...altro });
+  const bianca = lucida("#eef1f5"), grigia = lucida("#b9c2cc", { ruvida: 0.34, metallo: 0.7 }), rossa = lucida("#d92b2b"), scura = lucida("#59616c", { ruvida: 0.3, metallo: 0.85 }), gomma = new THREE.MeshLambertMaterial({ color: "#1a1b1d" });
   const profilo = [[0.02, -19], [0.55, -18.75], [1.05, -18.2], [1.5, -17.2], [1.85, -15.6], [2, -13.5], [2, 7], [1.9, 9.5], [1.6, 12.5], [1.15, 15.5], [0.65, 18], [0.3, 19.2], [0.02, 19.5]];
   const giro = 40, v = [], u = [], idx = [];
   profilo.forEach(([r, z], i) => { for (let k = 0; k <= giro; k++) { const a = k / giro * Math.PI * 2 - Math.PI / 2, su = z > 7 ? (z - 7) * 0.09 : z < -14 ? (z + 14) * 0.1 : 0; v.push(Math.cos(a) * r, Math.sin(a) * r + su, z); u.push(k / giro, (z + 19) / 38.5); } if (i) for (let k = 0; k < giro; k++) { const a = (i - 1) * (giro + 1) + k, b = a + giro + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); } });
@@ -57,7 +58,7 @@ export function creaAereo() {
     const fl = new THREE.Group(); fl.position.set(l * 2, -0.75, 2.2); fl.add(lama([0, 0, 0, 1.6], [l * 8.4, 0.72, 1.3, 2.6], 0.14, bianca)); corpo.add(fl); flap.push(fl);
     const mot = new THREE.Group(); mot.position.set(l * 5.7, -1.75, -3.6); corpo.add(mot);
     const gondola = new THREE.Mesh(new THREE.LatheGeometry([[0.95, -2.1], [1.12, -1.95], [1.18, -1], [1.1, 0.8], [0.75, 2.2], [0.6, 2.2]].map(p => new THREE.Vector2(...p)), 26).rotateX(Math.PI / 2), bianca);
-    const labbro = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.1, 8, 26), lucida("#aab3bf")); labbro.position.z = -2.05;
+    const labbro = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.1, 8, 26), lucida("#dfe5ec", { ruvida: 0.08, metallo: 1 })); labbro.position.z = -2.05;
     const ventola = new THREE.Group(); ventola.position.z = -1.75;
     for (let i = 0; i < 12; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.9).translate(0, 0.5, 0), scura); p.rotation.set(0, 0.6, 0); const q = new THREE.Group(); q.add(p); q.rotation.z = i / 12 * 6.283; ventola.add(q); }
     ventola.add(new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.5, 12).rotateX(-Math.PI / 2), grigia), new THREE.Mesh(new THREE.CircleGeometry(0.98, 24).translate(0, 0, 0.12), new THREE.MeshBasicMaterial({ color: "#14171b", side: THREE.DoubleSide })));

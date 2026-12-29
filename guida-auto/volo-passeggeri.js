@@ -1,6 +1,6 @@
 // La cabina dei passeggeri: si cammina col carrello nel corridoio e si dà a ognuno quello che gli serve.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { fondi } from "./modelli.js?v=4";
+import { fondi } from "./modelli.js?v=5";
 import { creaServizio, OGGETTI, FILE, PASSO, dove } from "./volo-servizio.js?v=1";
 
 const tela = (l, a, f) => { const t = document.createElement("canvas"); t.width = l; t.height = a; f(t.getContext("2d")); const m = new THREE.CanvasTexture(t); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 4; return m; };

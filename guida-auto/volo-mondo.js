@@ -1,8 +1,8 @@
 // Il mondo di Emergenza Volo visto dall'alto: campi, paesi, fiume, lago, monti e l'aeroporto con la pista.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { comuni, STRATO, matAcqua, matMontagna } from "./trame.js?v=4";
-import { fondi, schiera, maglia, creaAuto } from "./modelli.js?v=4";
-import { catena } from "./grafica.js?v=4";
+import { comuni, STRATO, matAcqua, matMontagna } from "./trame.js?v=5";
+import { fondi, schiera, maglia, creaAuto } from "./modelli.js?v=5";
+import { catena } from "./grafica.js?v=5";
 import { creste } from "./creste.js?v=3";
 import { CITTA, creaCitta } from "./volo-citta.js?v=2";
 import { PISTA, planata } from "./volo-pilota.js?v=6";

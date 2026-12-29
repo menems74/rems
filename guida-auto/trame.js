@@ -276,7 +276,8 @@ function creaRumore() {
 
 export const SOLE = new THREE.Vector3(0.62, 0.62, 0.42).normalize();   // da dove arriva la luce
 export const comuni = {                                                // valori condivisi da tutti i disegnatori
-  trame: { value: creaPila() }, rumore: { value: creaRumore() }, tempo: { value: 0 }, lineare: { value: 0 },                          // lineare = 1 quando si disegna con tutta la luce vera (vedi finitura.js)
+  trame: { value: creaPila() }, rumore: { value: creaRumore() }, tempo: { value: 0 }, lineare: { value: 0 }, bagnato: { value: 0 },      // bagnato: quante pozzanghere ci sono, da 0 a 1
+                           // lineare = 1 quando si disegna con tutta la luce vera (vedi finitura.js)
   coloreNebbia: { value: new THREE.Color() },                          // la foschia, già nel colore finale dello schermo
   coloreAlto: { value: new THREE.Color("#1c5fc4") }, coloreBasso: { value: new THREE.Color("#b5d6f5") }, versoSole: { value: SOLE }
 };
@@ -310,7 +311,7 @@ function scenario({ taglio = false, terreno = false } = {}) {
       #endif
       suolo = modelMatrix * suolo; vSuolo = suolo.xz - suolo.y * vec2(1.0, 0.68);`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      uniform mediump sampler2DArray trame; varying vec3 vTrama; varying vec3 vMondo; varying vec2 vSuolo; uniform sampler2D rumore; uniform float tempo; ${terreno ? "varying vec2 vMiscela;" : ""}
+      uniform mediump sampler2DArray trame; varying vec3 vTrama; varying vec3 vMondo; varying vec2 vSuolo; uniform sampler2D rumore; uniform float tempo, bagnato, lineare; float pozza, umido; ${terreno ? "varying vec2 vMiscela;" : ""}
       ${cieloFinto}
       float nubi() { vec2 p = (vSuolo - tempo * vec2(7.0, 3.0)) / 760.0; return 1.0 - 0.27 * smoothstep(0.52, 0.68, texture2D(rumore, p).r * 0.75 + texture2D(rumore, p * 3.7).g * 0.25); }      // l'ombra delle nuvole che passano`)
       .replace("#include <color_fragment>", terreno ? `
@@ -323,6 +324,12 @@ function scenario({ taglio = false, terreno = false } = {}) {
         diffuseColor.rgb *= vColor * prato * 1.63 * nubi();` : `
         vec4 tela = texture(trame, vec3(vTrama.xy, floor(vTrama.z + 0.5)));
         diffuseColor.rgb *= vColor * tela.rgb * 1.63 * nubi();
+        pozza = umido = 0.0;
+        ${taglio ? "" : `if (bagnato > 0.01 && abs(vTrama.z - ${STRATO.asfalto}.0) < 0.5) {      // pozzanghere nelle conche dell'asfalto, con attorno un alone umido più scuro
+          float conca = texture2D(rumore, vSuolo / 31.0).r * 0.62 + texture2D(rumore, vSuolo / 9.0).g * 0.30 + tela.g * 0.08;
+          umido = smoothstep(0.62 - 0.12 * bagnato, 0.68 - 0.05 * bagnato, conca) * min(1.0, bagnato * 1.5); pozza = smoothstep(0.66 - 0.055 * bagnato, 0.675 - 0.045 * bagnato, conca) * min(1.0, bagnato * 1.5);
+          diffuseColor.rgb *= (1.0 - 0.34 * umido) * (1.0 - 0.30 * pozza);
+        }`}
         ${taglio ? `
         if (vTrama.z > ${RITAGLIO - 0.5}) {
           vec2 dx = dFdx(vTrama.xy) * 512.0, dy = dFdy(vTrama.xy) * 512.0;
@@ -346,11 +353,13 @@ function scenario({ taglio = false, terreno = false } = {}) {
           outgoingLight += vec3(1.0, 0.9, 0.7) * pow(max(dot(R, versoSole), 0.0), 220.0) * specchio * 3.0;
         }
         if (abs(vTrama.z - ${STRATO.asfalto}.0) < 0.5) {               // l'asfalto, visto di striscio, riflette il cielo e il sole
-          vec3 V = normalize(vMondo), M = normalize(normal + (tela.rgb - 0.5) * 0.05), R = inverseTransformDirection(reflect(-V, M), viewMatrix);
-          float f = pow(1.0 - clamp(dot(V, M), 0.0, 1.0), 5.0);
-          outgoingLight = mix(outgoingLight, mix(vec3(dot(cieloVerso(R), vec3(0.33))), cieloVerso(R), 0.55) * 0.95, f * 0.32) + vec3(1.0, 0.86, 0.62) * pow(max(dot(R, versoSole), 0.0), 26.0) * 0.30;
+          vec3 V = normalize(vMondo), M = normalize(normal + (tela.rgb - 0.5) * 0.05 * (1.0 - pozza)), R = inverseTransformDirection(reflect(-V, M), viewMatrix);
+          float f = pow(1.0 - clamp(dot(V, M), 0.0, 1.0), 5.0), q = mix(f * 0.32, 0.14 + 0.80 * pow(1.0 - clamp(dot(V, M), 0.0, 1.0), 3.0), pozza) + umido * (1.0 - pozza) * f * 0.35;
+          vec3 cielo = cieloVerso(R); cielo = mix(cielo, vec3(dot(cielo, vec3(0.3, 0.5, 0.2))) * 1.12, 0.35 * pozza);
+          outgoingLight = mix(outgoingLight, mix(mix(vec3(dot(cielo, vec3(0.33))), cielo, 0.55), cielo, pozza), min(q, 0.92)) + vec3(1.0, 0.86, 0.62) * pow(max(dot(R, versoSole), 0.0), mix(26.0, 240.0, pozza)) * mix(0.30, 3.0, pozza);
+          diffuseColor.a = 1.0 - min(0.92, max(pozza * q, umido * q));      // quanto riflette: serve ai riflessi in tempo reale di finitura.js
         }
-        #include <opaque_fragment>`);
+        gl_FragColor = vec4(outgoingLight, lineare > 0.5 ? diffuseColor.a : 1.0);`);
   };
   m.customProgramCacheKey = () => "scenario" + taglio + terreno;
   return m;
@@ -405,7 +414,7 @@ export function matMontagna({ prato = "#4f7a3c", bosco = "#2f5a33", roccia = "#8
 export function matAcqua({ fondo = "#0f4f78", chiaro = "#2aa3b5", riva = false } = {}) {
   return new THREE.ShaderMaterial({
     fog: true, side: THREE.DoubleSide,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), rumore: comuni.rumore, tempo: comuni.tempo, coloreAlto: comuni.coloreAlto, coloreBasso: comuni.coloreBasso, versoSole: comuni.versoSole,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), rumore: comuni.rumore, tempo: comuni.tempo, lineare: comuni.lineare, coloreAlto: comuni.coloreAlto, coloreBasso: comuni.coloreBasso, versoSole: comuni.versoSole,
       fondo: { value: new THREE.Color(fondo) }, chiaro: { value: new THREE.Color(chiaro) } },
     vertexShader: `varying vec3 vPosto;
       #include <common>
@@ -413,7 +422,7 @@ export function matAcqua({ fondo = "#0f4f78", chiaro = "#2aa3b5", riva = false }
       void main() { vec4 p = modelMatrix * vec4(position, 1.0); vPosto = p.xyz; vec4 mvPosition = viewMatrix * p; gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
       }`,
-    fragmentShader: `uniform sampler2D rumore; uniform float tempo; uniform vec3 fondo, chiaro; varying vec3 vPosto;
+    fragmentShader: `uniform sampler2D rumore; uniform float tempo, lineare; uniform vec3 fondo, chiaro; varying vec3 vPosto;
       #include <common>
       ${cieloFinto}
       #include <fog_pars_fragment>
@@ -432,7 +441,7 @@ export function matAcqua({ fondo = "#0f4f78", chiaro = "#2aa3b5", riva = false }
         col += vec3(1.0, 0.92, 0.75) * pow(max(dot(R, versoSole), 0.0), 320.0) * 1.8;
         ${riva ? `float schiuma = smoothstep(0.52, 0.6, c.g) * smoothstep(12.0, 0.0, abs(s - 6.0 - 5.0 * sin(tempo * 0.7 + p.x * 0.03))) + smoothstep(5.0, 0.0, s) * smoothstep(0.35, 0.6, c.r + a.g * 0.3);
         col = mix(col, vec3(0.95), clamp(schiuma, 0.0, 0.9));` : `col += smoothstep(0.72, 0.8, c.g * 0.6 + a.r * 0.5) * 0.12;`}
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col, 1.0 - lineare * F * 0.85);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>

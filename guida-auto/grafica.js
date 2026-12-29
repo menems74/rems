@@ -1,8 +1,8 @@
 // La grafica comune ai due giochi: luce, ombre, cielo con nuvole, montagne lontane, aereo, uccelli, prati e qualità automatica.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { comuni, SOLE, STRATO, matMontagna, matFoglie } from "./trame.js?v=4";
-import { fondi, impostaRiflessi } from "./modelli.js?v=4";
-import { creaFinitura } from "./finitura.js?v=1";
+import { comuni, SOLE, STRATO, matMontagna, matFoglie } from "./trame.js?v=5";
+import { fondi, impostaRiflessi } from "./modelli.js?v=5";
+import { creaFinitura } from "./finitura.js?v=2";
 import { creste } from "./creste.js?v=3";
 
 const ammorbida = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -171,7 +171,7 @@ export function creaGrafica({ disegno, scena, camera, nebbia, vista = 2600, cate
   if (N) { const o = new THREE.Points(polvere, mPolvere); o.frustumCulled = false; o.renderOrder = 8; scena.add(o); }
 
   // ---------- qualità ----------
-  const finitura = creaFinitura(disegno, comuni);
+  const finitura = creaFinitura(disegno, comuni, sole);
   let scelta = leggi("grafica", "auto"), gradino = 0, tetto = 0, fermo = false, prova = null;
   const ascolta = [];
   const applica = g => {
@@ -259,7 +259,7 @@ export function creaGrafica({ disegno, scena, camera, nebbia, vista = 2600, cate
   }
   scegliQualita(scelta);
   return {
-    aggiorna, disegna: finitura.disegna, cielo, sole, palloni, scegliQualita, qualita: () => scelta, gradino: () => gradino,
+    leggero: cellulare, aggiorna, disegna: finitura.disegna, cielo, sole, palloni, scegliQualita, qualita: () => scelta, gradino: () => gradino,
     quandoCambia(f) { ascolta.push(f); f(GRADINI[gradino]); },
     chiamaAereo() { prossimoVolo = 0; prossimoStormo = 0; rotta = giroStormo = null; }
   };

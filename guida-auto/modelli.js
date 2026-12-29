@@ -1,6 +1,6 @@
 // Modelli 3D condivisi dai due giochi: alberi con foglie vere, edifici, persone e automobili con carrozzeria modellata.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { STRATO, METRI, RITAGLIO, matOpaco, matFoglie, matMontagna, ombraFoglie } from "./trame.js?v=4";
+import { STRATO, METRI, RITAGLIO, matOpaco, matFoglie, matMontagna, ombraFoglie } from "./trame.js?v=5";
 import { creste } from "./creste.js?v=3";
 const materiali = {};
 export const materiale = colore => materiali[colore] ??= new THREE.MeshLambertMaterial({ color: colore, side: THREE.DoubleSide });
@@ -149,7 +149,7 @@ const fieno = () => fondi([["tondo", "#e0c06a", [0, 0.8, 0], [1.6, 1.5, 1.6], [0
 const recinto = () => fondi([...[-3, 0, 3].map(z => ["cubo", "#a98a68", [0, 0.62, z], [0.17, 1.25, 0.17], undefined, 0, { s: "legno" }]),
   ...[1.0, 0.6, 0.25].map(y => ["cubo", "#b99a76", [0.09, y, 0], [0.06, 0.15, 6.4], undefined, 0, { s: "legno" }])]);
 const lampione = () => fondi([["fusto", "#3b4149", [0, 3.4, 0], [0.24, 6.8, 0.24]], ["tondo", "#3b4149", [0, 0.35, 0], [0.42, 0.7, 0.42]], ["tondo", "#3b4149", [0, 1, 0], [0.3, 0.12, 0.3]],
-  ...[-1, 1].flatMap(l => [["tondo", "#3b4149", [l * 0.55, 6.95, 0], [0.1, 1.2, 0.1], [0, 0, l * 1.25]], ["cubo", "#2f343b", [l * 1.3, 7.12, 0], [1, 0.12, 0.36], [0, 0, l * 0.08]], ["cubo", "#fff3cf", [l * 1.32, 7.04, 0], [0.8, 0.05, 0.26], [0, 0, l * 0.08], 0, { luce: 1.6 }]])]);
+  ...[-1, 1].flatMap(l => [["tondo", "#3b4149", [l * 0.55, 6.95, 0], [0.1, 1.2, 0.1], [0, 0, l * 1.25]], ["cubo", "#2f343b", [l * 1.3, 7.12, 0], [1, 0.12, 0.36], [0, 0, l * 0.08]], ["cubo", "#fff3cf", [l * 1.32, 7.04, 0], [0.8, 0.05, 0.26], [0, 0, l * 0.08], 0, { luce: 3 }]])]);
 function ombrellone(a, b) {
   const p = [["fusto", "#eeeeee", [0, 1.2, 0], [0.12, 2.4, 0.12]]];
   for (const [x, z, g, c] of [[1.4, 0.4, 0.3, b], [-1.3, -0.3, -0.2, "#ffffff"]]) p.push(["cubo", "#c79a63", [x, 0.28, z], [0.8, 0.08, 1.9], [0, g, 0], 0, { s: "legno" }], ["cubo", c, [x, 0.36, z + 0.25], [0.74, 0.08, 1.3], [0, g, 0]], ["cubo", c, [x + Math.sin(g) * -0.7, 0.62, z - 0.72], [0.74, 0.08, 0.75], [0.75, g, 0]]);
@@ -387,8 +387,10 @@ function sagomaPersona(x, z, alta, maglia, capelli, { passo = 0, pelle = "#e8b48
 let riflessi = null;
 const vetroAuto = new THREE.MeshStandardMaterial({ color: "#0b1118", roughness: 0.06, metalness: 0.1, side: THREE.DoubleSide, envMapIntensity: 1.5 });
 const misto = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
-const lucido = {};
-const vernice = colore => lucido[colore] ??= new THREE.MeshStandardMaterial({ color: colore, roughness: 0.24, metalness: 0.25, side: THREE.DoubleSide, envMap: riflessi, envMapIntensity: 1.05 });
+const lucido = {}, telefono = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900;
+const vernice = colore => lucido[colore] ??= telefono ? new THREE.MeshStandardMaterial({ color: colore, roughness: 0.24, metalness: 0.25, side: THREE.DoubleSide, envMap: riflessi, envMapIntensity: 1.05 })
+  : new THREE.MeshPhysicalMaterial({ color: colore, roughness: 0.42, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, envMap: riflessi, envMapIntensity: 1.15 });      // vernice metallizzata sotto, trasparente lucido sopra
+export const cieloRiflesso = () => riflessi;
 export function impostaRiflessi(t) {                   // il cielo che si specchia sulle carrozzerie
   riflessi = t;
   for (const m of [vetroAuto, misto, ...Object.values(lucido)]) { m.envMap = t; m.needsUpdate = true; }
@@ -461,8 +463,8 @@ function carrozzeria(t, leggera = false) {
   f.push(["cubo", "#101216", [0, sotto + 0.13, z0 + 0.0], [larga * 1.25, 0.16, 0.1]], ["cubo", "#15181c", [0, yf - 0.13, z0 - 0.02], [larga * 0.85, 0.1, 0.08]], ["cubo", "#c9ced4", [0, yf - 0.13, z0 - 0.05], [larga * 0.7, 0.014, 0.05]],
     ["cubo", "#f4f4f4", [0, sotto + 0.26, z0 - 0.045], [0.42, 0.1, 0.03]], ["cubo", "#f4f4f4", [0, yr - 0.32, z1 + 0.035], [0.46, 0.11, 0.03]], ["cubo", "#16181c", [0, sotto + 0.1, z1 - 0.01], [dietro * 1.6, 0.2, 0.09]]);
   for (const l of [-1, 1]) {
-    f.push(["cubo", "#0d0f12", [l * larga * 0.76, yf - 0.05, z0 + 0.09], [0.42, 0.14, 0.16], [0, -l * 0.5, 0]], ["cubo", "#fdf6e0", [l * larga * 0.76, yf - 0.02, z0 + 0.065], [0.36, 0.045, 0.14], [0, -l * 0.5, 0], 0, { luce: 2.2 }], ["palla", "#fffbe8", [l * larga * 0.72, yf - 0.075, z0 + 0.045], [0.1, 0.07, 0.1], undefined, 0, { luce: 1.7 }],
-      ["cubo", "#5c0a0c", [l * dietro * 0.74, yr - 0.12, z1 - 0.035], [0.46, 0.15, 0.12], [0, l * 0.35, 0]], ["cubo", "#ff2a22", [l * dietro * 0.74, yr - 0.09, z1 - 0.025], [0.4, 0.045, 0.12], [0, l * 0.35, 0], 0, { luce: 1.6 }],
+    f.push(["cubo", "#0d0f12", [l * larga * 0.76, yf - 0.05, z0 + 0.09], [0.42, 0.14, 0.16], [0, -l * 0.5, 0]], ["cubo", "#fdf6e0", [l * larga * 0.76, yf - 0.02, z0 + 0.065], [0.36, 0.045, 0.14], [0, -l * 0.5, 0], 0, { luce: 4.5 }], ["palla", "#fffbe8", [l * larga * 0.72, yf - 0.075, z0 + 0.045], [0.1, 0.07, 0.1], undefined, 0, { luce: 1.7 }],
+      ["cubo", "#5c0a0c", [l * dietro * 0.74, yr - 0.12, z1 - 0.035], [0.46, 0.15, 0.12], [0, l * 0.35, 0]], ["cubo", "#ff2a22", [l * dietro * 0.74, yr - 0.09, z1 - 0.025], [0.4, 0.045, 0.12], [0, l * 0.35, 0], 0, { luce: 3 }],
       ["cubo", "#8f979f", [l * 0.52, sotto + 0.05, z1 + 0.02], [0.16, 0.06, 0.1]]);
     const zs = A + 0.32, ys = alto(zs);
     f.push(["palla", "#15181c", [l * (W + 0.075), ys + 0.1, zs], [0.2, 0.15, 0.12]], ["cubo", "#15181c", [l * (W - 0.04), ys + 0.05, zs + 0.01], [0.2, 0.03, 0.05]]);
@@ -520,7 +522,7 @@ function creaMoto(colore) {
   mezzaMoto ??= { vernice: fondi([["capsula", "#ffffff", [0, 0.86, -0.22], [0.36, 0.42, 0.36], [1.25, 0, 0]], ["palla", "#ffffff", [0, 0.82, -0.72], [0.36, 0.5, 0.55], [0.5, 0, 0]], ["capsula", "#ffffff", [0, 0.96, 0.72], [0.2, 0.32, 0.16], [1.3, 0, 0]], ["palla", "#ffffff", [0, 1.82, -0.36], [0.34, 0.36, 0.38]]], false),
     resto: fondi([...[-0.76, 0.76].flatMap(z => [...pezziRuota(0.001, z, 0.36, 0.16)]), ["cubo", "#24272c", [0, 0.55, 0], [0.26, 0.42, 0.6]], ["tondo", "#aab1b8", [0.2, 0.42, 0.5], [0.13, 0.7, 0.13], [1.4, 0, 0]], ["capsula", "#1c1f24", [0, 0.86, 0.34], [0.26, 0.36, 0.14], [1.45, 0, 0]],
       ["tondo", "#8d949b", [-0.1, 0.62, -0.66], [0.06, 0.7, 0.06], [-0.35, 0, 0]], ["tondo", "#8d949b", [0.1, 0.62, -0.66], [0.06, 0.7, 0.06], [-0.35, 0, 0]], ["tondo", "#1c1f24", [0, 1.08, -0.52], [0.05, 0.72, 0.05], [0, 0, Math.PI / 2]],
-      ["capsula", "#22262e", [0, 1.3, 0.02], [0.4, 0.36, 0.28], [-0.75, 0, 0]], ["palla", "#0c1016", [0, 1.83, -0.48], [0.27, 0.16, 0.2]], ["palla", "#ff2a22", [0, 0.98, 1.06], [0.16, 0.07, 0.06], undefined, 0, { luce: 1.6 }], ["palla", "#fff6da", [0, 0.86, -0.97], [0.16, 0.12, 0.08], undefined, 0, { luce: 2 }],
+      ["capsula", "#22262e", [0, 1.3, 0.02], [0.4, 0.36, 0.28], [-0.75, 0, 0]], ["palla", "#0c1016", [0, 1.83, -0.48], [0.27, 0.16, 0.2]], ["palla", "#ff2a22", [0, 0.98, 1.06], [0.16, 0.07, 0.06], undefined, 0, { luce: 3 }], ["palla", "#fff6da", [0, 0.86, -0.97], [0.16, 0.12, 0.08], undefined, 0, { luce: 2 }],
       ...[-1, 1].flatMap(l => [["capsula", "#22262e", [l * 0.27, 1.32, -0.3], [0.13, 0.29, 0.13], [0.95, 0, l * 0.1]], ["capsula", "#2b3038", [l * 0.2, 0.82, 0.1], [0.17, 0.26, 0.17], [1.15, 0, 0]], ["capsula", "#2b3038", [l * 0.22, 0.56, 0.14], [0.14, 0.24, 0.14], [-0.35, 0, 0]], ["palla", "#111318", [l * 0.23, 0.34, 0.16], [0.12, 0.12, 0.3]]])], false) };
   const moto = new THREE.Group();
   for (const [forma, m] of [[mezzaMoto.vernice, vernice(colore)], [mezzaMoto.resto, misto]]) { const o = new THREE.Mesh(forma, m); o.castShadow = o.receiveShadow = true; moto.add(o); }

@@ -1,6 +1,6 @@
 // Il mare di nuvole di Emergenza Volo: da sopra è una distesa bianca e gonfia, da sotto un cielo a nuvole con larghi squarci.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { comuni } from "./trame.js?v=4";
+import { comuni } from "./trame.js?v=5";
 
 export const NUBI = { sotto: 585, sopra: 800 };             // tra queste quote si è dentro la nuvola
 const LATO = 6400;                                          // ogni quanti metri il disegno si ripete
@@ -70,7 +70,19 @@ export function creaNubi(scena, leggero) {
     const o = new THREE.Mesh(g, q); o.frustumCulled = false; o.renderOrder = 6 - i * 0.01; scena.add(o); return q.uniforms; });
   // dentro la nuvola non si vede quasi niente: un bianco che va e viene
   const bianco = new THREE.Mesh(new THREE.SphereGeometry(20, 12, 8), new THREE.MeshBasicMaterial({ color: "#eef3f9", side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, fog: false })); bianco.renderOrder = 20; const chiaro = new THREE.Color("#eef3f9"), scuro = new THREE.Color("#4b545f"); bianco.frustumCulled = false; scena.add(bianco);
+  // raggi di sole che scendono dagli squarci: lame di luce, sempre di taglio verso chi guarda
+  const S = comuni.versoSole.value, raggi = Array.from({ length: leggero ? 9 : 20 }, (_, i) => {
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { forza: { value: 0 }, rumore: comuni.rumore, tempo: comuni.tempo, seme: { value: i * 0.137 } },
+      vertexShader: "varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: "uniform sampler2D rumore; uniform float forza, tempo, seme; varying vec2 v; void main() { float x = abs(v.x - 0.5) * 2.0, righe = 0.45 + 0.9 * texture2D(rumore, vec2(v.x * 0.35 + seme, seme + tempo * 0.004)).r; gl_FragColor = vec4(vec3(1.0, 0.88, 0.66) * forza * (1.0 - x * x) * righe * smoothstep(0.0, 0.35, v.y) * smoothstep(1.0, 0.9, v.y), 1.0); }" }));
+    o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = 7; o.userData = { x: (i * 0.618 % 1) * 7000, z: (i * 0.377 % 1) * 7000, l: 190 + (i * 0.71 % 1) * 260 }; scena.add(o); return o; });
+  const lato = new THREE.Vector3(), verso = new THREE.Vector3(), giro = (v, L) => ((v % L) + L * 1.5) % L - L / 2;
   return { aggiorna(o, tempo, buio = 0) {
+    for (const r of raggi) {
+      const u = r.userData, x = giro(u.x - o.x, 7000), z = giro(u.z - o.z, 7000), d = Math.hypot(x, z); r.visible = o.y < NUBI.sotto && buio < 0.2; if (!r.visible) continue;
+      r.material.uniforms.forza.value = 0.42 * Math.min(1, Math.max(0, (d - 700) / 900)) * Math.min(1, Math.max(0, (3500 - d) / 900)) * Math.min(1, (NUBI.sotto - o.y) / 90);
+      const lungo = 640 / S.y; verso.set(x, 0, z).normalize(); lato.crossVectors(S, verso).normalize().multiplyScalar(u.l); r.matrix.makeBasis(lato, verso.copy(S).multiplyScalar(lungo), new THREE.Vector3().crossVectors(lato, S).normalize()).setPosition(o.x + x + S.x * lungo / 2, 640 - 320, o.z + z + S.z * lungo / 2); r.matrixWorldNeedsUpdate = true;
+    }
     const centro = (NUBI.sotto + NUBI.sopra) / 2, mezzo = (NUBI.sopra - NUBI.sotto) / 2, k = Math.abs(o.y - centro) / mezzo;
     m.uniforms.buio.value = buio; m.uniforms.sopra.value = o.y > centro ? 1 : 0; m.uniforms.occhio.value.copy(o);
     livelli.forEach((u, i) => { const d = u.passo.value * 2, x = Math.round(o.x / d) * d, z = Math.round(o.z / d) * d; u.angolo.value.set(x, centro, z); if (livelli[i + 1]) livelli[i + 1].buco.value.set(x, z, u.passo.value * N / 2 - 2); });

@@ -1,6 +1,6 @@
 // Le città di Emergenza Volo: isolati, grattacieli con le finestre, parchi, stadio, ruota panoramica e traffico.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { fondi, schiera, maglia } from "./modelli.js?v=4";
+import { fondi, schiera, maglia } from "./modelli.js?v=5";
 
 // alto = il grattacielo più alto in metri
 export const CITTA = [

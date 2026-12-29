@@ -107,9 +107,11 @@
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as Giocatori from "./giocatori.js";
-import { cubo, chioma, tubo, palla, caso, scegli, fondi, MODELLI, oggetto, solido, creaAuto, creaMoto, dettaglioAuto, coloriTraffico, sagomaPersona, schiera, dettaglio, maglia as modello3D } from "./modelli.js?v=4";
-import { STRATO, METRI, matOpaco, matTerreno, matAcqua, matMontagna } from "./trame.js?v=4";
-import { creaGrafica, catena } from "./grafica.js?v=4";
+import { cubo, chioma, tubo, palla, caso, scegli, fondi, MODELLI, oggetto, solido, creaAuto, creaMoto, dettaglioAuto, coloriTraffico, sagomaPersona, schiera, dettaglio, maglia as modello3D } from "./modelli.js?v=5";
+import { STRATO, METRI, matOpaco, matTerreno, matAcqua, matMontagna } from "./trame.js?v=5";
+import { creaGrafica, catena } from "./grafica.js?v=5";
+import { creaParticelle } from "./particelle.js?v=1";
+import { comuni } from "./trame.js?v=5";
 // le consegne ora sono in città: i vecchi collegamenti vengono portati lì
 if (new URLSearchParams(location.search).get("modo") === "pacchi") location.replace("citta.html");
 
@@ -1502,6 +1504,43 @@ function leggiComandi() {
   return { sterzo, gas, freno };
 }
 
+// ---------- Effetti: solo da guardare, non cambiano la gara ----------
+// per ogni ambiente: quanto è bagnata la strada, quanta foschia, quanto si vedono i raggi di sole
+const ARIA = { citta: [0.85, 0.30, 0.85], mare: [0.8, 0.28, 0.6], montagna: [0.7, 0.5, 0.9], deserto: [0, 0.4, 0.5] }, SABBIA = [0.86, 0.66, 0.42];
+const particelle = creaParticelle(scena, grafica.leggero), aria = [...ARIA.citta]; let eraUrtato = 0, eraATerra = 0, eranoDistrutte = 0;
+const forse = n => Math.random() < n;
+function effetti(durata, qui) {
+  const meta = ARIA[puntoA(s).amb] ?? ARIA.citta; aria.forEach((v, i) => aria[i] = v + (meta[i] - v) * Math.min(1, durata * 0.8)); comuni.bagnato.value = aria[0];
+  const bagnata = aria[0] > 0.4, sabbia = puntoA(s).amb === "deserto", fx = Math.sin(qui.angolo), fz = -Math.cos(qui.angolo), mezza = puntoA(s).mezza, muove = !inMenu();
+  // dietro alle altre auto: gocce e nebbiolina sul bagnato, polvere nel deserto; se vengono colpite scintille e fumo
+  for (const t of traffico) {
+    if (t.s === null || t.s - s > 90 || t.s < s - 4 || !t.modello.visible) { t.colpita = !!t.volo; continue; }
+    const p = t.modello.position, a = t.modello.rotation.y, dx = -Math.sin(a), dz = -Math.cos(a), x = p.x - dx * 2.1, z = p.z - dz * 2.1;
+    if (t.volo) {
+      if (!t.colpita) { const v = velocita * 0.6; particelle.scintille(46, p.x, p.y + 0.7, p.z, { vx: fx * v, vz: fz * v, forza: 7, suolo: p.y }); particelle.sassi(14, p.x, p.y + 0.8, p.z, { vx: fx * v, vz: fz * v, vy: 5, forza: 4, colore: [0.12, 0.13, 0.15], suolo: p.y }); particelle.fumo(9, p.x, p.y + 0.8, p.z, { vx: fx * v * 0.6, vz: fz * v * 0.6, grande: 0.7, cresce: 2, colore: [0.5, 0.5, 0.53] }); }
+      else if (forse(durata * 16)) particelle.fumo(1, p.x, p.y + 0.9, p.z, { vy: 1.6, grande: 0.5, cresce: 1.4, vita: 1.8, colore: [0.24, 0.24, 0.26], a: 0.5 });
+    } else if (muove && t.v > 5) {
+      if (bagnata && forse(durata * 26)) for (const l of [-0.7, 0.7]) particelle.gocce(1.4, x - dz * l, p.y + 0.12, z + dx * l, { vx: dx * t.v * 0.55, vz: dz * t.v * 0.55, vy: 1.6, forza: 0.8, suolo: p.y });
+      if (forse(durata * (sabbia ? 14 : 7))) particelle.fumo(1, x, p.y + 0.2, z, { vx: dx * t.v * 0.4, vz: dz * t.v * 0.4, grande: 0.3, cresce: 1.5, vita: 0.9, a: sabbia ? 0.34 : 0.16, colore: sabbia ? SABBIA : [0.92, 0.95, 1] });
+    }
+    t.colpita = !!t.volo;
+  }
+  if (velocita > 12) {
+    // spruzzi dalle ruote davanti: aprono ai lati e ci vengono incontro
+    if (bagnata) for (const l of [-1, 1]) if (forse(durata * velocita * 0.45)) { const q = inPista(s + 4.2, scarto + l * 1.9), v = velocita * 0.8; particelle.gocce(2, q.x, q.y + 0.1, q.z, { vx: fx * v - fz * l * 3.4, vz: fz * v + fx * l * 3.4, vy: 2.3, forza: 0.9, suolo: q.y, a: 0.42 }); }
+    // contro il guardrail: scintille
+    if (Math.abs(scarto) > mezza + 0.4) { const l = Math.sign(scarto), q = inPista(s + 6, scarto + l * 1.1), v = velocita * 0.93; if (forse(durata * 70)) particelle.scintille(6, q.x, q.y + 0.75, q.z, { vx: fx * v + fz * l * 3, vz: fz * v - fx * l * 3, forza: 2.6, suolo: q.y }); }
+    else if (Math.abs(scarto) > mezza - 1 && forse(durata * 40)) { const l = Math.sign(scarto), q = inPista(s + 4, scarto + l * 1.6); particelle.sassi(2, q.x, q.y + 0.1, q.z, { vx: fx * velocita * 0.8, vz: fz * velocita * 0.8, vy: 2.6, forza: 1.6, colore: [0.32, 0.3, 0.27], grande: 0.035, suolo: q.y }); }
+    // nel deserto il vento porta la sabbia attraverso la strada
+    if (sabbia && forse(durata * 9)) { const q = inPista(s + 25 + Math.random() * 55, (Math.random() - 0.5) * 30); particelle.fumo(1, q.x, q.y + 0.35, q.z, { vx: 4, vy: 0.15, vz: 2, grande: 1.4, cresce: 1.6, vita: 2, a: 0.17, colore: SABBIA }); }
+  }
+  if (urtato > eraUrtato + 0.5) { const q = inPista(s + 3.4, scarto); particelle.scintille(34, q.x, q.y + 0.9, q.z, { vx: fx * velocita, vz: fz * velocita, forza: 6, suolo: q.y }); particelle.fumo(8, q.x, q.y + 0.7, q.z, { vx: fx * velocita, vz: fz * velocita, grande: 0.6, cresce: 1.8, colore: [0.6, 0.6, 0.63] }); }
+  if (atterraggio > eraATerra + 0.1) { const q = inPista(s + 4, scarto); for (const l of [-1.4, 1.4]) particelle.fumo(6, q.x - fz * l, q.y + 0.15, q.z + fx * l, { vx: fx * velocita * 0.85 - fz * l * 3, vz: fz * velocita * 0.85 + fx * l * 3, grande: 0.4, cresce: 2, colore: sabbia ? SABBIA : [0.75, 0.74, 0.72] }); }
+  if (distrutte > eranoDistrutte) { const q = inPista(s + 9, scarto), v = velocita * 0.8; particelle.scintille(60, q.x, q.y + 1, q.z, { vx: fx * v, vz: fz * v, vy: 6, forza: 10, suolo: q.y }); particelle.sassi(26, q.x, q.y + 1, q.z, { vx: fx * v, vz: fz * v, vy: 8, forza: 6, colore: [0.1, 0.1, 0.11], grande: 0.09, suolo: q.y, vita: 1.6 }); for (const [n, colore, a] of [[7, [3.2, 1.3, 0.3], 0.6], [12, [0.16, 0.15, 0.16], 0.6]]) particelle.fumo(n, q.x, q.y + 1.2, q.z, { vx: fx * v, vz: fz * v, vy: 3, sparso: 1, grande: 1, cresce: 3, vita: 1.7, colore, a }); }
+  eraUrtato = urtato; eraATerra = atterraggio; eranoDistrutte = distrutte;
+  particelle.aggiorna(durata);
+}
+
 // ---------- Ciclo di gioco ----------
 let istantePrima = performance.now(), prossimoSfoltimento = 0;
 function aggiorna(istante) {
@@ -1667,7 +1706,8 @@ function aggiorna(istante) {
   orizzonte(s, puntoA(s));
   if (istante > prossimoSfoltimento) { prossimoSfoltimento = istante + 250; sfoltisci(); }
   grafica.aggiorna(durata, trascorso, qui.x, qui.y, qui.z, qui.angolo);
-  grafica.disegna(scena, camera, { spinta: Math.min(1, Math.max(0, (velocita - 18) / 55)) * 0.75 + (nitro > 0 ? 0.9 : 0) });
+  effetti(durata, qui);
+  grafica.disegna(scena, camera, { spinta: Math.min(1, Math.max(0, (velocita - 18) / 55)) * 0.75 + (nitro > 0 ? 0.9 : 0), foschia: aria[1], raggi: aria[2], piano: qui.y });
 
   document.getElementById("volantino").style.transform = `rotate(${comandi.sterzo * 100}deg)`;
   document.getElementById("velocita").textContent = Math.round(velocita * 3.6);
