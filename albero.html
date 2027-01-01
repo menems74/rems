@@ -342,7 +342,8 @@ let indice = new Map();
 let fuoco = null;            // id della persona al centro
 let storia = [];             // persone viste prima (per il tasto indietro)
 let vista = 'vicini';        // 'vicini' oppure 'tutto'
-let latoFiltro = '';
+let latoFiltro = '';         // '' = solo i parenti, 'casa' = famiglia stretta, '*' = tutti, altrimenti un lato
+const soloAlcuni = () => !latoFiltro || latoFiltro === 'casa';   // viste che nascondono gli altri
 let puoScrivere = false;
 
 const P = (id) => indice.get(id) || null;
@@ -350,6 +351,7 @@ const genitori = (p) => p.rels.parents.map(P).filter(Boolean);
 const figli = (p) => p.rels.children.map(P).filter(Boolean).sort(perNascita);
 const coniugi = (p) => p.rels.spouses.map(P).filter(Boolean);
 const fratelli = (p) => persone.filter((q) => q.id !== p.id && q.rels.parents.some((g) => p.rels.parents.includes(g))).sort(perNascita);
+const LEGAMI = { genitori, figli, coniugi, fratelli };
 const nome = (p) => (p.data['first name'] || '').trim();
 const cognome = (p) => (p.data['last name'] || '').trim();
 const nomeCompleto = (p) => (nome(p) + ' ' + cognome(p)).trim() || 'Senza nome';
@@ -513,7 +515,7 @@ function disponiVicini(F) {
 // Disposizione "tutto l'albero": una riga per generazione, le coppie affiancate,
 // i figli sotto i genitori; le famiglie dei coniugi vengono messe accanto.
 // ----------------------------------------------------------------------------
-function livelli() {
+function livelli(persone, { genitori, figli, coniugi, fratelli }) {
   const liv = {}; persone.forEach((p) => { liv[p.id] = 0; });
   for (let giro = 0; giro < 300; giro++) {
     let camb = false;
@@ -523,7 +525,7 @@ function livelli() {
       fratelli(p).forEach((s) => { if (liv[s.id] < liv[p.id]) { liv[s.id] = liv[p.id]; camb = true; } });
     });
     persone.forEach((p) => {            // ogni genitore scende fino a una riga sopra il primo dei figli
-      if (!p.rels.children.length) return;
+      if (!figli(p).length) return;
       const t = Math.min(...figli(p).map((c) => liv[c.id])) - 1;
       if (liv[p.id] < t) { liv[p.id] = t; camb = true; }
     });
@@ -531,10 +533,15 @@ function livelli() {
   }
   return liv;
 }
-function disponiTutto() {
+// Con "visibili" (insieme di id) dispone solo quelle persone, come se le altre non ci fossero
+function disponiTutto(visibili) {
+  const solo = (fn) => (p) => fn(p).filter((x) => !visibili || visibili.has(x.id));
+  const G = { genitori: solo(LEGAMI.genitori), figli: solo(LEGAMI.figli), coniugi: solo(LEGAMI.coniugi), fratelli: solo(LEGAMI.fratelli) };
+  const { genitori, figli, coniugi } = G;
+  const gente = visibili ? persone.filter((p) => visibili.has(p.id)) : persone;
   const LW = 158, LH = 58, GC = 18, GS = 24, RIGA = 150, M = 30;
-  const liv = livelli(), messo = new Set(), pos = {}, attesa = [];
-  const sposaFuori = (c) => coniugi(c).some((s) => !messo.has(s.id) && s.rels.parents.length);
+  const liv = livelli(gente, G), messo = new Set(), pos = {}, attesa = [];
+  const sposaFuori = (c) => coniugi(c).some((s) => !messo.has(s.id) && genitori(s).length);
 
   function sottoalbero(p) {
     messo.add(p.id); gruppo.push(p.id);
@@ -580,12 +587,12 @@ function disponiTutto() {
   function radici(p) { const out = []; (function sali(x) { const q = genitori(x); if (!q.length) { if (x !== p) out.push(x); } else q.forEach(sali); })(p); return unici(out); }
 
   const F = P(fuoco);
-  const R = persone.find((p) => /persona di riferimento/i.test(p.data.note || '')) || persone[0];
-  const avviabile = (p) => !p.rels.parents.length && !coniugi(p).some((s) => s.rels.parents.length);
+  const R = (visibili && F) || gente.find((p) => /persona di riferimento/i.test(p.data.note || '')) || gente[0];
+  const avviabile = (p) => !genitori(p).length && !coniugi(p).some((s) => genitori(s).length);
   if (R) { const rr = radici(R); (rr.length ? [rr[0]] : []).forEach(avvia); }
-  persone.filter(avviabile).sort((a, b) => liv[a.id] - liv[b.id] || perNascita(a, b)).forEach(avvia);
-  persone.filter((p) => !p.rels.parents.length).forEach(avvia);
-  persone.forEach(avvia);
+  gente.filter(avviabile).sort((a, b) => liv[a.id] - liv[b.id] || perNascita(a, b)).forEach(avvia);
+  gente.filter((p) => !genitori(p).length).forEach(avvia);
+  gente.forEach(avvia);
 
   // Linee
   const linee = [];
@@ -593,7 +600,7 @@ function disponiTutto() {
   const accanto = (a, b) => pos[a.id].y === pos[b.id].y && Math.abs(pos[a.id].x - pos[b.id].x) === LW + GC;
   const fatte = new Set(), forti = new Set();
   const fam = {};
-  persone.forEach((c) => { if (c.rels.parents.length) { const k = c.rels.parents.slice().sort().join('&'); (fam[k] = fam[k] || { gen: genitori(c), figli: [] }).figli.push(c); } });
+  gente.forEach((c) => { const q = genitori(c); if (q.length) { const k = q.map((x) => x.id).sort().join('&'); (fam[k] = fam[k] || { gen: q, figli: [] }).figli.push(c); } });
   Object.values(fam).sort((a, b) => pos[a.gen[0].id].x - pos[b.gen[0].id].x).forEach((u, n) => {
     const [a, b] = u.gen;
     const yB = Math.min(...u.figli.map((c) => pos[c.id].y)) - 20 - (n % 3) * 9;
@@ -607,7 +614,7 @@ function disponiTutto() {
       if (forte && a && b) forti.add([a.id, b.id].sort().join('&'));
     });
   });
-  persone.forEach((p) => coniugi(p).forEach((s) => {
+  gente.forEach((p) => coniugi(p).forEach((s) => {
     const k = [p.id, s.id].sort().join('&'); if (fatte.has(k)) return; fatte.add(k);
     const sx = pos[p.id].x <= pos[s.id].x ? p : s, ds = sx === p ? s : p;
     const forte = forti.has(k) || p.id === fuoco || s.id === fuoco;
@@ -616,7 +623,7 @@ function disponiTutto() {
   }));
   linee.sort((u, v) => (u.forte ? 1 : 0) - (v.forte ? 1 : 0));   // le linee forti sopra le altre
 
-  const nodi = persone.map((p) => ({ p, x: pos[p.id].x, y: pos[p.id].y, w: LW, h: LH, tipo: 'pieno' }));
+  const nodi = gente.map((p) => ({ p, x: pos[p.id].x, y: pos[p.id].y, w: LW, h: LH, tipo: 'pieno' }));
   const w = Math.max(...nodi.map((n) => n.x + n.w), 0) + M, h = Math.max(...nodi.map((n) => n.y + n.h), 0) + M + 10;
   return { nodi, vuoti: [], linee, w, h };
 }
@@ -648,9 +655,12 @@ function ridisegna(riadatta) {
   if (!F) { disegnaVuoto(); return; }
   try { localStorage.setItem('albero_fuoco', fuoco); } catch (e) {}
 
-  const d = vista === 'tutto' ? disponiTutto() : disponiVicini(F);
   const par = parentela(F), lati = calcolaLati(F);
-  if (latoFiltro && !Object.values(lati).includes(latoFiltro)) latoFiltro = '';
+  if (LATI[latoFiltro] && !Object.values(lati).includes(latoFiltro)) latoFiltro = '';
+  const parenti = new Set([F.id, ...Object.keys(par.r)]);
+  const stretti = new Set([F, ...genitori(F), ...fratelli(F), ...coniugi(F), ...figli(F)].map((p) => p.id));
+  const d = vista === 'tutto' ? disponiTutto(soloAlcuni() ? (latoFiltro ? stretti : parenti) : null) : disponiVicini(F);
+  const perLato = !!LATI[latoFiltro] && !soloAlcuni();
   dim = { w: d.w, h: d.h }; posNodi = {};
   tela.style.width = d.w + 'px'; tela.style.height = d.h + 'px';
   svg.setAttribute('width', d.w); svg.setAttribute('height', d.h);
@@ -659,7 +669,7 @@ function ridisegna(riadatta) {
   d.linee.forEach((l) => {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', l.d);
-    path.setAttribute('class', 'l ' + (l.c || '') + (spegni ? (l.forte && !latoFiltro ? ' forte' : ' spenta') : ''));
+    path.setAttribute('class', 'l ' + (l.c || '') + (spegni ? (l.forte && !perLato ? ' forte' : ' spenta') : ''));
     svg.appendChild(path);
   });
   d.nodi.forEach((n) => {
@@ -670,10 +680,10 @@ function ridisegna(riadatta) {
     bt.style.cssText = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;--b:${b};--s:${s}`;
     const ruolo = par.r[p.id] || '';
     let acceso = true;
-    if (spegni) acceso = latoFiltro ? lati[p.id] === latoFiltro : (io || !!ruolo);
+    if (spegni) acceso = perLato ? lati[p.id] === latoFiltro : (io || !!ruolo);
     if (io) bt.classList.add('fuoco');
     if (n.tipo === 'mini' || n.tipo === 'pieno') bt.classList.add(n.tipo);
-    if (spegni && !latoFiltro && par.linea.has(p.id)) bt.classList.add('linea');
+    if (spegni && !perLato && par.linea.has(p.id)) bt.classList.add('linea');
     if (!acceso) bt.classList.add('spento');
     const tx = crea('span', 'tx');
     if (n.tipo === 'grande') {
@@ -687,7 +697,7 @@ function ridisegna(riadatta) {
       tx.appendChild(crea('i', '', n.tipo === 'medio' ? [cognome(p), a].filter(Boolean).join(' · ') : a));
       bt.appendChild(tx);
     }
-    if (ruolo && !(spegni && latoFiltro)) bt.appendChild(crea('span', 'ruolo', ruolo));
+    if (ruolo && !(spegni && perLato)) bt.appendChild(crea('span', 'ruolo', ruolo));
     bt.setAttribute('aria-label', nomeCompleto(p) + (ruolo ? ', ' + ruolo.toLowerCase() + ' di ' + nome(F) : io ? ', persona al centro' : ''));
     bt.onclick = () => (io && puoScrivere ? apriModifica(p.id) : vai(p.id));
     nodi.appendChild(bt);
@@ -713,12 +723,12 @@ function disegnaVuoto() {
 function disegnaLati(lati) {
   const box = $('rami'); box.textContent = '';
   const presenti = new Set(Object.values(lati));
-  [''].concat(Object.keys(LATI).filter((l) => presenti.has(l))).forEach((l) => {
+  ['', 'casa', '*'].concat(Object.keys(LATI).filter((l) => l !== 'casa' && presenti.has(l))).forEach((l) => {
     const b = crea('button'); b.type = 'button';
-    const pallino = crea('span'); pallino.style.setProperty('--b', l ? LATI[l].c[0] : '#2f3436');
-    b.appendChild(pallino); b.appendChild(document.createTextNode(l ? LATI[l].t : 'Parentela'));
+    const pallino = crea('span'); pallino.style.setProperty('--b', LATI[l] ? LATI[l].c[0] : '#2f3436');
+    b.appendChild(pallino); b.appendChild(document.createTextNode(LATI[l] ? LATI[l].t : l ? 'Mostra tutti (' + persone.length + ')' : 'Parentela'));
     b.setAttribute('aria-pressed', latoFiltro === l);
-    b.onclick = () => { latoFiltro = l; ridisegna(false); };
+    b.onclick = () => { const prima = soloAlcuni(); latoFiltro = l; ridisegna(prima || soloAlcuni()); };
     box.appendChild(b);
   });
 }
@@ -757,7 +767,7 @@ function vai(id, daStoria) {
   if (id !== fuoco && !daStoria) { storia.push(fuoco); try { history.pushState({ albero: id }, ''); } catch (e) {} }
   const cambia = id !== fuoco;
   fuoco = id;
-  ridisegna(vista === 'vicini' && cambia);
+  ridisegna(cambia && (vista === 'vicini' || soloAlcuni()));
 }
 window.addEventListener('popstate', () => { const prima = storia.pop(); if (prima) vai(prima, true); });
 
@@ -767,7 +777,7 @@ function adatta() {
   const W = scena.clientWidth, H = scena.clientHeight, sopra = vista === 'tutto' ? 56 : 8, sotto = 64;
   if (!W || !H) return;
   let k = Math.min((W - 16) / dim.w, (H - sopra - sotto) / dim.h, vista === 'vicini' ? 1.5 : 1);
-  const minimo = W < 900 ? 0.5 : 0.28;
+  const minimo = W < 900 ? 0.5 : soloAlcuni() ? 0.58 : 0.28;      // solo i parenti: mai così piccolo da non leggere i nomi
   if (vista === 'tutto' && k < minimo && posNodi[fuoco]) {          // troppo grande: zoom leggibile, centrato sulla persona
     const n = posNodi[fuoco]; k = minimo;
     VISTA.k = k; VISTA.x = W / 2 - (n.x + n.w / 2) * k; VISTA.y = (H - sotto + sopra) / 2 - (n.y + n.h / 2) * k;
@@ -853,7 +863,7 @@ function modifica(fn) {
   persone = normalizza(persone);
   indice = new Map(persone.map((p) => [p.id, p]));
   if (!P(fuoco)) fuoco = fuocoIniziale();
-  ridisegna(vista === 'vicini');
+  ridisegna(vista === 'vicini' || soloAlcuni());
   programmaSalvataggio();
 }
 function annullaUltima() {
