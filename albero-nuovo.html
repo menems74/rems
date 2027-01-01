@@ -137,6 +137,22 @@ dialog::backdrop{background:rgba(47,52,54,.5)}
 .quad.pieno{background:var(--verde);border-color:var(--verde);color:#fff}
 .avviso{font-size:13px;color:var(--rosso);font-weight:600}
 
+/* Scheda persona: pulsanti sempre visibili; su schermi larghi due colonne, per stare in una pagina */
+#fForm .piede{position:sticky;bottom:0;background:var(--bianco);margin:0 -16px -16px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--bordo)}
+@media(min-width:760px){
+  #dlgForm{width:min(860px,96vw);max-height:96vh}
+  #fForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;padding:14px 20px 16px}
+  #fForm>h2,#fForm>.sotto,#fEsistente,#fLegamiBox,#fForm>.avviso,#fForm .piede{grid-column:1/-1}
+  #fForm>.sotto{margin-top:-8px}
+  #fForm .sesso{align-self:end}
+  #fForm .spunta{align-self:end}
+  #fForm .link{min-height:26px}
+  #fForm .piede .quad,#fForm .piede .bt{min-height:42px}
+  #fForm .piede{margin:0 -20px -16px;padding:8px 20px}
+  #fLegami{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #fLegami .voce{min-height:40px;padding:2px 4px 2px 10px;font-size:13px}
+}
+
 /* Avviso in basso */
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92vw;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:var(--testo);color:#fff;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:50}
 #toast button{min-height:36px;padding:0 12px;border-radius:8px;border:1.5px solid #fff;background:transparent;color:#fff;font-weight:600}
@@ -234,11 +250,11 @@ dialog::backdrop{background:rgba(47,52,54,.5)}
       <div class="campo"><label for="fNascita">Nascita (anno o data)</label><input id="fNascita" placeholder="es. 1936 o 27/11/1974" autocomplete="off"></div>
       <div class="campo"><label for="fLuogo">Luogo di nascita</label><input id="fLuogo" autocomplete="off"></div>
     </div>
-    <label class="spunta"><input type="checkbox" id="fCirca"> La data di nascita è approssimativa («circa»)</label>
     <div class="due">
       <div class="campo"><label for="fMorte">Morte (anno o data)</label><input id="fMorte" placeholder="vuoto se in vita" autocomplete="off"></div>
       <div class="campo"><label for="fLuogoMorte">Luogo di morte</label><input id="fLuogoMorte" autocomplete="off"></div>
     </div>
+    <label class="spunta"><input type="checkbox" id="fCirca"> La data di nascita è approssimativa («circa»)</label>
     <div class="due">
       <div class="campo"><label for="fRamo">Ramo</label><select id="fRamo"></select></div>
       <div class="campo" id="fAltroBox" hidden><label for="fAltro">Altro genitore</label><select id="fAltro"></select></div>
