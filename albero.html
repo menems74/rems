@@ -110,6 +110,32 @@ path.l.coppia.forte{stroke:var(--oro)}
   .foto{width:64px;height:64px;font-size:20px}
 }
 
+/* Scheda ridotta: striscia laterale sul PC, barra in basso sul telefono */
+#scheda{position:relative}
+#scheda .testa{padding-right:44px}
+#sChiudi{position:absolute;top:10px;right:8px;color:var(--grigio)}
+#sApri{display:none;align-items:center;gap:12px;border:0;background:transparent;text-align:left;width:100%}
+#sApri .freccia{flex:none;color:var(--grigio)}
+#sMini .cerchio{width:40px;height:40px;border-radius:50%;background:var(--s);border:2px solid var(--b);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+#sMini img{width:100%;height:100%;object-fit:cover;display:block}
+#sMiniNome{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scheda.chiusa{padding:0;overflow:hidden}
+#scheda.chiusa>*{display:none}
+#scheda.chiusa>#sApri{display:flex}
+@media(max-width:899px){
+  #sChiudi .freccia{transform:rotate(90deg)}
+  #sApri{min-height:60px;padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
+  #sApri .freccia{order:3;margin-left:auto;transform:rotate(90deg)}
+}
+@media(min-width:900px){
+  #sChiudi{top:18px}
+  #scheda.chiusa{width:60px}
+  #sApri{flex-direction:column;height:100%;padding:18px 0;gap:16px}
+  #sApri:hover{background:#f5f3ec}
+  #sApri:hover .freccia{color:var(--testo)}
+  #sMiniNome{writing-mode:vertical-rl;max-height:60vh}
+}
+
 /* Finestre */
 dialog{border:0;padding:0;background:var(--bianco);color:var(--testo);border-radius:20px;width:min(520px,100vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 dialog::backdrop{background:rgba(47,52,54,.5)}
@@ -214,6 +240,13 @@ dialog::backdrop{background:rgba(47,52,54,.5)}
     </div>
   </main>
   <aside id="scheda" hidden>
+    <button id="sApri" type="button" aria-expanded="false">
+      <svg class="freccia" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      <span id="sMini"></span><span id="sMiniNome"></span>
+    </button>
+    <button id="sChiudi" type="button" class="ic" aria-label="Riduci la scheda" title="Riduci la scheda">
+      <svg class="freccia" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
     <div class="testa">
       <button class="foto" id="sFoto" aria-label="Aggiungi o cambia la foto"></button>
       <div style="min-width:0"><h1 id="sNome"></h1><div class="det" id="sDet"></div></div>
@@ -742,6 +775,9 @@ function disegnaScheda(F) {
   foto.appendChild(avatar(F, 'cerchio'));
   if (puoScrivere) { const m = crea('span', 'macchina'); m.innerHTML = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'; foto.appendChild(m); }
   foto.disabled = !puoScrivere;
+  const mini = $('sMini'); mini.textContent = ''; mini.style.setProperty('--b', b); mini.style.setProperty('--s', s);
+  mini.appendChild(avatar(F, 'cerchio')); $('sMiniNome').textContent = nomeCompleto(F);
+  $('sApri').setAttribute('aria-label', 'Apri la scheda di ' + nomeCompleto(F)); $('sApri').title = 'Apri la scheda';
   $('sNome').textContent = nomeCompleto(F);
   const det = [];
   if (F.data.nascita || F.data.luogo) det.push('n. ' + (F.data.circa ? 'circa ' : '') + (F.data.nascita || '?') + (F.data.luogo ? ' a ' + F.data.luogo : ''));
@@ -775,11 +811,27 @@ function vai(id, daStoria) {
 }
 window.addEventListener('popstate', () => { const prima = storia.pop(); if (prima) vai(prima, true); });
 
+// Riduce o riapre la scheda; la scelta resta su questo dispositivo
+function riduciScheda(chiusa) {
+  const w = scena.clientWidth, h = scena.clientHeight;
+  $('scheda').classList.toggle('chiusa', chiusa);
+  try { localStorage.setItem('albero_scheda', chiusa ? 'chiusa' : 'aperta'); } catch (e) {}
+  larghezzaScena = scena.clientWidth;
+  if (vistaAdattata) adatta();                            // se l'albero era adattato allo spazio, usa quello nuovo
+  else { VISTA.x += (scena.clientWidth - w) / 2; VISTA.y += (scena.clientHeight - h) / 2; applica(); }   // altrimenti tiene lo zoom scelto
+}
+$('sChiudi').onclick = () => { riduciScheda(true); $('sApri').focus({ preventScroll: true }); };
+$('sApri').onclick = () => { riduciScheda(false); $('sChiudi').focus({ preventScroll: true }); };
+let salvataScheda = null; try { salvataScheda = localStorage.getItem('albero_scheda'); } catch (e) {}
+$('scheda').classList.toggle('chiusa', salvataScheda === 'chiusa');
+
 // Zoom e spostamento
+let vistaAdattata = true;
 function applica() { tela.classList.toggle('lontano', vista === 'tutto' && VISTA.k < 0.72); tela.style.transform = `translate(${VISTA.x}px,${VISTA.y}px) scale(${VISTA.k})`; }
 function adatta() {
   const W = scena.clientWidth, H = scena.clientHeight, sopra = vista === 'tutto' ? 56 : 8, sotto = 64;
   if (!W || !H) return;
+  vistaAdattata = true;
   let k = Math.min((W - 16) / dim.w, (H - sopra - sotto) / dim.h, vista === 'vicini' ? 1.5 : 1);
   const minimo = W < 900 ? 0.5 : soloAlcuni() ? 0.58 : 0.28;      // solo i parenti: mai così piccolo da non leggere i nomi
   if (vista === 'tutto' && k < minimo && posNodi[fuoco]) {          // troppo grande: zoom leggibile, centrato sulla persona
@@ -791,6 +843,7 @@ function adatta() {
   applica();
 }
 function zoom(f, cx, cy) {
+  vistaAdattata = false;
   const k = limita(VISTA.k * f, 0.15, 2.5), r = k / VISTA.k;
   VISTA.x = cx - (cx - VISTA.x) * r; VISTA.y = cy - (cy - VISTA.y) * r; VISTA.k = k; applica();
 }
@@ -802,7 +855,7 @@ window.addEventListener('pointermove', (e) => {
   if (dita.size === 1) {
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (!trascinato && Math.hypot(dx, dy) < 6) return;
-    trascinato = true; scena.classList.add('presa');
+    trascinato = true; vistaAdattata = false; scena.classList.add('presa');
     VISTA.x += dx; VISTA.y += dy; d.x = e.clientX; d.y = e.clientY; applica();
   } else if (dita.size === 2) {
     d.x = e.clientX; d.y = e.clientY;
