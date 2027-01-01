@@ -496,8 +496,8 @@ function livelli() {
       coniugi(p).forEach((s) => { if (liv[s.id] < liv[p.id]) { liv[s.id] = liv[p.id]; camb = true; } });
       fratelli(p).forEach((s) => { if (liv[s.id] < liv[p.id]) { liv[s.id] = liv[p.id]; camb = true; } });
     });
-    persone.forEach((p) => {            // chi non ha genitori scende fino a una riga sopra i figli
-      if (p.rels.parents.length || !p.rels.children.length) return;
+    persone.forEach((p) => {            // ogni genitore scende fino a una riga sopra il primo dei figli
+      if (!p.rels.children.length) return;
       const t = Math.min(...figli(p).map((c) => liv[c.id])) - 1;
       if (liv[p.id] < t) { liv[p.id] = t; camb = true; }
     });
@@ -554,8 +554,9 @@ function disponiTutto() {
   function radici(p) { const out = []; (function sali(x) { const q = genitori(x); if (!q.length) { if (x !== p) out.push(x); } else q.forEach(sali); })(p); return unici(out); }
 
   const F = P(fuoco);
+  const R = persone.find((p) => /persona di riferimento/i.test(p.data.note || '')) || persone[0];
   const avviabile = (p) => !p.rels.parents.length && !coniugi(p).some((s) => s.rels.parents.length);
-  if (F) { const rr = radici(F); (rr.length ? [rr[0]] : []).forEach(avvia); }
+  if (R) { const rr = radici(R); (rr.length ? [rr[0]] : []).forEach(avvia); }
   persone.filter(avviabile).sort((a, b) => liv[a.id] - liv[b.id] || perNascita(a, b)).forEach(avvia);
   persone.filter((p) => !p.rels.parents.length).forEach(avvia);
   persone.forEach(avvia);
@@ -778,7 +779,9 @@ $('zMeno').onclick = () => zoom(0.8, scena.clientWidth / 2, scena.clientHeight /
 $('zAdatta').onclick = () => { if (vista === 'tutto') { const W = scena.clientWidth, H = scena.clientHeight; const k = limita(Math.min((W - 16) / dim.w, (H - 120) / dim.h), 0.15, 1); VISTA.k = k; VISTA.x = (W - dim.w * k) / 2; VISTA.y = 56; applica(); } else adatta(); };
 $('vVicini').onclick = () => { vista = 'vicini'; ridisegna(true); };
 $('vTutto').onclick = () => { vista = 'tutto'; ramoFiltro = ''; ridisegna(true); };
-window.addEventListener('resize', () => { if (persone.length) adatta(); });
+// Se cambia la larghezza della scena (finestra, rotazione, scheda che compare) la vista si riadatta
+let larghezzaScena = 0;
+new ResizeObserver(() => { const w = scena.clientWidth; if (w !== larghezzaScena) { larghezzaScena = w; if (persone.length) adatta(); } }).observe(scena);
 
 // ----------------------------------------------------------------------------
 // Ricerca e menu
