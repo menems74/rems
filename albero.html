@@ -83,6 +83,9 @@ path.l.coppia.forte{stroke:var(--oro)}
 #rami button{flex:none;height:36px;padding:0 12px;display:flex;align-items:center;gap:6px;border-radius:18px;border:1.5px solid var(--bordo2);background:var(--bianco);font-size:13px;font-weight:600}
 #rami button[aria-pressed="true"]{border-color:var(--testo);background:#f0ede3}
 #rami span{width:10px;height:10px;border-radius:50%;background:var(--b)}
+#rami button.tutti{border-radius:10px;border-color:var(--verde);background:var(--verde-ch);color:#3d4c34;margin-right:6px}
+#rami button.tutti span{display:none}
+#rami button.tutti[aria-pressed="true"]{background:var(--verde);border-color:var(--verde);color:#fff}
 
 /* Scheda della persona */
 #scheda{flex:none;max-height:46%;overflow-y:auto;background:var(--bianco);border-top:1px solid var(--bordo);padding:14px 16px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
@@ -723,10 +726,11 @@ function disegnaVuoto() {
 function disegnaLati(lati) {
   const box = $('rami'); box.textContent = '';
   const presenti = new Set(Object.values(lati));
-  ['', 'casa', '*'].concat(Object.keys(LATI).filter((l) => l !== 'casa' && presenti.has(l))).forEach((l) => {
+  ['*', '', 'casa'].concat(Object.keys(LATI).filter((l) => l !== 'casa' && presenti.has(l))).forEach((l) => {
     const b = crea('button'); b.type = 'button';
     const pallino = crea('span'); pallino.style.setProperty('--b', LATI[l] ? LATI[l].c[0] : '#2f3436');
     b.appendChild(pallino); b.appendChild(document.createTextNode(LATI[l] ? LATI[l].t : l ? 'Mostra tutti (' + persone.length + ')' : 'Parentela'));
+    if (l === '*') b.className = 'tutti';
     b.setAttribute('aria-pressed', latoFiltro === l);
     b.onclick = () => { const prima = soloAlcuni(); latoFiltro = l; ridisegna(prima || soloAlcuni()); };
     box.appendChild(b);
