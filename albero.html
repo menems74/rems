@@ -258,7 +258,6 @@ dialog::backdrop{background:rgba(47,52,54,.5)}
     </div>
     <label class="spunta"><input type="checkbox" id="fCirca"> La data di nascita è approssimativa («circa»)</label>
     <div class="due">
-      <div class="campo"><label for="fRamo">Ramo</label><select id="fRamo"></select></div>
       <div class="campo" id="fAltroBox" hidden><label for="fAltro">Altro genitore</label><select id="fAltro"></select></div>
     </div>
     <div class="campo"><label for="fNote">Note</label><textarea id="fNote" rows="2"></textarea></div>
@@ -343,7 +342,7 @@ let indice = new Map();
 let fuoco = null;            // id della persona al centro
 let storia = [];             // persone viste prima (per il tasto indietro)
 let vista = 'vicini';        // 'vicini' oppure 'tutto'
-let ramoFiltro = '';
+let latoFiltro = '';
 let puoScrivere = false;
 
 const P = (id) => indice.get(id) || null;
@@ -355,7 +354,6 @@ const nome = (p) => (p.data['first name'] || '').trim();
 const cognome = (p) => (p.data['last name'] || '').trim();
 const nomeCompleto = (p) => (nome(p) + ' ' + cognome(p)).trim() || 'Senza nome';
 const donna = (p) => p.data.gender === 'F';
-const ramoDi = (p) => (p.data.branch || '').trim().toLowerCase();
 const annoIn = (t) => { const m = /\b(\d{4})\b/.exec(t || ''); return m ? +m[1] : null; };
 function perNascita(a, b) { return (annoIn(a.data.nascita) || 9999) - (annoIn(b.data.nascita) || 9999); }
 function iniziali(p) { return ((nome(p)[0] || '') + (cognome(p).replace(/[^A-Za-zÀ-ÿ]/g, '')[0] || '')).toUpperCase() || '?'; }
@@ -366,9 +364,8 @@ function anni(p) {
   if (!a && !b) return n || '';
   return (p.data.circa && a ? 'c. ' : '') + (a || '?') + (b ? '–' + b : '');
 }
-function maiuscola(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
 
-// Rende coerenti i dati letti: campi mancanti, legami reciproci, rami in minuscolo
+// Rende coerenti i dati letti: campi mancanti, legami reciproci, date
 function normalizza(json) {
   const l = (Array.isArray(json) ? json : []).filter((x) => x && x.id).map((x) => {
     x.data = x.data || {}; x.rels = x.rels || {};
@@ -382,7 +379,6 @@ function normalizza(json) {
     x.rels.children.forEach((c) => { const C = m.get(c); if (!C.rels.parents.includes(x.id)) C.rels.parents.push(x.id); });
     x.rels.spouses.forEach((s) => { const S = m.get(s); if (!S.rels.spouses.includes(x.id)) S.rels.spouses.push(x.id); });
     const d = x.data;
-    if (typeof d.branch === 'string') d.branch = d.branch.trim().toLowerCase();
     if (d.nascita === undefined) d.nascita = (d.nato || '').replace(/^\s*n\.?\s*/i, '').trim();   // dal vecchio campo unico
   });
   return l;
@@ -403,15 +399,27 @@ function fuocoIniziale() {
   return migliore;
 }
 
-// Colori dei rami: quelli storici restano uguali, i nuovi prendono il primo colore libero
-const COLORI_NOTI = { ceni: ['#7c9070', '#e8efe3'], vanoli: ['#c17a5b', '#f4e7de'], marcheselli: ['#6b7f99', '#e6edf3'], chiaravalli: ['#b89150', '#f4ecd9'], piccinelli: ['#9d6b84', '#f0e5ec'], zocchi: ['#5f8a86', '#e2edeb'] };
-const COLORI_ALTRI = [['#7c9070', '#e8efe3'], ['#c17a5b', '#f4e7de'], ['#6b7f99', '#e6edf3'], ['#b89150', '#f4ecd9'], ['#9d6b84', '#f0e5ec'], ['#5f8a86', '#e2edeb'], ['#8a7a5c', '#efeadf'], ['#7d6fa3', '#eae7f3']];
-function rami() { return unici(persone.map(ramoDi).filter(Boolean)).sort((a, b) => a.localeCompare(b, 'it')); }
-function colore(r) {
-  if (!r) return ['#8a8f88', '#eeece6'];
-  if (COLORI_NOTI[r]) return COLORI_NOTI[r];
-  const altri = rami().filter((x) => !COLORI_NOTI[x]);
-  return COLORI_ALTRI[Math.max(0, altri.indexOf(r)) % COLORI_ALTRI.length];
+// Colori: si calcolano dai legami con la persona al centro, non c'è niente da compilare
+const LATI = {
+  casa: { t: 'Famiglia stretta', c: ['#b89150', '#f4ecd9'] },      // persona, fratelli, discendenti
+  padre: { t: 'Lato padre', c: ['#7c9070', '#e8efe3'] },
+  madre: { t: 'Lato madre', c: ['#c17a5b', '#f4e7de'] },
+  coniuge: { t: 'Lato coniuge', c: ['#6b7f99', '#e6edf3'] },
+  altri: { t: 'Altri', c: ['#8a8f88', '#eeece6'] }
+};
+function calcolaLati(F) {
+  const lato = {};
+  const metti = (ids, l) => ids.forEach((id) => { if (!lato[id]) lato[id] = l; });
+  const conDiscendenti = (p) => [p.id, ...discendenti(p)];
+  const sangue = (p) => [p.id, ...antenati(p)].flatMap((id) => conDiscendenti(P(id)));   // tutti i parenti di sangue di p
+  [F].concat(fratelli(F)).forEach((p) => metti(conDiscendenti(p), 'casa'));
+  const gen = genitori(F), pa = gen.find((x) => !donna(x)), ma = gen.find((x) => x !== pa);
+  if (pa) metti(sangue(pa), 'padre');
+  if (ma) metti(sangue(ma), 'madre');
+  coniugi(F).forEach((c) => metti(sangue(c), 'coniuge'));
+  Object.keys(lato).forEach((id) => metti(P(id).rels.spouses, lato[id]));                 // chi è sposato con un parente prende il suo lato
+  persone.forEach((p) => metti([p.id], 'altri'));
+  return lato;
 }
 
 // Chi è ognuno rispetto alla persona al centro, e chi sta sulla linea diretta
@@ -641,7 +649,8 @@ function ridisegna(riadatta) {
   try { localStorage.setItem('albero_fuoco', fuoco); } catch (e) {}
 
   const d = vista === 'tutto' ? disponiTutto() : disponiVicini(F);
-  const par = parentela(F);
+  const par = parentela(F), lati = calcolaLati(F);
+  if (latoFiltro && !Object.values(lati).includes(latoFiltro)) latoFiltro = '';
   dim = { w: d.w, h: d.h }; posNodi = {};
   tela.style.width = d.w + 'px'; tela.style.height = d.h + 'px';
   svg.setAttribute('width', d.w); svg.setAttribute('height', d.h);
@@ -650,21 +659,21 @@ function ridisegna(riadatta) {
   d.linee.forEach((l) => {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', l.d);
-    path.setAttribute('class', 'l ' + (l.c || '') + (spegni ? (l.forte && !ramoFiltro ? ' forte' : ' spenta') : ''));
+    path.setAttribute('class', 'l ' + (l.c || '') + (spegni ? (l.forte && !latoFiltro ? ' forte' : ' spenta') : ''));
     svg.appendChild(path);
   });
   d.nodi.forEach((n) => {
-    const p = n.p, io = p.id === fuoco, [b, s] = colore(ramoDi(p));
+    const p = n.p, io = p.id === fuoco, [b, s] = LATI[lati[p.id]].c;
     posNodi[p.id] = n;
     const bt = crea('button', 'p');
     bt.type = 'button';
     bt.style.cssText = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;--b:${b};--s:${s}`;
     const ruolo = par.r[p.id] || '';
     let acceso = true;
-    if (spegni) acceso = ramoFiltro ? ramoDi(p) === ramoFiltro : (io || !!ruolo);
+    if (spegni) acceso = latoFiltro ? lati[p.id] === latoFiltro : (io || !!ruolo);
     if (io) bt.classList.add('fuoco');
     if (n.tipo === 'mini' || n.tipo === 'pieno') bt.classList.add(n.tipo);
-    if (spegni && !ramoFiltro && par.linea.has(p.id)) bt.classList.add('linea');
+    if (spegni && !latoFiltro && par.linea.has(p.id)) bt.classList.add('linea');
     if (!acceso) bt.classList.add('spento');
     const tx = crea('span', 'tx');
     if (n.tipo === 'grande') {
@@ -678,7 +687,7 @@ function ridisegna(riadatta) {
       tx.appendChild(crea('i', '', n.tipo === 'medio' ? [cognome(p), a].filter(Boolean).join(' · ') : a));
       bt.appendChild(tx);
     }
-    if (ruolo && !(spegni && ramoFiltro)) bt.appendChild(crea('span', 'ruolo', ruolo));
+    if (ruolo && !(spegni && latoFiltro)) bt.appendChild(crea('span', 'ruolo', ruolo));
     bt.setAttribute('aria-label', nomeCompleto(p) + (ruolo ? ', ' + ruolo.toLowerCase() + ' di ' + nome(F) : io ? ', persona al centro' : ''));
     bt.onclick = () => (io && puoScrivere ? apriModifica(p.id) : vai(p.id));
     nodi.appendChild(bt);
@@ -690,7 +699,7 @@ function ridisegna(riadatta) {
     bt.onclick = () => apriNuovo(v.rel, v.di);
     nodi.appendChild(bt);
   });
-  disegnaRami();
+  disegnaLati(lati);
   disegnaScheda(F);
   if (riadatta) adatta();
 }
@@ -701,19 +710,20 @@ function disegnaVuoto() {
     if (puoScrivere) { const b = crea('button', 'bt pieno', '+ Aggiungi la prima persona'); b.onclick = () => apriNuovo('primo', null); v.appendChild(b); }
   }
 }
-function disegnaRami() {
+function disegnaLati(lati) {
   const box = $('rami'); box.textContent = '';
-  [''].concat(rami()).forEach((r) => {
+  const presenti = new Set(Object.values(lati));
+  [''].concat(Object.keys(LATI).filter((l) => presenti.has(l))).forEach((l) => {
     const b = crea('button'); b.type = 'button';
-    const pallino = crea('span'); pallino.style.setProperty('--b', r ? colore(r)[0] : '#2f3436');
-    b.appendChild(pallino); b.appendChild(document.createTextNode(r ? maiuscola(r) : 'Parentela'));
-    b.setAttribute('aria-pressed', ramoFiltro === r);
-    b.onclick = () => { ramoFiltro = r; ridisegna(false); };
+    const pallino = crea('span'); pallino.style.setProperty('--b', l ? LATI[l].c[0] : '#2f3436');
+    b.appendChild(pallino); b.appendChild(document.createTextNode(l ? LATI[l].t : 'Parentela'));
+    b.setAttribute('aria-pressed', latoFiltro === l);
+    b.onclick = () => { latoFiltro = l; ridisegna(false); };
     box.appendChild(b);
   });
 }
 function disegnaScheda(F) {
-  const [b, s] = colore(ramoDi(F));
+  const [b, s] = LATI.casa.c;
   const foto = $('sFoto'); foto.textContent = ''; foto.style.setProperty('--b', b); foto.style.setProperty('--s', s);
   foto.appendChild(avatar(F, 'cerchio'));
   if (puoScrivere) { const m = crea('span', 'macchina'); m.innerHTML = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'; foto.appendChild(m); }
@@ -722,7 +732,6 @@ function disegnaScheda(F) {
   const det = [];
   if (F.data.nascita || F.data.luogo) det.push('n. ' + (F.data.circa ? 'circa ' : '') + (F.data.nascita || '?') + (F.data.luogo ? ' a ' + F.data.luogo : ''));
   if (F.data.morte || F.data.luogoMorte) det.push('m. ' + (F.data.morte || '?') + (F.data.luogoMorte ? ' a ' + F.data.luogoMorte : ''));
-  if (ramoDi(F)) det.push('Ramo ' + maiuscola(ramoDi(F)));
   $('sDet').textContent = det.join(' · ');
   const gen = genitori(F), frat = fratelli(F), con = coniugi(F), kids = figli(F), f = donna(F);
   const elenco = (l) => l.map(nome).join(l.length > 2 ? ', ' : ' e ');
@@ -796,7 +805,7 @@ $('zPiu').onclick = () => zoom(1.25, scena.clientWidth / 2, scena.clientHeight /
 $('zMeno').onclick = () => zoom(0.8, scena.clientWidth / 2, scena.clientHeight / 2);
 $('zAdatta').onclick = () => { if (vista === 'tutto') { const W = scena.clientWidth, H = scena.clientHeight; const k = limita(Math.min((W - 16) / dim.w, (H - 120) / dim.h), 0.15, 1); VISTA.k = k; VISTA.x = (W - dim.w * k) / 2; VISTA.y = 56; applica(); } else adatta(); };
 $('vVicini').onclick = () => { vista = 'vicini'; ridisegna(true); };
-$('vTutto').onclick = () => { vista = 'tutto'; ramoFiltro = ''; ridisegna(true); };
+$('vTutto').onclick = () => { vista = 'tutto'; latoFiltro = ''; ridisegna(true); };
 // Se cambia la larghezza della scena (finestra, rotazione, scheda che compare) la vista si riadatta
 let larghezzaScena = 0;
 new ResizeObserver(() => { const w = scena.clientWidth; if (w !== larghezzaScena) { larghezzaScena = w; if (persone.length) adatta(); } }).observe(scena);
@@ -804,7 +813,11 @@ new ResizeObserver(() => { const w = scena.clientWidth; if (w !== larghezzaScena
 // ----------------------------------------------------------------------------
 // Ricerca e menu
 // ----------------------------------------------------------------------------
-function descrivi(p) { return [anni(p), ramoDi(p) ? 'ramo ' + maiuscola(ramoDi(p)) : ''].filter(Boolean).join(' · '); }
+function descrivi(p) {            // distingue gli omonimi: anni e genitori, oppure il coniuge
+  const g = genitori(p), c = coniugi(p)[0];
+  const chi = g.length ? (donna(p) ? 'figlia di ' : 'figlio di ') + g.map(nome).join(' e ') : c ? (donna(p) ? 'moglie di ' : 'marito di ') + nomeCompleto(c) : '';
+  return [anni(p), chi].filter(Boolean).join(' · ');
+}
 function trova(testo, escludi) {
   const q = testo.trim().toLowerCase(); if (q.length < 2) return [];
   return persone.filter((p) => p.id !== escludi && nomeCompleto(p).toLowerCase().includes(q)).sort((a, b) => nomeCompleto(a).localeCompare(nomeCompleto(b), 'it')).slice(0, 8);
@@ -909,24 +922,6 @@ const dlgForm = $('dlgForm');
 const TITOLI = { padre: 'Aggiungi il padre di ', madre: 'Aggiungi la madre di ', coniuge: 'Aggiungi il coniuge di ', figlio: 'Aggiungi un figlio o una figlia di ', fratello: 'Aggiungi un fratello o una sorella di ' };
 const TIPO_DI = { padre: 'genitore', madre: 'genitore', coniuge: 'coniuge', figlio: 'figlio', fratello: 'fratello' };
 
-function riempiRami(scelto) {
-  const s = $('fRamo'); s.textContent = '';
-  const opz = (v, t) => { const o = crea('option', '', t); o.value = v; s.appendChild(o); };
-  opz('', '— nessuno —');
-  unici(rami().concat(scelto ? [scelto] : [])).forEach((r) => opz(r, maiuscola(r)));
-  opz('__nuovo', 'Nuovo ramo…');
-  s.value = scelto || '';
-}
-$('fRamo').onchange = () => {
-  if ($('fRamo').value !== '__nuovo') { form.ramoScelto = true; return; }
-  const n = (prompt('Nome del nuovo ramo (di solito un cognome):') || '').trim().toLowerCase();
-  riempiRami(n || ''); form.ramoScelto = true;
-};
-$('fCognome').onchange = () => {       // se il cognome è quello di un ramo che esiste, lo propone
-  if (form.ramoScelto) return;
-  const c = $('fCognome').value.trim().toLowerCase();
-  if (rami().includes(c)) $('fRamo').value = c;
-};
 function mostraFoto() {
   const prev = $('fFotoPrev'); prev.textContent = '';
   if (form.foto) { const i = new Image(); i.src = form.foto; i.alt = ''; const c = crea('span', 'cerchio'); c.appendChild(i); prev.appendChild(c); }
@@ -947,26 +942,25 @@ $('fFotoFile').onchange = async (e) => {       // la foto viene ritagliata quadr
   } catch (err) { avvisoForm('Non riesco a leggere questa immagine.'); }
 };
 function avvisoForm(t) { $('fAvviso').textContent = t || ''; $('fAvviso').hidden = !t; }
-function apriFinestra(titolo, sotto, d, sesso, ramo) {
+function apriFinestra(titolo, sotto, d, sesso) {
   $('fTitolo').textContent = titolo; $('fSotto').textContent = sotto;
   $('fNome').value = d['first name'] || ''; $('fCognome').value = d['last name'] || '';
   document.querySelectorAll('input[name=fSesso]').forEach((r) => { r.checked = r.value === sesso; });
   $('fNascita').value = d.nascita || ''; $('fCirca').checked = !!d.circa; $('fLuogo').value = d.luogo || '';
   $('fMorte').value = d.morte || ''; $('fLuogoMorte').value = d.luogoMorte || ''; $('fNote').value = d.note || '';
-  riempiRami(ramo); form.foto = d.foto || ''; mostraFoto(); avvisoForm('');
+  form.foto = d.foto || ''; mostraFoto(); avvisoForm('');
   $('fCercaBox').hidden = true; $('fCerca').value = ''; $('fRisultati').textContent = '';
   dlgForm.showModal(); $('fNome').focus();
 }
 function apriNuovo(rel, diId) {
   const T = P(diId);
-  form = { modo: 'nuovo', rel, di: diId, ramoScelto: false };
-  let cogn = '', sesso = 'M', ramo = '';
+  form = { modo: 'nuovo', rel, di: diId };
+  let cogn = '', sesso = 'M';
   if (T) {
     const con = coniugi(T)[0];
     if (rel === 'padre' || rel === 'fratello') cogn = cognome(T);
     if (rel === 'figlio') cogn = donna(T) ? (con ? cognome(con) : cognome(T)) : cognome(T);
     sesso = rel === 'madre' ? 'F' : rel === 'coniuge' ? (donna(T) ? 'M' : 'F') : 'M';
-    if (rel === 'padre' || rel === 'fratello' || rel === 'figlio') ramo = ramoDi(T);
   }
   const altri = T && rel === 'figlio' ? coniugi(T) : [];
   $('fAltroBox').hidden = !altri.length;
@@ -975,15 +969,15 @@ function apriNuovo(rel, diId) {
   if (altri.length) { const o = crea('option', '', 'Non indicato'); o.value = ''; sa.appendChild(o); }
   $('fEsistente').hidden = !T; $('fTipoBox').hidden = true; $('fApriCerca').textContent = 'È già nell\'albero? Cercala per nome';
   $('fLegamiBox').hidden = true; $('fElimina').hidden = true; $('fSalva').textContent = T ? 'Salva e collega' : 'Salva';
-  apriFinestra(T ? TITOLI[rel] + nome(T) : 'Aggiungi la prima persona', T ? 'Viene creata e collegata subito, in un solo passo.' : 'Da qui si parte: poi aggiungi genitori, coniuge e figli.', { 'last name': cogn }, sesso, ramo);
+  apriFinestra(T ? TITOLI[rel] + nome(T) : 'Aggiungi la prima persona', T ? 'Viene creata e collegata subito, in un solo passo.' : 'Da qui si parte: poi aggiungi genitori, coniuge e figli.', { 'last name': cogn }, sesso);
 }
 function apriModifica(id) {
   const p = P(id); if (!p || !puoScrivere) return;
-  form = { modo: 'modifica', id, ramoScelto: true };
+  form = { modo: 'modifica', id };
   $('fAltroBox').hidden = true;
   $('fEsistente').hidden = false; $('fTipoBox').hidden = false; $('fApriCerca').textContent = 'Collega una persona già nell\'albero';
   $('fElimina').hidden = false; $('fSalva').textContent = 'Salva';
-  apriFinestra('Scheda di ' + nomeCompleto(p), 'Le modifiche si salvano da sole quando premi Salva.', p.data, donna(p) ? 'F' : 'M', ramoDi(p));
+  apriFinestra('Scheda di ' + nomeCompleto(p), 'Le modifiche si salvano da sole quando premi Salva.', p.data, donna(p) ? 'F' : 'M');
   mostraLegami();
 }
 function mostraLegami() {
@@ -1020,9 +1014,8 @@ function collegaEsistente(idAltro) {
 }
 function leggiForm() {
   const sesso = (document.querySelector('input[name=fSesso]:checked') || {}).value || 'M';
-  const ramo = $('fRamo').value === '__nuovo' ? '' : $('fRamo').value;
   const nascita = $('fNascita').value.trim();
-  return { gender: sesso, 'first name': $('fNome').value.trim(), 'last name': $('fCognome').value.trim(), branch: ramo,
+  return { gender: sesso, 'first name': $('fNome').value.trim(), 'last name': $('fCognome').value.trim(),
     nascita, circa: $('fCirca').checked, luogo: $('fLuogo').value.trim(), morte: $('fMorte').value.trim(), luogoMorte: $('fLuogoMorte').value.trim(),
     note: $('fNote').value.trim(), foto: form.foto || '', nato: nascita ? 'n. ' + nascita : '' };   // "nato" resta per la pagina vecchia
 }
@@ -1226,7 +1219,7 @@ function datiDemo() {
     ['silvia', 'Silvia', 'Villa', 'F', '1978', '', 'villa', ['luigi', 'teresa'], []], ['sara', 'Sara', 'Ferri', 'F', '1998', '', 'ferri', ['paolo', 'elena'], []],
     ['giulia', 'Giulia', 'Ferri', 'F', '2004', '', 'ferri', ['marco', 'anna'], []], ['luca', 'Luca', 'Ferri', 'M', '2008', '', 'ferri', ['marco', 'anna'], []]
   ];
-  return r.map(([id, n, c, s, nas, mor, ramo, gen, con]) => ({ id, data: { gender: s, 'first name': n, 'last name': c, nascita: nas, morte: mor, branch: ramo, note: id === 'marco' ? 'Persona di riferimento' : '', luogo: id === 'marco' ? 'Como' : '' }, rels: { parents: gen, spouses: con, children: [] } }));
+  return r.map(([id, n, c, s, nas, mor, , gen, con]) => ({ id, data: { gender: s, 'first name': n, 'last name': c, nascita: nas, morte: mor, note: id === 'marco' ? 'Persona di riferimento' : '', luogo: id === 'marco' ? 'Como' : '' }, rels: { parents: gen, spouses: con, children: [] } }));
 }
 
 // Avvio
