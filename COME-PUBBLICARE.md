@@ -6,8 +6,8 @@ sincronizzati su **Firebase (Cloud Firestore)** e il sito ospitato su **GitHub P
 - **Home** (`index.html`): libera, senza login, con il pulsante *Apri Albero Genealogico*.
 - **App** (`albero.html`): l'albero è **privato**. Lo **vede** solo chi accede con un'email
   autorizzata in `firestore.rules`; lo **modifica** solo il proprietario. I dati non stanno
-  nel codice (il repository è pubblico): arrivano da Firestore dopo l'accesso. Se Firebase non
-  è configurato, l'app funziona in modalità solo-file locale (Apri File / Salva).
+  nel codice (il repository è pubblico): arrivano da Firestore dopo l'accesso. Con `?demo` in fondo
+  all'indirizzo si prova con una famiglia inventata, senza accesso e senza salvare niente.
 
 File del progetto: `index.html`, `albero.html`, `firestore.rules`, questa guida.
 
@@ -42,7 +42,7 @@ File del progetto: `index.html`, `albero.html`, `firestore.rules`, questa guida.
    e premi **Pubblica**. (Lettura solo per le email in elenco, scrittura solo per il proprietario.)
 
 Fatto: da questo momento l'app legge e scrive su Firestore. La prima volta accedi con il tuo
-account e premi **Salva**: verrà creato il documento `alberi/ceni` con l'albero attuale.
+account e aggiungi la prima persona (o importa un backup dal menu): verrà creato il documento `alberi/ceni`.
 
 ---
 
@@ -67,19 +67,19 @@ account e premi **Salva**: verrà creato il documento `alberi/ceni` con l'albero
 
 ## Uso quotidiano
 
-- **Vedere l'albero**: apri il link da PC o cellulare. Nessun accesso richiesto.
-- **Modificare**: premi **Accedi** (in alto), inserisci email/password, poi modifica e premi
-  **Salva**. Le modifiche si sincronizzano sugli altri dispositivi in tempo reale.
-- **Aggiorna dal cloud** (icona nuvola): ricarica l'ultima versione salvata, scartando le
-  modifiche locali non salvate.
-- **Esporta** (icona download): scarica una copia `.json` di backup quando vuoi.
+- **Vedere l'albero**: apri il link da PC o cellulare e accedi con un account autorizzato.
+- **Modificare**: clicca una persona e usa i pulsanti della scheda, oppure i riquadri tratteggiati
+  «+» nella vista Vicini. Il salvataggio è automatico: lo stato è sotto il titolo.
+- **Versioni precedenti** (menu): prima della prima modifica di ogni sessione l'albero com'era
+  viene messo da parte in `alberi/ceni/versioni` (ultime 20).
+- **Esporta / Importa backup** (menu): copia in un file `.json`.
 
 ## Note
 
 - I dati sono un unico documento Firestore (`alberi/ceni`), leggero e con cronologia di
   salvataggio (campo `updatedAt` / `updatedBy`).
-- Conflitti: se modifichi su due dispositivi insieme, l'app avvisa quando c'è una versione più
-  recente sul cloud (usa *Aggiorna dal cloud* prima di continuare).
+- Le modifiche arrivano da sole sugli altri dispositivi aperti. Se si modifica nello stesso momento
+  da due dispositivi vale l'ultimo salvataggio.
 - Costo: per un albero di famiglia si resta ampiamente dentro il piano gratuito di Firebase.
 - Sicurezza: per limitare la scrittura al solo tuo account, usa la riga con `request.auth.uid`
   indicata dentro `firestore.rules` (ci metti il tuo UID preso da Authentication).

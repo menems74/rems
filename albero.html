@@ -1,1650 +1,1240 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Albero Genealogico Ceni</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script type="text/javascript" src="https://unpkg.com/vis-network@10.1.2/standalone/umd/vis-network.min.js" integrity="sha384-RDdG1CLOxjNlTHh4JYx/rnAueaMHbkBHmeHwrEyljMQw3LF0it4SkuNotIY/FPxD" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <style>
-        html, body {
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            background-color: #f8fafc;
-        }
-
-        #app-container {
-            display: flex;
-            width: 100vw;
-            height: 100vh;
-            position: relative;
-        }
-
-        #network-container {
-            flex: 1;
-            height: 100%;
-            width: 100%;
-            background-color: #f1f5f9;
-            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
-            background-size: 20px 20px;
-        }
-
-        /* ---- Scheda Famiglia ---- */
-        #family-view { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #faf9f6; }
-        body.family-mode #network-container,
-        body.family-mode #legendBox,
-        body.family-mode #legendReopen,
-        body.family-mode .graph-only { display: none !important; }
-        .fv-wrap { max-width: 36rem; margin: 0 auto; padding: 12px 16px 40px; }
-        .fv-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-        .fv-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px;
-                  background: #fff; border: 1px solid #e2e8f0; color: #334155; font-size: 14px; font-weight: 500; }
-        .fv-btn:disabled { opacity: .4; }
-        .fv-section { margin-top: 18px; }
-        .fv-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin: 0 2px 8px; }
-        .fv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .fv-list { display: grid; gap: 8px; }
-        .fv-card { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 10px 12px; text-align: left;
-                   background: #fff; border: 1px solid #e2e8f0; border-left-width: 5px; border-radius: 12px; color: #1e293b; }
-        .fv-card:active { transform: scale(.98); }
-        .fv-av { flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-                 font-size: 13px; font-weight: 700; color: #1e293b; }
-        .fv-name { font-size: 15px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-        .fv-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
-        .fv-empty { font-size: 13px; color: #94a3b8; font-style: italic; padding: 4px 2px; }
-        .fv-focus { background: #fff; border: 1px solid #e2e8f0; border-top-width: 6px; border-radius: 16px; padding: 18px 16px; text-align: center;
-                    box-shadow: 0 6px 18px rgba(15,23,42,.06); margin-top: 18px; }
-        .fv-focus .fv-av { width: 64px; height: 64px; font-size: 22px; margin: 0 auto 10px; }
-        .fv-focus h2 { font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
-        .fv-pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; margin-top: 8px; border: 1px solid; }
-        .fv-note { font-size: 14px; color: #475569; margin-top: 10px; white-space: pre-line; }
-        .fv-group { font-size: 13px; font-weight: 700; color: #475569; margin: 14px 2px 6px; }
-
-        #sidebar {
-            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .sidebar-closed {
-            transform: translateX(100%);
-        }
-
-        .sidebar-open {
-            transform: translateX(0);
-        }
-
-        /* Custom scrollbar for sidebar */
-        .custom-scrollbar::-webkit-scrollbar {
-            width: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-            background: #f1f5f9;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 4px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Albero genealogico</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style id="theme">
-:root{--accent:#7c9070;--accent-h:#67795c;}
-html,body{background:#eceae2!important;font-family:'Inter',system-ui,sans-serif!important;color:#2f3436!important;}
-#network-container{background-color:#faf9f6!important;background-image:radial-gradient(#e7e4dc 1px,transparent 1px)!important;background-size:32px 32px!important;}
-header{background:#fffefb!important;border-bottom:1px solid #e6e2d8!important;box-shadow:0 1px 2px rgba(0,0,0,.03)!important;}
-header h1{font-family:'Fraunces',Georgia,serif!important;font-weight:600!important;color:#2f3436!important;font-size:1.4rem!important;letter-spacing:-.2px;}
-header p{color:#8a8f88!important;}
-#sidebar{background:#fffefb!important;border-left:1px solid #e6e2d8!important;}
-#sidebar .bg-slate-50{background:#f5f3ec!important;}
-h2,h3{font-family:'Fraunces',serif!important;}
-.bg-indigo-600{background-color:var(--accent)!important;}
-.hover\:bg-indigo-700:hover{background-color:var(--accent-h)!important;}
-.text-indigo-600,.text-indigo-500{color:#c17a5b!important;}
-.shadow-indigo-200{--tw-shadow-color:#dfe4da!important;}
-.bg-emerald-600{background-color:#c17a5b!important;}
-.hover\:bg-emerald-700:hover{background-color:#a9694d!important;}
-.w-10.h-10.rounded-xl.bg-indigo-600{background:linear-gradient(135deg,#7c9070,#c17a5b)!important;box-shadow:0 4px 10px rgba(124,144,112,.22)!important;}
+<style>
+:root{--carta:#faf9f6;--bianco:#fffefb;--bordo:#e6e2d8;--bordo2:#cfcabd;--testo:#2f3436;--grigio:#5f665f;--verde:#56684b;--verde-ch:#e8efe3;--terra:#8f5238;--oro:#c9a15b;--linea:#a9b0a4;--rosso:#9c3d2e}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;font-family:Inter,system-ui,-apple-system,sans-serif;color:var(--testo);background:var(--carta);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;margin:0}
+[hidden]{display:none!important}
+
+/* Intestazione */
+header{flex:none;display:flex;align-items:center;gap:4px;min-height:56px;padding:6px 8px;background:var(--bianco);border-bottom:1px solid var(--bordo);position:relative;z-index:5}
+.ic{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:transparent;text-decoration:none;color:var(--testo)}
+.ic:hover{background:#f0ede3}
+.titolo{flex:1;min-width:0;padding:0 4px}
+.titolo strong{display:block;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:18px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stato{font-size:12px;color:var(--grigio);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stato.errore{color:var(--rosso);font-weight:600}
+#cercaBox{position:relative;flex:0 1 260px;min-width:0}
+#cerca{width:100%;height:40px;padding:0 12px;border:1.5px solid var(--bordo2);border-radius:10px;background:#fff;font-size:14px}
+.tendina{position:absolute;top:46px;right:0;min-width:260px;max-width:92vw;background:var(--bianco);border:1px solid var(--bordo);border-radius:12px;box-shadow:0 10px 30px rgba(60,70,60,.18);padding:6px;display:flex;flex-direction:column;gap:2px;z-index:6}
+.tendina button{min-height:44px;padding:6px 12px;border:0;border-radius:8px;background:transparent;text-align:left;font-size:14px}
+.tendina button:hover,.tendina button:focus{background:#f0ede3}
+.tendina small{display:block;color:var(--grigio);font-size:12px}
+@media(max-width:899px){#cercaBox{position:absolute;left:8px;right:8px;top:60px;flex:none}#cercaBox .tendina{left:0;right:0;top:46px}}
+@media(min-width:900px){#btnCerca{display:none}#cercaBox[hidden]{display:block!important}.titolo strong{font-size:21px}}
+
+/* Corpo: scena + scheda */
+#corpo{flex:1;min-height:0;display:flex;flex-direction:column}
+#scena{flex:1;min-height:0;min-width:0;position:relative;overflow:hidden;touch-action:none;cursor:grab;background-color:var(--carta);background-image:radial-gradient(#e7e4dc 1px,transparent 1px);background-size:26px 26px}
+#scena.presa{cursor:grabbing}
+#tela{position:absolute;left:0;top:0;transform-origin:0 0}
+#tela svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+path.l{fill:none;stroke:var(--linea);stroke-width:2;stroke-linejoin:round}
+path.l.coppia{stroke:var(--oro);stroke-width:2.5}
+path.l.tratt{stroke-dasharray:6 5}
+path.l.spenta{opacity:.3}
+path.l.forte{stroke:var(--verde);stroke-width:3.5;opacity:1}
+path.l.coppia.forte{stroke:var(--oro)}
+.p{position:absolute;display:flex;align-items:center;gap:7px;padding:0 7px;background:var(--bianco);border:1.5px solid var(--b,#8a8f88);border-radius:12px;text-align:left;box-shadow:0 2px 6px rgba(60,70,60,.08)}
+.p .av,.foto{flex:none;border-radius:50%;background:var(--s,#eeece6);border:1px solid var(--b,#8a8f88);display:flex;align-items:center;justify-content:center;font-weight:600;overflow:hidden}
+.p .av{width:32px;height:32px;font-size:11.5px}
+.av img,.foto img{width:100%;height:100%;object-fit:cover;display:block}
+.p .tx{min-width:0;display:flex;flex-direction:column}
+.p b{font-size:13px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p i{font-style:normal;font-size:11.5px;color:var(--grigio);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p .ruolo{position:absolute;top:-10px;right:7px;padding:0 7px;border-radius:9px;background:var(--testo);color:#fff;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap}
+.p.pieno b{white-space:normal;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.p.pieno .ruolo{top:-14px}
+.p.mini{padding:0 6px}
+.p.mini b{font-size:12px}
+.p.linea{border-width:2.5px}
+.p.fuoco{background:var(--s,#eeece6);border-width:3px;box-shadow:0 8px 20px rgba(60,70,60,.22)}
+.p.fuoco .av{background:var(--bianco)}
+.p.grande{flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;padding:8px 10px}
+.p.grande .riga{display:flex;align-items:center;gap:8px;min-width:0;width:100%}
+.p.grande b{font-family:Fraunces,Georgia,serif;font-size:16px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.p.grande i{font-size:12px}
+.p.spento{opacity:.28}
+#tela.lontano .p:not(.grande){justify-content:center;text-align:center}
+#tela.lontano .p:not(.grande) .av,#tela.lontano .p:not(.grande) i{display:none}
+#tela.lontano .p:not(.grande) b{font-size:17px;line-height:1.15;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#tela.lontano .ruolo{font-size:14px;line-height:22px;top:-13px}
+.v{position:absolute;border:1.5px dashed #a9694d;border-radius:12px;background:rgba(255,254,251,.75);color:var(--terra);font-size:13px;font-weight:600;padding:0}
+.v:hover{background:#f4e7de}
+
+/* Comandi sulla scena */
+#comandi{position:absolute;left:10px;bottom:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:calc(100% - 20px)}
+.gruppo{display:flex;align-items:center;padding:3px;background:var(--bianco);border:1px solid var(--bordo);border-radius:12px;box-shadow:0 4px 12px rgba(60,70,60,.12)}
+.gruppo button{height:40px;min-width:40px;padding:0 12px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600}
+.gruppo button[aria-pressed="true"]{background:var(--testo);color:#fff}
+.gruppo .z{font-size:20px;padding:0}
+#rami{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+#rami button{flex:none;height:36px;padding:0 12px;display:flex;align-items:center;gap:6px;border-radius:18px;border:1.5px solid var(--bordo2);background:var(--bianco);font-size:13px;font-weight:600}
+#rami button[aria-pressed="true"]{border-color:var(--testo);background:#f0ede3}
+#rami span{width:10px;height:10px;border-radius:50%;background:var(--b)}
+
+/* Scheda della persona */
+#scheda{flex:none;max-height:46%;overflow-y:auto;background:var(--bianco);border-top:1px solid var(--bordo);padding:14px 16px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#scheda .testa{display:flex;align-items:center;gap:12px}
+.foto{width:56px;height:56px;font-size:18px;border-width:2px;padding:0;position:relative;overflow:visible}
+.foto .cerchio{width:100%;height:100%;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.foto .macchina{position:absolute;right:-4px;bottom:-4px;width:24px;height:24px;border-radius:50%;background:var(--testo);color:#fff;display:flex;align-items:center;justify-content:center}
+#scheda h1{font-size:22px;line-height:1.2}
+.det{font-size:13px;color:var(--grigio);margin-top:2px}
+#sLegami{margin:0;font-size:14px;line-height:1.45}
+#sNote{margin:0;font-size:13.5px;line-height:1.45;color:#4f564f;white-space:pre-line}
+.tit{font-size:12px;font-weight:600;color:var(--grigio)}
+.azioni{display:flex;flex-wrap:wrap;gap:8px}
+.bt{min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--bordo2);background:var(--bianco);font-size:14px;font-weight:600}
+.bt.pieno{background:var(--verde);border-color:var(--verde);color:#fff}
+.bt.rosso{color:var(--rosso);border-color:#d9b3ab}
+.bt:disabled{opacity:.5}
+@media(min-width:900px){
+  #corpo{flex-direction:row}
+  #scheda{width:340px;max-height:none;border-top:0;border-left:1px solid var(--bordo);padding:24px 20px;gap:14px}
+  #scheda h1{font-size:24px}
+  .foto{width:64px;height:64px;font-size:20px}
+}
+
+/* Finestre */
+dialog{border:0;padding:0;background:var(--bianco);color:var(--testo);border-radius:20px;width:min(520px,100vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(47,52,54,.5)}
+@media(max-width:599px){dialog{margin:auto 0 0;border-radius:20px 20px 0 0;max-width:100vw;width:100vw}}
+.fin{padding:20px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.fin h2{font-size:20px;line-height:1.25}
+.sotto{font-size:13px;color:var(--grigio);margin-top:-6px}
+.due{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.campo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.campo label,.et{font-size:12px;font-weight:600;color:var(--grigio)}
+.campo input,.campo select,.campo textarea{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--bordo2);border-radius:10px;background:#fff;font-size:15px}
+.campo input:focus,.campo select:focus,.campo textarea:focus,#cerca:focus{outline:2px solid var(--verde);outline-offset:1px}
+.sesso{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sesso label{display:flex;align-items:center;justify-content:center;min-height:44px;border:1.5px solid var(--bordo2);border-radius:10px;font-size:14px;font-weight:600;cursor:pointer}
+.sesso input{position:absolute;opacity:0}
+.sesso input:checked+span{display:flex;align-items:center;justify-content:center;width:100%;min-height:41px;border-radius:8px;background:var(--verde-ch);box-shadow:0 0 0 2px var(--verde)}
+.sesso input:focus-visible+span{outline:2px solid var(--testo)}
+.spunta{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
+.spunta input{width:20px;height:20px;accent-color:var(--verde)}
+.link{align-self:flex-start;min-height:44px;padding:0;border:0;background:transparent;color:var(--terra);font-size:14px;font-weight:600;text-decoration:underline}
+.riquadro{padding:10px;border-radius:12px;background:#f5f3ec;display:flex;flex-direction:column;gap:8px}
+.lista{display:flex;flex-direction:column;gap:4px}
+.lista button,.lista .voce{min-height:44px;padding:6px 12px;border:1px solid var(--bordo);border-radius:10px;background:var(--bianco);text-align:left;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lista small{color:var(--grigio);font-size:12px}
+.lista .x{flex:none;width:36px;height:36px;min-height:36px;padding:0;justify-content:center;border-radius:8px;color:var(--rosso);font-size:18px}
+.fotoRiga{display:flex;align-items:center;gap:12px}
+.piede{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.piede .sp{flex:1}
+.quad{min-height:48px;padding:0 18px;border-radius:12px;border:1.5px solid var(--bordo2);background:var(--bianco);font-size:15px;font-weight:600}
+.quad.pieno{background:var(--verde);border-color:var(--verde);color:#fff}
+.avviso{font-size:13px;color:var(--rosso);font-weight:600}
+
+/* Scheda persona: pulsanti sempre visibili; su schermi larghi due colonne, per stare in una pagina */
+#fForm .piede{position:sticky;bottom:0;background:var(--bianco);margin:0 -16px -16px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--bordo)}
+@media(min-width:760px){
+  #dlgForm{width:min(860px,96vw);max-height:96vh}
+  #fForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;padding:14px 20px 16px}
+  #fForm>h2,#fForm>.sotto,#fEsistente,#fLegamiBox,#fForm>.avviso,#fForm .piede{grid-column:1/-1}
+  #fForm>.sotto{margin-top:-8px}
+  #fForm .sesso{align-self:end}
+  #fForm .spunta{align-self:end}
+  #fForm .link{min-height:26px}
+  #fForm .piede .quad,#fForm .piede .bt{min-height:42px}
+  #fForm .piede{margin:0 -20px -16px;padding:8px 20px}
+  #fLegami{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #fLegami .voce{min-height:40px;padding:2px 4px 2px 10px;font-size:13px}
+}
+
+/* Avviso in basso */
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92vw;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:var(--testo);color:#fff;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:50}
+#toast button{min-height:36px;padding:0 12px;border-radius:8px;border:1.5px solid #fff;background:transparent;color:#fff;font-weight:600}
+#vuoto{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--grigio)}
 </style>
-
-    <!-- Firebase (Cloud Firestore + Autenticazione) -->
-    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<!-- Firebase (Cloud Firestore + Autenticazione) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 </head>
-<body class="text-slate-800">
+<body>
 
-    <div id="app-container">
-        <!-- Main Area with Topbar & Network Canvas -->
-        <div class="flex-1 flex flex-col h-full relative overflow-hidden">
-            
-            <!-- Header Toolbar -->
-            <header class="bg-white/90 backdrop-blur border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 z-10 shadow-sm">
-                <div class="flex items-center space-x-3">
-                    <a href="index.html" title="Torna alla home" aria-label="Torna alla home"
-                       class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition">
-                        <i class="fa-solid fa-arrow-left"></i><span class="hidden sm:inline">Home</span>
-                    </a>
-                    <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xl shadow-md shadow-indigo-200">
-                        <i class="fa-solid fa-sitemap"></i>
-                    </div>
-                    <div>
-                        <h1 class="font-bold text-slate-800 text-lg leading-tight">Albero Genealogico</h1>
-                        <p class="text-xs text-slate-500">Esplora, modifica e aggiungi i tuoi antenati</p>
-                    </div>
-                </div>
+<header>
+  <a class="ic" href="index.html" aria-label="Torna alla home">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </a>
+  <div class="titolo"><strong>Albero genealogico</strong><div id="stato" aria-live="polite"></div></div>
+  <div id="cercaBox" hidden>
+    <input id="cerca" type="search" placeholder="Cerca una persona" aria-label="Cerca una persona" autocomplete="off">
+    <div id="cercaRis" class="tendina" hidden></div>
+  </div>
+  <button class="ic" id="btnCerca" aria-label="Cerca una persona">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+  </button>
+  <div style="position:relative">
+    <button class="ic" id="btnMenu" aria-label="Menu" aria-expanded="false">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <div id="menu" class="tendina" hidden>
+      <button id="mEsporta">Esporta backup<small>Scarica una copia in un file JSON</small></button>
+      <button id="mImporta">Importa backup<small>Sostituisce l'albero con quello del file</small></button>
+      <button id="mVersioni">Versioni precedenti<small>Torna a com'era prima</small></button>
+      <button id="mEsci">Esci</button>
+    </div>
+  </div>
+  <input type="file" id="fileImporta" accept=".json,application/json" hidden>
+</header>
 
-                <!-- Control Actions -->
-                <div class="flex items-center flex-wrap gap-2">
-                    <!-- Search Input -->
-                    <div class="relative">
-                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                        <input type="text" id="searchInput" oninput="filterGraph()" placeholder="Cerca persona..." 
-                            class="pl-9 pr-3 py-1.5 text-sm bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white w-44 md:w-56 transition">
-                    </div>
+<div id="corpo">
+  <main id="scena">
+    <div id="tela"><svg id="linee" aria-hidden="true"></svg><div id="nodi"></div></div>
+    <div id="rami" hidden></div>
+    <div id="vuoto" hidden></div>
+    <div id="comandi">
+      <div class="gruppo" role="group" aria-label="Quanto albero vedere">
+        <button id="vVicini" aria-pressed="true" title="Solo la famiglia vicina alla persona scelta">Vicini</button>
+        <button id="vTutto" aria-pressed="false" title="Tutto l'albero">Tutto</button>
+      </div>
+      <div class="gruppo" role="group" aria-label="Zoom">
+        <button class="z" id="zMeno" aria-label="Riduci lo zoom">−</button>
+        <button class="z" id="zPiu" aria-label="Aumenta lo zoom">+</button>
+        <button id="zAdatta">Adatta</button>
+      </div>
+    </div>
+  </main>
+  <aside id="scheda" hidden>
+    <div class="testa">
+      <button class="foto" id="sFoto" aria-label="Aggiungi o cambia la foto"></button>
+      <div style="min-width:0"><h1 id="sNome"></h1><div class="det" id="sDet"></div></div>
+    </div>
+    <p id="sLegami"></p>
+    <p id="sNote" hidden></p>
+    <div id="sScrivi">
+      <div class="tit" id="sTitAgg" style="margin-bottom:8px"></div>
+      <div class="azioni" id="sAzioni"></div>
+    </div>
+  </aside>
+</div>
 
-                    <!-- Branch Filter Dropdown -->
-                    <select id="branchSelect" onchange="filterGraph()" class="py-1.5 px-3 text-sm bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-700">
-                        <option value="">Tutti i rami</option>
-                    </select>
+<!-- Aggiunta e modifica di una persona -->
+<dialog id="dlgForm" aria-labelledby="fTitolo">
+  <form class="fin" id="fForm" method="dialog" novalidate>
+    <h2 id="fTitolo"></h2>
+    <div class="sotto" id="fSotto"></div>
 
-                    <!-- Layout Mode Selector -->
-                    <select id="layoutSelect" onchange="changeLayout(this.value)" class="py-1.5 px-3 text-sm bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-700" title="Cambia struttura grafica">
-                        <option value="hierarchical-UD">🌳 Albero Gerarchico (Dall'alto)</option>
-                        <option value="hierarchical-LR">➡️ Linea del Tempo (Orizzontale)</option>
-                        <option value="free">🕸️ Vista Libera / Mappa</option>
-                        <option value="family">📱 Scheda Famiglia (telefono)</option>
-                    </select>
-
-                    <!-- Color Scheme Selector -->
-                    <select id="colorSchemeSelect" onchange="changeColorScheme(this.value)" class="graph-only py-1.5 px-3 text-sm bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-700" title="Cambia modalità colore">
-                        <option value="branch">🎨 Colora per Ramo</option>
-                        <option value="gender">⚧ Colora per Sesso</option>
-                    </select>
-
-                    <div class="h-6 w-[1px] bg-slate-200 mx-1 hidden sm:block"></div>
-
-                    <!-- Action Buttons -->
-                    <button onclick="createNewPerson()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg shadow-sm transition flex items-center gap-1.5">
-                        <i class="fa-solid fa-user-plus"></i> <span class="hidden sm:inline">Nuovo</span>
-                    </button>
-                    
-                    <button onclick="openFileWithPicker()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition flex items-center gap-1.5" title="Apri e collega il file albero-genealogico-ceni.json">
-                        <i class="fa-solid fa-folder-open text-indigo-600"></i> <span class="hidden sm:inline">Apri File</span>
-                    </button>
-                    <input type="file" id="fileInput" accept=".json" class="hidden" onchange="handleFileImport(event)">
-
-                    <button onclick="saveTree()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg shadow-sm transition flex items-center gap-1.5" title="Salva le modifiche">
-                        <i class="fa-solid fa-floppy-disk"></i> <span class="hidden sm:inline">Salva</span>
-                    </button>
-
-                    <button onclick="exportJSON()" class="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition" title="Esporta una copia del file JSON (backup)">
-                        <i class="fa-solid fa-download"></i>
-                    </button>
-
-                    <!-- Stato accesso (solo in modalità cloud) -->
-                    <button id="authBtn" onclick="toggleAuth()" class="hidden px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition items-center gap-1.5" title="Accedi per poter modificare">
-                        <i class="fa-solid fa-right-to-bracket"></i> <span id="authBtnLabel" class="hidden sm:inline">Accedi</span>
-                    </button>
-
-                    <button id="reloadCloudBtn" onclick="reloadFromCloud()" class="hidden p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition" title="Aggiorna dal cloud (scarta le modifiche locali non salvate)">
-                        <i class="fa-solid fa-cloud-arrow-down"></i>
-                    </button>
-
-                    <button onclick="resetLayout()" class="graph-only p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition" title="Ripristina Vista">
-                        <i class="fa-solid fa-compress-arrows-alt"></i>
-                    </button>
-
-                    <button onclick="resetNodePositions()" class="graph-only p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition" title="Reimposta le posizioni spostate manualmente">
-                        <i class="fa-solid fa-arrows-to-dot"></i>
-                    </button>
-                </div>
-            </header>
-
-            <!-- Network Visualization Container -->
-            <main id="network-container"></main>
-
-            <!-- Vista Scheda Famiglia (pensata per il telefono) -->
-            <main id="family-view" class="hidden" aria-live="polite"></main>
-
-            <!-- Legenda e Istruzioni Overlay -->
-            <div id="legendBox" class="absolute bottom-4 left-4 z-10 bg-white/90 backdrop-blur border border-slate-200 p-3 rounded-xl text-xs text-slate-700 shadow-lg max-w-xs space-y-2">
-                <div class="font-bold text-slate-800 flex items-center justify-between gap-3">
-                    <span>Legenda Simboli</span>
-                    <button onclick="toggleLegend()" title="Comprimi legenda" class="text-slate-400 hover:text-slate-700 transition"><i class="fa-solid fa-chevron-down"></i></button>
-                </div>
-                <div id="legendBody" class="space-y-2">
-                    <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                        <div class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-slate-600 inline-block"></span> Genitore ➔ Figlio</div>
-                        <div class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-amber-400 border-b border-dashed border-amber-500 inline-block"></span> Coniugi / Partner</div>
-                    </div>
-                    <div id="branchLegendPills" class="flex flex-wrap gap-1 pt-1 border-t border-slate-100"></div>
-                    <div class="text-[10px] text-slate-400 pt-1">Clicca su una persona per evidenziarne la parentela. Trascina un riquadro per spostarlo: la posizione resta salvata.</div>
-                </div>
-            </div>
-            <!-- Bottone compatto per riaprire la legenda -->
-            <button id="legendReopen" onclick="toggleLegend()" title="Mostra legenda" class="hidden absolute bottom-4 left-4 z-10 bg-white/90 backdrop-blur border border-slate-200 w-9 h-9 rounded-xl text-slate-500 hover:text-slate-800 shadow-lg items-center justify-center">
-                <i class="fa-solid fa-layer-group"></i>
-            </button>
-        </div>
-
-        <!-- Sidebar Panel for Viewing & Editing Data -->
-        <aside id="sidebar" class="sidebar-closed absolute right-0 top-0 h-full w-full sm:w-[420px] bg-white border-l border-slate-200 shadow-2xl z-20 flex flex-col">
-            <!-- Sidebar Header -->
-            <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-                <div class="flex items-center gap-2">
-                    <span id="genderBadge" class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
-                        <i class="fa-solid fa-user"></i>
-                    </span>
-                    <div>
-                        <h2 id="panelTitle" class="font-bold text-slate-800 text-base leading-snug">Dettagli Persona</h2>
-                        <span id="panelSubtitle" class="text-xs text-slate-500">ID: -</span>
-                    </div>
-                </div>
-                <button onclick="closeSidebar()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-
-            <!-- Sidebar Form & Relations Body -->
-            <div class="flex-1 overflow-y-auto p-5 space-y-6 custom-scrollbar">
-                
-                <!-- Personal Info Form -->
-                <form id="personForm" class="space-y-4" onsubmit="event.preventDefault();">
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Nome</label>
-                            <input type="text" id="field_firstName" oninput="saveCurrentPersonDetails()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Cognome</label>
-                            <input type="text" id="field_lastName" oninput="saveCurrentPersonDetails()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Genere</label>
-                            <select id="field_gender" onchange="saveCurrentPersonDetails()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white">
-                                <option value="M">Maschio (M)</option>
-                                <option value="F">Femmina (F)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Ramo (Branch)</label>
-                            <input type="text" id="field_branch" oninput="saveCurrentPersonDetails()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="es. ceni">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Data / Nascita</label>
-                        <input type="text" id="field_nato" oninput="saveCurrentPersonDetails()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="es. n. 27/11/1974">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Note</label>
-                        <textarea id="field_note" oninput="saveCurrentPersonDetails()" rows="3" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="Annotazioni o dettagli storici..."></textarea>
-                    </div>
-                </form>
-
-                <hr class="border-slate-200">
-
-                <!-- Relationships Management -->
-                <div class="space-y-4">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
-                        <i class="fa-solid fa-people-arrows"></i> Relazioni Familiari
-                    </h3>
-
-                    <!-- Genitori -->
-                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
-                        <span class="text-xs font-bold text-slate-600 uppercase block">Genitori</span>
-                        <ul id="list_parents" class="space-y-1.5"></ul>
-                        <div class="flex gap-2 pt-1">
-                            <select id="select_add_parent" class="flex-1 text-xs py-1.5 px-2 border border-slate-200 rounded-lg bg-white"></select>
-                            <button onclick="addRelation('parents')" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium transition">
-                                <i class="fa-solid fa-plus"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Coniugi -->
-                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
-                        <span class="text-xs font-bold text-slate-600 uppercase block">Coniuge / Partner</span>
-                        <ul id="list_spouses" class="space-y-1.5"></ul>
-                        <div class="flex gap-2 pt-1">
-                            <select id="select_add_spouse" class="flex-1 text-xs py-1.5 px-2 border border-slate-200 rounded-lg bg-white"></select>
-                            <button onclick="addRelation('spouses')" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium transition">
-                                <i class="fa-solid fa-plus"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Figli -->
-                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
-                        <span class="text-xs font-bold text-slate-600 uppercase block">Figli</span>
-                        <ul id="list_children" class="space-y-1.5"></ul>
-                        <div class="flex gap-2 pt-1">
-                            <select id="select_add_child" class="flex-1 text-xs py-1.5 px-2 border border-slate-200 rounded-lg bg-white"></select>
-                            <button onclick="addRelation('children')" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium transition">
-                                <i class="fa-solid fa-plus"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sidebar Footer / Actions -->
-            <div class="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-                <button onclick="deleteCurrentPerson()" class="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-semibold rounded-lg transition flex items-center gap-1.5">
-                    <i class="fa-solid fa-trash"></i> Elimina Persona
-                </button>
-                <button onclick="closeSidebar()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg transition">
-                    Chiudi
-                </button>
-            </div>
-        </aside>
-
-        <!-- Toast Notification Box (Alternative to alert) -->
-        <div id="toast" class="fixed top-20 right-6 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl transform translate-y-[-100px] opacity-0 transition-all duration-300 z-50 flex items-center gap-2 text-sm pointer-events-none">
-            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
-            <span id="toastMessage">Operazione completata</span>
-        </div>
-
-        <!-- Finestra di accesso (email/password) -->
-        <div id="authModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-900/40 backdrop-blur-sm">
-            <div class="bg-white rounded-2xl shadow-2xl w-[92%] max-w-sm p-6 space-y-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-bold text-slate-800 text-lg">Accedi</h2>
-                    <button onclick="closeAuthModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <p class="text-xs text-slate-500">L'albero è privato: lo vede solo chi ha un account autorizzato dalla famiglia.</p>
-                <div class="space-y-3">
-                    <input id="authEmail" type="email" placeholder="Email" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                    <input id="authPass" type="password" placeholder="Password" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" onkeydown="if(event.key==='Enter') doLogin()">
-                    <div id="authError" class="hidden text-xs text-red-600"></div>
-                    <button onclick="doLogin()" class="w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition">Accedi</button>
-                </div>
-            </div>
-        </div>
+    <div id="fEsistente">
+      <button type="button" class="link" id="fApriCerca">È già nell'albero? Cercala per nome</button>
+      <div class="riquadro" id="fCercaBox" hidden>
+        <div class="campo" id="fTipoBox"><label for="fTipo">Che cos'è per questa persona</label>
+          <select id="fTipo"><option value="genitore">Genitore</option><option value="coniuge">Coniuge</option><option value="figlio">Figlio o figlia</option><option value="fratello">Fratello o sorella</option></select></div>
+        <div class="campo"><label for="fCerca">Nome della persona già presente</label><input id="fCerca" type="search" autocomplete="off"></div>
+        <div class="lista" id="fRisultati"></div>
+      </div>
     </div>
 
-    <script>
-        // I dati dell'albero NON stanno nel codice (il repository è pubblico):
-        // arrivano da Firestore dopo l'accesso, oppure da un file JSON scelto a mano.
-        const initialData = [];
-
-        let rawData = [];
-        let network = null;
-        let nodesDataset = new vis.DataSet();
-        let edgesDataset = new vis.DataSet();
-        let currentSelectedId = null;
-        let fileHandle = null;
-
-        // ========================================================================
-        // CONFIGURAZIONE FIREBASE  —  incolla qui i dati del TUO progetto Firebase
-        // (Console Firebase > Impostazioni progetto > "Le tue app" > Configurazione SDK)
-        // Finché resta con i "___" l'app funziona in modalità solo-file locale.
-        // ========================================================================
-        const FIREBASE_CONFIG = {
-            apiKey: "AIzaSyBXM0o09kuJfqt5ekSqazZoTzDFKCR2WxM",
-            authDomain: "albero-ceni.firebaseapp.com",
-            projectId: "albero-ceni",
-            storageBucket: "albero-ceni.firebasestorage.app",
-            messagingSenderId: "1075803947573",
-            appId: "1:1075803947573:web:2deac571fb99e497c0a77c"
-        };
-        const TREE_PATH = { collection: "alberi", doc: "ceni" };
-        const FIREBASE_ENABLED = FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.projectId.indexOf("___") === -1;
-
-        let db = null, fbAuth = null, currentUser = null;
-        let cloudActive = false;      // true quando i dati vengono dal cloud
-        let suppressSnapshot = false; // evita di ricaricare durante un nostro salvataggio
-        let isDirty = false;          // modifiche locali non ancora salvate
-
-        // Visual Layout & Display Options
-        let currentLayoutMode = 'hierarchical-UD'; // 'hierarchical-UD', 'hierarchical-LR', 'free'
-        let currentColorScheme = 'branch'; // 'branch', 'gender'
-
-        // Palette color map for branches
-        const branchColors = {
-            'ceni': { bg: '#e8efe3', border: '#7c9070', label: 'Ceni' },
-            'vanoli': { bg: '#f4e7de', border: '#c17a5b', label: 'Vanoli' },
-            'marcheselli': { bg: '#e6edf3', border: '#6b7f99', label: 'Marcheselli' },
-            'chiaravalli': { bg: '#f4ecd9', border: '#b89150', label: 'Chiaravalli' },
-            'piccinelli': { bg: '#f0e5ec', border: '#9d6b84', label: 'Piccinelli' },
-            'zocchi': { bg: '#e2edeb', border: '#5f8a86', label: 'Zocchi' }
-        };
-
-        // --- Persistenza del collegamento al file JSON (IndexedDB) ---
-        function idbHandle(action, value) {
-            return new Promise((resolve) => {
-                try {
-                    const req = indexedDB.open('albero_ceni_db', 1);
-                    req.onupgradeneeded = () => req.result.createObjectStore('handles');
-                    req.onsuccess = () => {
-                        const db = req.result;
-                        const store = db.transaction('handles', 'readwrite').objectStore('handles');
-                        const r = (action === 'get') ? store.get('fileHandle') : store.put(value, 'fileHandle');
-                        r.onsuccess = () => resolve(action === 'get' ? r.result : true);
-                        r.onerror = () => resolve(null);
-                    };
-                    req.onerror = () => resolve(null);
-                } catch (e) { resolve(null); }
-            });
-        }
-
-        async function verifyPermission(handle) {
-            const opts = { mode: 'readwrite' };
-            if ((await handle.queryPermission(opts)) === 'granted') return true;
-            if ((await handle.requestPermission(opts)) === 'granted') return true;
-            return false;
-        }
-
-        // Window load listener to start render safely
-        window.onload = async function() {
-            applyInitialView();
-
-            // === Modalità CLOUD (Firebase/Firestore): è la fonte dati primaria se configurata ===
-            // I dati si caricano solo dopo l'accesso: ci pensa onAuthStateChanged (vedi initFirebase)
-            if (FIREBASE_ENABLED && initFirebase()) {
-                loadInitialTreeData([]);
-                return;
-            }
-
-            // 0. Ripristina il collegamento al file scelto in precedenza (File System Access API)
-            try {
-                const saved = await idbHandle('get');
-                if (saved && 'queryPermission' in saved) {
-                    fileHandle = saved; // conservato: al primo Salva chiederà una volta il permesso
-                    if ((await saved.queryPermission({ mode: 'readwrite' })) === 'granted') {
-                        const f = await saved.getFile();
-                        loadInitialTreeData(JSON.parse(await f.text()));
-                        showToast('Collegato automaticamente a ' + f.name);
-                        return;
-                    }
-                }
-            } catch (e) {}
-
-            // 1. Prova a caricare automaticamente dal file albero-genealogico-ceni.json presente nella stessa cartella
-            try {
-                const response = await fetch('./albero-genealogico-ceni.json', { cache: 'no-store' });
-                if (response.ok) {
-                    const json = await response.json();
-                    loadInitialTreeData(json);
-                    showToast("Caricato automaticamente albero-genealogico-ceni.json");
-                    return;
-                }
-            } catch (e) {
-                // Se aperto direttamente da doppio clic sul file HTML (file://), fetch locale potrebbe essere bloccato dal browser
-            }
-
-            // 2. Prova a ripristinare dalla memoria locale del browser (LocalStorage)
-            const localSaved = localStorage.getItem('albero_ceni_cache');
-            if (localSaved) {
-                try {
-                    const json = JSON.parse(localSaved);
-                    loadInitialTreeData(json);
-                    showToast("Dati ripristinati dalla memoria locale");
-                    return;
-                } catch(e) {}
-            }
-
-            // 3. Fallback ai dati iniziali integrati nel codice
-            loadInitialTreeData(initialData);
-        };
-
-        function saveToLocalStorage() {
-            isDirty = true;   // c'è una modifica locale da salvare
-            try {
-                localStorage.setItem('albero_ceni_cache', JSON.stringify(rawData));
-            } catch(e) {}
-        }
-
-        // ===================== FIREBASE / CLOUD FIRESTORE =====================
-        function initFirebase() {
-            try {
-                firebase.initializeApp(FIREBASE_CONFIG);
-                db = firebase.firestore();
-                fbAuth = firebase.auth();
-                fbAuth.onAuthStateChanged(function (u) {
-                    currentUser = u;
-                    updateAuthUI();
-                    if (u) {
-                        loadFromCloud().catch(handleCloudError);
-                    } else {
-                        clearTree();
-                        openAuthModal();
-                    }
-                });
-                const btn = document.getElementById('authBtn');
-                if (btn) { btn.classList.remove('hidden'); btn.classList.add('flex'); }
-                const rl = document.getElementById('reloadCloudBtn');
-                if (rl) { rl.classList.remove('hidden'); }
-                return true;
-            } catch (e) {
-                console.error('Errore init Firebase:', e);
-                return false;
-            }
-        }
-
-        let stopSnapshot = null;      // per staccare l'ascolto in tempo reale all'uscita
-
-        async function loadFromCloud() {
-            const ref = db.collection(TREE_PATH.collection).doc(TREE_PATH.doc);
-            const snap = await ref.get();
-            if (snap.exists && snap.data() && Array.isArray(snap.data().people)) {
-                loadInitialTreeData(snap.data().people);
-                isDirty = false;
-                showToast('Albero caricato dal cloud');
-            } else {
-                // Nessun documento ancora: si parte vuoti; verrà creato al primo salvataggio
-                loadInitialTreeData([]);
-                showToast('Nessun albero sul cloud: aggiungi le persone e premi Salva');
-            }
-            cloudActive = true;
-            // Sincronizzazione in tempo reale tra dispositivi
-            if (stopSnapshot) stopSnapshot();
-            stopSnapshot = ref.onSnapshot(function (doc) {
-                if (suppressSnapshot) return;
-                if (!doc.exists || !doc.data() || !Array.isArray(doc.data().people)) return;
-                if (isDirty) { showToast('Nuova versione disponibile sul cloud (premi Aggiorna dal cloud)'); return; }
-                loadInitialTreeData(doc.data().people);
-            }, handleCloudError);
-        }
-
-        function handleCloudError(e) {
-            console.error('Errore cloud:', e);
-            cloudActive = false;
-            if (e && e.code === 'permission-denied') {
-                clearTree();
-                showToast('Questo account non è autorizzato a vedere l\'albero', true);
-            } else {
-                showToast('Cloud non raggiungibile: ' + (e && (e.code || e.message)), true);
-            }
-        }
-
-        // Svuota l'albero a schermo e la copia nel browser (uscita o accesso negato)
-        function clearTree() {
-            if (stopSnapshot) { stopSnapshot(); stopSnapshot = null; }
-            cloudActive = false;
-            isDirty = false;
-            try { localStorage.removeItem('albero_ceni_cache'); } catch (e) {}
-            familyFocusId = null;
-            familyHistory = [];
-            closeSidebar();
-            loadInitialTreeData([]);
-        }
-
-        async function saveToCloud() {
-            if (!currentUser) { openAuthModal(); return; }
-            // Mai sovrascrivere il cloud se l'albero non è stato caricato da lì
-            if (!cloudActive) { showToast('Albero non caricato dal cloud: salvataggio annullato', true); return; }
-            if (rawData.length === 0 && !confirm('L\'albero è vuoto: vuoi davvero salvarlo sul cloud?')) return;
-            try {
-                suppressSnapshot = true;
-                await db.collection(TREE_PATH.collection).doc(TREE_PATH.doc).set({
-                    people: rawData,
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-                    updatedBy: currentUser.email || currentUser.uid
-                });
-                isDirty = false;
-                showToast('Salvato sul cloud');
-            } catch (e) {
-                console.error(e);
-                showToast('Errore salvataggio cloud: ' + e.message, true);
-            } finally {
-                setTimeout(function () { suppressSnapshot = false; }, 1000);
-            }
-        }
-
-        // Ricarica manualmente dal cloud (scarta le modifiche locali non salvate)
-        async function reloadFromCloud() {
-            if (!cloudActive) return;
-            try {
-                const snap = await db.collection(TREE_PATH.collection).doc(TREE_PATH.doc).get();
-                if (snap.exists && Array.isArray(snap.data().people)) {
-                    loadInitialTreeData(snap.data().people);
-                    isDirty = false;
-                    showToast('Aggiornato dal cloud');
-                }
-            } catch (e) { showToast('Errore aggiornamento: ' + e.message, true); }
-        }
-
-        // Pulsante "Salva": cloud se configurato, altrimenti file locale
-        function saveTree() {
-            try { localStorage.setItem('albero_ceni_cache', JSON.stringify(rawData)); } catch (e) {}
-            if (FIREBASE_ENABLED && cloudActive) {
-                saveToCloud();
-            } else {
-                saveDirectToFile();
-            }
-        }
-
-        // ---- Autenticazione ----
-        function updateAuthUI() {
-            const label = document.getElementById('authBtnLabel');
-            const btn = document.getElementById('authBtn');
-            if (!label || !btn) return;
-            if (currentUser) {
-                label.textContent = 'Esci';
-                btn.title = 'Connesso come ' + (currentUser.email || 'utente') + ' — esci';
-            } else {
-                label.textContent = 'Accedi';
-                btn.title = 'Accedi per vedere l\'albero';
-            }
-        }
-        function toggleAuth() {
-            if (currentUser) { fbAuth.signOut().then(function () { showToast('Disconnesso'); }); }
-            else { openAuthModal(); }
-        }
-        function openAuthModal() {
-            if (!FIREBASE_ENABLED) { showToast('Modalità cloud non configurata', true); return; }
-            const m = document.getElementById('authModal');
-            m.classList.remove('hidden'); m.classList.add('flex');
-            document.getElementById('authError').classList.add('hidden');
-            const em = document.getElementById('authEmail'); if (em) em.focus();
-        }
-        function closeAuthModal() {
-            const m = document.getElementById('authModal');
-            m.classList.add('hidden'); m.classList.remove('flex');
-        }
-        async function doLogin() {
-            const email = document.getElementById('authEmail').value.trim();
-            const pass = document.getElementById('authPass').value;
-            const err = document.getElementById('authError');
-            err.classList.add('hidden');
-            try {
-                await fbAuth.signInWithEmailAndPassword(email, pass);
-                closeAuthModal();
-                document.getElementById('authPass').value = '';
-                showToast('Accesso effettuato');
-            } catch (e) {
-                err.textContent = 'Accesso non riuscito: ' + (e.code || e.message);
-                err.classList.remove('hidden');
-            }
-        }
-
-        function sanitizeJSON(jsonArray) {
-            return jsonArray.map(item => {
-                if (!item.data) item.data = {};
-                if (!item.rels) item.rels = {};
-                if (!Array.isArray(item.rels.parents)) item.rels.parents = [];
-                if (!Array.isArray(item.rels.spouses)) item.rels.spouses = [];
-                if (!Array.isArray(item.rels.children)) item.rels.children = [];
-                // Migrazione: vecchio formato posizione unica -> posizione per vista gerarchica
-                if (item.data && item.data._pos && typeof item.data._pos.x === 'number') {
-                    item.data._pos = { 'hierarchical-UD': { x: item.data._pos.x, y: item.data._pos.y } };
-                }
-                return item;
-            });
-        }
-
-        // Calcola i livelli generazionali per la disposizione ad albero ordinato
-        function calculateGenerationalLevels() {
-            const levels = {};
-            rawData.forEach(p => levels[p.id] = 0);
-
-            // Trova i nodi radice (senza genitori nel dataset)
-            const roots = rawData.filter(p => !p.rels.parents || p.rels.parents.length === 0);
-            const queue = roots.map(r => ({ id: r.id, level: 0 }));
-
-            let head = 0;
-            while(head < queue.length) {
-                const { id, level } = queue[head++];
-                if (levels[id] < level) levels[id] = level;
-
-                const person = rawData.find(p => p.id === id);
-                if (!person) continue;
-
-                // Stesso livello per i coniugi
-                (person.rels.spouses || []).forEach(spouseId => {
-                    if (levels[spouseId] < level) {
-                        levels[spouseId] = level;
-                        queue.push({ id: spouseId, level: level });
-                    }
-                });
-
-                // Livello successivo per i figli
-                (person.rels.children || []).forEach(childId => {
-                    if (levels[childId] < level + 1) {
-                        levels[childId] = level + 1;
-                        queue.push({ id: childId, level: level + 1 });
-                    }
-                });
-            }
-
-            return levels;
-        }
-
-        function loadInitialTreeData(json) {
-            rawData = sanitizeJSON(json);
-            populateBranchFilterOptions();
-            updateLegendPills();
-            renderGraph();
-        }
-
-        function renderGraph() {
-            const container = document.getElementById('network-container');
-            const nodes = [];
-            const edges = [];
-            const edgeKeys = new Set();
-            const existingIds = new Set(rawData.map(p => p.id));
-            const genLevels = calculateGenerationalLevels();
-
-            rawData.forEach(person => {
-                const firstName = person.data['first name'] || '';
-                const lastName = person.data['last name'] || '';
-                const nato = person.data.nato ? `\n${person.data.nato}` : '';
-                const branch = (person.data.branch || '').toLowerCase();
-                const isFemale = person.data.gender === 'F';
-
-                // Colore del nodo in base alla modalità selezionata
-                let bgColor, borderColor;
-                if (currentColorScheme === 'gender') {
-                    bgColor = isFemale ? '#f0e5ec' : '#e6edf3';
-                    borderColor = isFemale ? '#9d6b84' : '#6b7f99';
-                } else {
-                    const colorConfig = branchColors[branch] || (isFemale ? { bg: '#f0e5ec', border: '#9d6b84' } : { bg: '#e6edf3', border: '#6b7f99' });
-                    bgColor = colorConfig.bg;
-                    borderColor = colorConfig.border;
-                }
-
-                // Etichetta del nodo
-                const labelText = `<b>${firstName} ${lastName}</b>${nato}`;
-
-                nodes.push({
-                    id: person.id,
-                    label: `${firstName} ${lastName}${nato}`,
-                    level: (genLevels[person.id] || 0) * 2,
-                    shape: 'box',
-                    margin: { top: 10, right: 14, bottom: 10, left: 14 },
-                    borderWidth: 2,
-                    borderRadius: 10,
-                    color: {
-                        background: bgColor,
-                        border: borderColor,
-                        highlight: { background: '#fbe6c2', border: '#d99a4e' }
-                    },
-                    font: { color: '#2f3436', size: 13, face: "Inter, sans-serif" },
-                    shadow: { enabled: true, color: 'rgba(60,70,60,0.10)', size: 12, x: 0, y: 6 }
-                });
-
-                // (Gli archi genitore ➔ figlio sono costruiti dopo il ciclo, con giunzione a "T")
-
-                // Archi Coniugi
-                person.rels.spouses.forEach(spouseId => {
-                    if (existingIds.has(spouseId)) {
-                        const pair = [person.id, spouseId].sort().join('<->');
-                        const key = `spouse:${pair}`;
-                        if (!edgeKeys.has(key)) {
-                            edges.push({
-                                from: person.id,
-                                to: spouseId,
-                                dashes: [5, 5],
-                                arrows: { to: { enabled: false } },
-                                color: { color: '#c9a15b', highlight: '#a9694d' },
-                                width: 2,
-                                smooth: { enabled: false },   // linea coniugi sempre dritta (niente arco)
-                                title: 'Coniugi'
-                            });
-                            edgeKeys.add(key);
-                        }
-                    }
-                });
-            });
-
-            // --- Archi genitore/figlio: UNA sola freccia dai due genitori al figlio (via giunzione a "T") ---
-            const ARROW = 0.45;                 // frecce di parentela più piccole ma ben visibili
-            const EDGE_COL = { color: '#c4c9c1', highlight: '#c17a5b' };
-            // In Vista libera i legami sono dritti (evita archi lunghi); nelle viste ad albero restano morbidi
-            const SMOOTH = (currentLayoutMode === 'free')
-                ? { enabled: false }
-                : { enabled: true, type: 'cubicBezier', roundness: 0.45 };
-            const couples = {};
-            rawData.forEach(child => {
-                const par = (child.rels.parents || []).filter(id => existingIds.has(id));
-                if (par.length >= 2) {
-                    // Raggruppa i figli per coppia di genitori
-                    const p2 = par.slice(0, 2).sort();
-                    const ckey = p2.join('&');
-                    if (!couples[ckey]) couples[ckey] = { parents: p2, children: [] };
-                    couples[ckey].children.push(child.id);
-                } else if (par.length === 1) {
-                    // Un solo genitore noto: freccia diretta
-                    edges.push({
-                        from: par[0], to: child.id,
-                        arrows: { to: { enabled: true, scaleFactor: ARROW } },
-                        color: EDGE_COL, width: 1.5,
-                        smooth: SMOOTH,
-                        title: 'Genitore di'
-                    });
-                }
-            });
-            Object.keys(couples).forEach(ckey => {
-                const grp = couples[ckey];
-                const jId = `j_${ckey}`;
-                const pLevel = Math.min(...grp.parents.map(id => (genLevels[id] || 0)));
-                // Nodo di giunzione invisibile posto tra i genitori e i figli
-                nodes.push({
-                    id: jId,
-                    level: pLevel * 2 + 1,
-                    shape: 'dot', size: 1,
-                    color: { background: 'rgba(0,0,0,0)', border: 'rgba(0,0,0,0)' },
-                    physics: false, chosen: false, _junction: true
-                });
-                // Linee dai due genitori alla giunzione (senza freccia)
-                grp.parents.forEach(pid => {
-                    edges.push({
-                        from: pid, to: jId,
-                        arrows: { to: { enabled: false } },
-                        color: EDGE_COL, width: 1.5,
-                        smooth: SMOOTH
-                    });
-                });
-                // Una sola freccia dalla giunzione a ciascun figlio
-                grp.children.forEach(cid => {
-                    edges.push({
-                        from: jId, to: cid,
-                        arrows: { to: { enabled: true, scaleFactor: ARROW } },
-                        color: EDGE_COL, width: 1.5,
-                        smooth: SMOOTH,
-                        title: 'Genitori di'
-                    });
-                });
-            });
-
-            // --- Vista libera: assegna posizioni iniziali statiche (seed a "griglia per generazioni") ---
-            if (currentLayoutMode === 'free') {
-                const seedPos = {};
-                const byLevel = {};
-                rawData.forEach(p => { const L = genLevels[p.id] || 0; (byLevel[L] = byLevel[L] || []).push(p.id); });
-                Object.keys(byLevel).forEach(L => {
-                    const arr = byLevel[L];
-                    arr.forEach((id, i) => { seedPos[id] = { x: (i - (arr.length - 1) / 2) * 230, y: Number(L) * 170 }; });
-                });
-                // Persone: usa la posizione salvata per la Vista libera, altrimenti il seed
-                nodes.forEach(n => {
-                    if (n._junction) return;
-                    const p = rawData.find(x => x.id === n.id);
-                    const c = savedPosOf(p) || seedPos[n.id] || { x: 0, y: 0 };
-                    n.x = c.x; n.y = c.y;
-                });
-                // Giunzioni: punto medio tra i due genitori
-                nodes.forEach(n => {
-                    if (!n._junction) return;
-                    const par = String(n.id).slice(2).split('&');
-                    const cs = par.map(id => { const q = rawData.find(x => x.id === id); return savedPosOf(q) || seedPos[id]; }).filter(Boolean);
-                    if (cs.length) { n.x = cs.reduce((a, b) => a + b.x, 0) / cs.length; n.y = Math.max(...cs.map(v => v.y)) + 80; }
-                });
-            }
-
-            nodesDataset.clear();
-            edgesDataset.clear();
-            nodesDataset.add(nodes);
-            edgesDataset.add(edges);
-
-            // Configurazione Opzioni di Layout Vis.js
-            let layoutConfig = {};
-            let physicsConfig = {};
-
-            if (currentLayoutMode === 'hierarchical-UD') {
-                layoutConfig = {
-                    hierarchical: {
-                        enabled: true,
-                        direction: 'UD',
-                        sortMethod: 'directed',
-                        nodeSpacing: 150,
-                        levelSeparation: 55,        // generazioni più vicine in verticale
-                        treeSpacing: 150,
-                        blockShifting: true,
-                        edgeMinimization: true,
-                        parentCentralization: true
-                    }
-                };
-                physicsConfig = { enabled: false };
-            } else if (currentLayoutMode === 'hierarchical-LR') {
-                layoutConfig = {
-                    hierarchical: {
-                        enabled: true,
-                        direction: 'LR',
-                        sortMethod: 'directed',
-                        nodeSpacing: 90,
-                        levelSeparation: 110,       // generazioni più vicine in orizzontale
-                        treeSpacing: 150,
-                        blockShifting: true,
-                        edgeMinimization: true,
-                        parentCentralization: true
-                    }
-                };
-                physicsConfig = { enabled: false };
-            } else {
-                // Vista libera: statica (nessuna fisica/animazione), posizioni scelte dall'utente
-                layoutConfig = { hierarchical: { enabled: false }, improvedLayout: false };
-                physicsConfig = { enabled: false };
-            }
-
-            const options = {
-                layout: layoutConfig,
-                physics: physicsConfig,
-                interaction: {
-                    hover: true,
-                    tooltipDelay: 150,
-                    zoomView: true
-                }
-            };
-
-            if (network) {
-                network.destroy();
-                network = null;
-            }
-
-            network = new vis.Network(container, { nodes: nodesDataset, edges: edgesDataset }, options);
-
-            // Ripristina le posizioni spostate manualmente e salvate nel file
-            applySavedPositions();
-
-            network.on("click", function (params) {
-                if (params.nodes.length > 0) {
-                    const selectedId = params.nodes[0];
-                    if (String(selectedId).startsWith('j_')) return; // ignora i nodi di giunzione
-                    highlightFamilyLineage(selectedId);
-                    openSidebar(selectedId);
-                } else {
-                    resetLineageHighlight();
-                }
-            });
-
-            // Salva la nuova posizione quando trascini un riquadro (resta permanente, per ogni vista)
-            network.on("dragEnd", function (params) {
-                if (!params.nodes || params.nodes.length === 0) return;
-                const pos = network.getPositions(params.nodes);
-                let moved = false;
-                params.nodes.forEach(id => {
-                    if (String(id).startsWith('j_')) return;
-                    const p = rawData.find(x => x.id === id);
-                    if (p && pos[id]) {
-                        if (!p.data._pos) p.data._pos = {};
-                        p.data._pos[currentLayoutMode] = { x: Math.round(pos[id].x), y: Math.round(pos[id].y) };
-                        moved = true;
-                    }
-                });
-                if (moved) {
-                    positionJunctions();   // le giunzioni "T" seguono i genitori spostati
-                    saveToLocalStorage();
-                    showToast("Posizione salvata (premi Salva JSON per renderla definitiva)");
-                }
-            });
-
-            if (familyView) renderFamilyView();
-        }
-
-        // Posizione salvata per la vista corrente (data._pos è indicizzato per tipo di vista)
-        function savedPosOf(p) {
-            if (p && p.data && p.data._pos && p.data._pos[currentLayoutMode] && typeof p.data._pos[currentLayoutMode].x === 'number') {
-                return p.data._pos[currentLayoutMode];
-            }
-            return null;
-        }
-
-        // Applica le posizioni manuali memorizzate per la vista corrente
-        function applySavedPositions() {
-            if (!network) return;
-            rawData.forEach(p => {
-                const c = savedPosOf(p);
-                if (c) { try { network.moveNode(p.id, c.x, c.y); } catch (e) {} }
-            });
-            positionJunctions();
-        }
-
-        // Colloca ogni giunzione "T" al punto medio dei due genitori (così i legami restano ordinati)
-        function positionJunctions() {
-            if (!network) return;
-            nodesDataset.get().forEach(n => {
-                if (!n._junction) return;
-                const par = String(n.id).slice(2).split('&');
-                const pos = network.getPositions(par);
-                const xs = [], ys = [];
-                par.forEach(id => { if (pos[id]) { xs.push(pos[id].x); ys.push(pos[id].y); } });
-                if (xs.length) {
-                    const x = xs.reduce((a, b) => a + b, 0) / xs.length;
-                    const y = Math.max(...ys) + 60;
-                    try { network.moveNode(n.id, x, y); } catch (e) {}
-                }
-            });
-        }
-
-        // Rimuove le posizioni manuali della vista corrente e torna alla disposizione automatica
-        function resetNodePositions() {
-            rawData.forEach(p => { if (p.data && p.data._pos) delete p.data._pos[currentLayoutMode]; });
-            saveToLocalStorage();
-            renderGraph();
-            resetLayout();
-            showToast("Posizioni reimpostate per questa vista");
-        }
-
-        // Mostra/nasconde la legenda
-        function toggleLegend() {
-            const box = document.getElementById('legendBox');
-            const btn = document.getElementById('legendReopen');
-            if (box.classList.contains('hidden')) {
-                box.classList.remove('hidden');
-                btn.classList.add('hidden'); btn.classList.remove('flex');
-            } else {
-                box.classList.add('hidden');
-                btn.classList.remove('hidden'); btn.classList.add('flex');
-            }
-        }
-
-        // Evidenzia parentela diretta (Genitori, Coniugi, Figli) e sfuma gli altri
-        function highlightFamilyLineage(personId) {
-            const person = rawData.find(p => p.id === personId);
-            if (!person) return;
-
-            const relativeIds = new Set([
-                personId,
-                ...(person.rels.parents || []),
-                ...(person.rels.spouses || []),
-                ...(person.rels.children || [])
-            ]);
-
-            // Sfuma nodi non imparentati
-            rawData.forEach(p => {
-                const isRelated = relativeIds.has(p.id);
-                const isTarget = p.id === personId;
-
-                nodesDataset.update({
-                    id: p.id,
-                    opacity: isRelated ? 1.0 : 0.25,
-                    borderWidth: isTarget ? 4 : 2
-                });
-            });
-        }
-
-        function resetLineageHighlight() {
-            rawData.forEach(p => {
-                nodesDataset.update({ id: p.id, opacity: 1.0, borderWidth: 2 });
-            });
-        }
-
-        function changeLayout(newLayout) {
-            try { localStorage.setItem('albero_vista', newLayout); } catch (e) {}
-            if (newLayout === 'family') {
-                setFamilyView(true);
-                return;
-            }
-            setFamilyView(false);
-            currentLayoutMode = newLayout;
-            renderGraph();
-            resetLayout();
-        }
-
-
-        // ===================== VISTA SCHEDA FAMIGLIA (telefono) =====================
-        // Una persona al centro; sopra i genitori, sotto coniugi, fratelli e figli.
-        // Si tocca una scheda per spostarsi; il tasto Indietro (anche quello del telefono) torna alla precedente.
-        let familyView = false;
-        let familyFocusId = null;
-        let familyHistory = [];
-        let familyShowAll = false;
-
-        function applyInitialView() {
-            let saved = null;
-            try { saved = localStorage.getItem('albero_vista'); } catch (e) {}
-            const isPhone = window.matchMedia('(max-width: 767px)').matches;
-            const view = saved || (isPhone ? 'family' : 'hierarchical-UD');
-            const sel = document.getElementById('layoutSelect');
-            if (sel && [...sel.options].some(o => o.value === view)) sel.value = view;
-            if (view === 'family') setFamilyView(true);
-            else currentLayoutMode = view;
-        }
-
-        function setFamilyView(on) {
-            familyView = on;
-            document.body.classList.toggle('family-mode', on);
-            document.getElementById('family-view').classList.toggle('hidden', !on);
-            if (on) renderFamilyView();
-        }
-
-        function personById(id) { return rawData.find(p => p.id === id); }
-        function fullName(p) {
-            return `${p.data['first name'] || ''} ${p.data['last name'] || ''}`.trim() || 'Senza nome';
-        }
-        function initials(p) {
-            const a = (p.data['first name'] || '').trim()[0] || '';
-            const b = (p.data['last name'] || '').replace(/[^A-Za-zÀ-ÿ]/g, '')[0] || '';
-            return (a + b).toUpperCase() || '?';
-        }
-        function personColors(p) {
-            if (currentColorScheme === 'gender') {
-                return p.data.gender === 'F' ? { bg: '#fce7f3', border: '#db2777' } : { bg: '#dbeafe', border: '#2563eb' };
-            }
-            const c = branchColors[(p.data.branch || '').toLowerCase()];
-            return c ? { bg: c.bg, border: c.border } : { bg: '#f1f5f9', border: '#94a3b8' };
-        }
-        const UNKNOWN_SURNAME = 'Cognome da verificare';
-        function surnameGroup(p) {
-            const s = (p.data['last name'] || '').replace(/\(.*?\)/g, '').trim();
-            return /[A-Za-zÀ-ÿ]/.test(s) ? s : UNKNOWN_SURNAME;
-        }
-        function siblingsOf(p) {
-            const parents = p.rels.parents || [];
-            if (!parents.length) return [];
-            const ids = new Set();
-            rawData.forEach(o => {
-                if (o.id !== p.id && (o.rels.parents || []).some(x => parents.includes(x))) ids.add(o.id);
-            });
-            parents.forEach(pid => {   // figli registrati solo sul genitore
-                const par = personById(pid);
-                (par ? par.rels.children : []).forEach(c => { if (c !== p.id) ids.add(c); });
-            });
-            return [...ids].map(personById).filter(Boolean);
-        }
-        function defaultFocus() {
-            const ref = rawData.find(p => /persona di riferimento/i.test(p.data.note || ''));
-            if (ref) return ref.id;
-            let best = null, max = -1;
-            rawData.forEach(p => {
-                const n = p.rels.parents.length + p.rels.spouses.length + p.rels.children.length;
-                if (n > max) { max = n; best = p.id; }
-            });
-            return best;
-        }
-
-        function el(tag, cls, text) {
-            const e = document.createElement(tag);
-            if (cls) e.className = cls;
-            if (text != null) e.textContent = text;
-            return e;
-        }
-
-        function personCard(p, sub) {
-            const col = personColors(p);
-            const b = el('button', 'fv-card');
-            b.type = 'button';
-            b.style.borderLeftColor = col.border;
-            const av = el('span', 'fv-av', initials(p));
-            av.style.background = col.bg;
-            const txt = el('span', 'min-w-0');
-            txt.appendChild(el('div', 'fv-name', fullName(p)));
-            const line = [p.data.nato, sub].filter(Boolean).join(' · ');
-            if (line) txt.appendChild(el('div', 'fv-sub', line));
-            b.append(av, txt);
-            b.onclick = () => focusPerson(p.id);
-            return b;
-        }
-
-        function section(title, people, grid, subFn) {
-            const s = el('section', 'fv-section');
-            s.appendChild(el('h3', 'fv-title', title));
-            if (!people.length) { s.appendChild(el('div', 'fv-empty', 'Nessuno indicato')); return s; }
-            const box = el('div', grid ? 'fv-grid' : 'fv-list');
-            people.forEach(p => box.appendChild(personCard(p, subFn ? subFn(p) : '')));
-            s.appendChild(box);
-            return s;
-        }
-
-        function focusPerson(id, fromHistory) {
-            if (!personById(id)) return;
-            if (!fromHistory && familyFocusId && familyFocusId !== id) {
-                familyHistory.push(familyFocusId);
-                try { history.pushState({ albero: id }, ''); } catch (e) {}
-            }
-            familyFocusId = id;
-            familyShowAll = false;
-            const s = document.getElementById('searchInput');
-            if (s) s.value = '';
-            renderFamilyView();
-            document.getElementById('family-view').scrollTop = 0;
-        }
-
-        function familyBack() {
-            if (familyShowAll) { familyShowAll = false; renderFamilyView(); return; }
-            const prev = familyHistory.pop();
-            if (prev) focusPerson(prev, true);
-        }
-
-        // Tasto "indietro" del telefono / browser
-        window.addEventListener('popstate', function () {
-            if (familyView && (familyHistory.length || familyShowAll)) familyBack();
-        });
-
-        function renderFamilyView() {
-            const root = document.getElementById('family-view');
-            if (!root || !familyView) return;
-            root.innerHTML = '';
-            const wrap = el('div', 'fv-wrap');
-            root.appendChild(wrap);
-
-            if (!rawData.length) {
-                wrap.appendChild(el('div', 'fv-empty', currentUser ? 'Albero vuoto.' : 'Accedi per vedere l\'albero.'));
-                return;
-            }
-            if (!personById(familyFocusId)) { familyFocusId = defaultFocus(); familyHistory = []; }
-
-            const search = (document.getElementById('searchInput').value || '').toLowerCase().trim();
-            const branch = document.getElementById('branchSelect').value;
-
-            // Barra: indietro + tutte le persone
-            const bar = el('div', 'fv-bar');
-            const back = el('button', 'fv-btn');
-            back.type = 'button';
-            back.innerHTML = '<i class="fa-solid fa-arrow-left"></i>';
-            back.appendChild(document.createTextNode(' Indietro'));
-            back.disabled = !(familyHistory.length || familyShowAll || search || branch);
-            back.onclick = () => {
-                if (search || branch) {
-                    document.getElementById('searchInput').value = '';
-                    document.getElementById('branchSelect').value = '';
-                    filterGraph();
-                    renderFamilyView();
-                } else if (familyShowAll) {
-                    familyBack();
-                } else {
-                    history.back();   // passa da popstate, così resta allineato al tasto del telefono
-                }
-            };
-            const all = el('button', 'fv-btn');
-            all.type = 'button';
-            all.innerHTML = '<i class="fa-solid fa-users"></i>';
-            all.appendChild(document.createTextNode(' Tutte le persone'));
-            all.onclick = () => { familyShowAll = true; renderFamilyView(); root.scrollTop = 0; };
-            bar.append(back, all);
-            wrap.appendChild(bar);
-
-            // Elenco: ricerca, filtro ramo o "tutte le persone"
-            if (search || branch || familyShowAll) {
-                const list = rawData.filter(p => {
-                    const n = fullName(p).toLowerCase();
-                    return (!search || n.includes(search)) && (!branch || p.data.branch === branch);
-                }).sort((a, b) =>
-                    (surnameGroup(a) === UNKNOWN_SURNAME) - (surnameGroup(b) === UNKNOWN_SURNAME) ||
-                    surnameGroup(a).localeCompare(surnameGroup(b), 'it') ||
-                    (a.data['first name'] || '').localeCompare(b.data['first name'] || '', 'it'));
-                wrap.appendChild(el('div', 'fv-title', list.length + (list.length === 1 ? ' persona' : ' persone')));
-                if (!list.length) wrap.appendChild(el('div', 'fv-empty', 'Nessun risultato'));
-                let lastGroup = null, box = null;
-                list.forEach(p => {
-                    const g = surnameGroup(p);
-                    if (g !== lastGroup) {
-                        wrap.appendChild(el('div', 'fv-group', g));
-                        box = el('div', 'fv-list');
-                        wrap.appendChild(box);
-                        lastGroup = g;
-                    }
-                    box.appendChild(personCard(p, ''));
-                });
-                return;
-            }
-
-            const p = personById(familyFocusId);
-            const ids = arr => (arr || []).map(personById).filter(Boolean);
-
-            // Genitori
-            wrap.appendChild(section('Genitori', ids(p.rels.parents), true));
-
-            // Persona al centro
-            const col = personColors(p);
-            const card = el('article', 'fv-focus');
-            card.style.borderTopColor = col.border;
-            const av = el('div', 'fv-av', initials(p));
-            av.style.background = col.bg;
-            card.appendChild(av);
-            card.appendChild(el('h2', '', fullName(p)));
-            if (p.data.nato) card.appendChild(el('div', 'fv-sub', p.data.nato));
-            if (p.data.branch) {
-                const pill = el('span', 'fv-pill', 'Ramo ' + p.data.branch.toUpperCase());
-                pill.style.background = col.bg; pill.style.borderColor = col.border;
-                card.appendChild(pill);
-            }
-            if (p.data.note) card.appendChild(el('p', 'fv-note', p.data.note));
-            const edit = el('button', 'fv-btn');
-            edit.type = 'button';
-            edit.style.marginTop = '14px';
-            edit.innerHTML = '<i class="fa-solid fa-pen"></i>';
-            edit.appendChild(document.createTextNode(' Dettagli e modifica'));
-            edit.onclick = () => openSidebar(p.id);
-            card.appendChild(edit);
-            wrap.appendChild(card);
-
-            // Coniugi, fratelli, figli
-            const spouses = ids(p.rels.spouses);
-            wrap.appendChild(section(spouses.length > 1 ? 'Coniugi / Partner' : 'Coniuge / Partner', spouses, false));
-            wrap.appendChild(section('Fratelli e sorelle', siblingsOf(p), true));
-            const childSub = c => {
-                const other = (c.rels.parents || []).filter(x => x !== p.id).map(personById).filter(Boolean);
-                return other.length && spouses.length > 1 ? 'con ' + fullName(other[0]) : '';
-            };
-            wrap.appendChild(section('Figli', ids(p.rels.children), true, childSub));
-        }
-
-        function changeColorScheme(newScheme) {
-            currentColorScheme = newScheme;
-            renderGraph();
-        }
-
-        function updateLegendPills() {
-            const legendDiv = document.getElementById('branchLegendPills');
-            if (!legendDiv) return;
-            legendDiv.innerHTML = '';
-            
-            const usedBranches = [...new Set(rawData.map(p => (p.data.branch || '').toLowerCase()).filter(Boolean))];
-            usedBranches.forEach(b => {
-                const conf = branchColors[b] || { bg: '#64748b', label: b };
-                legendDiv.innerHTML += `
-                    <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full" style="background-color: ${conf.bg}; color: #000000; border: 1px solid ${conf.border || 'rgba(0,0,0,0.15)'}">
-                        ${b.toUpperCase()}
-                    </span>
-                `;
-            });
-        }
-
-        function populateBranchFilterOptions() {
-            const select = document.getElementById('branchSelect');
-            select.innerHTML = '<option value="">Tutti i rami</option>';
-            const branches = [...new Set(rawData.map(p => p.data.branch).filter(Boolean))];
-            branches.forEach(b => {
-                select.innerHTML += `<option value="${b}">${b.toUpperCase()}</option>`;
-            });
-        }
-
-        function filterGraph() {
-            const search = document.getElementById('searchInput').value.toLowerCase().trim();
-            const selectedBranch = document.getElementById('branchSelect').value;
-
-            const visibleIds = rawData.filter(p => {
-                const fullName = `${p.data['first name'] || ''} ${p.data['last name'] || ''}`.toLowerCase();
-                const matchesSearch = !search || fullName.includes(search);
-                const matchesBranch = !selectedBranch || p.data.branch === selectedBranch;
-                return matchesSearch && matchesBranch;
-            }).map(p => p.id);
-
-            rawData.forEach(p => {
-                const isHidden = !visibleIds.includes(p.id);
-                nodesDataset.update({ id: p.id, hidden: isHidden });
-            });
-            if (familyView) renderFamilyView();
-        }
-
-        function resetLayout() {
-            if (network) network.fit({ animation: { duration: 500 } });
-        }
-
-        function openSidebar(personId) {
-            currentSelectedId = personId;
-            const person = rawData.find(p => p.id === personId);
-            if (!person) return;
-
-            // Header info
-            const firstName = person.data['first name'] || '';
-            const lastName = person.data['last name'] || '';
-            document.getElementById('panelTitle').innerText = `${firstName} ${lastName}` || 'Senza Nome';
-            document.getElementById('panelSubtitle').innerText = `ID: ${person.id}`;
-
-            const genderBadge = document.getElementById('genderBadge');
-            if (person.data.gender === 'F') {
-                genderBadge.className = "w-8 h-8 rounded-full bg-pink-100 text-pink-600 flex items-center justify-center font-bold";
-                genderBadge.innerHTML = '<i class="fa-solid fa-venus"></i>';
-            } else {
-                genderBadge.className = "w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold";
-                genderBadge.innerHTML = '<i class="fa-solid fa-mars"></i>';
-            }
-
-            // Populate form fields
-            document.getElementById('field_firstName').value = person.data['first name'] || '';
-            document.getElementById('field_lastName').value = person.data['last name'] || '';
-            document.getElementById('field_gender').value = person.data.gender || 'M';
-            document.getElementById('field_branch').value = person.data.branch || '';
-            document.getElementById('field_nato').value = person.data.nato || '';
-            document.getElementById('field_note').value = person.data.note || '';
-
-            renderRelationsLists(person);
-            populateRelationDropdowns();
-
-            document.getElementById('sidebar').classList.remove('sidebar-closed');
-            document.getElementById('sidebar').classList.add('sidebar-open');
-        }
-
-        function closeSidebar() {
-            document.getElementById('sidebar').classList.remove('sidebar-open');
-            document.getElementById('sidebar').classList.add('sidebar-closed');
-            currentSelectedId = null;
-            if (familyView) renderFamilyView();   // riflette nomi e legami appena modificati
-        }
-
-        function saveCurrentPersonDetails() {
-            if (!currentSelectedId) return;
-            const person = rawData.find(p => p.id === currentSelectedId);
-            if (!person) return;
-
-            person.data['first name'] = document.getElementById('field_firstName').value;
-            person.data['last name'] = document.getElementById('field_lastName').value;
-            person.data.gender = document.getElementById('field_gender').value;
-            person.data.branch = document.getElementById('field_branch').value;
-            person.data.nato = document.getElementById('field_nato').value;
-            person.data.note = document.getElementById('field_note').value;
-
-            document.getElementById('panelTitle').innerText = `${person.data['first name']} ${person.data['last name']}`;
-            renderGraph();
-            populateBranchFilterOptions();
-            saveToLocalStorage();
-        }
-
-        function renderRelationsLists(person) {
-            ['parents', 'spouses', 'children'].forEach(relType => {
-                const listElem = document.getElementById(`list_${relType}`);
-                listElem.innerHTML = '';
-                
-                const relIds = person.rels[relType] || [];
-                if (relIds.length === 0) {
-                    listElem.innerHTML = '<li class="text-xs text-slate-400 italic">Nessun legame specificato</li>';
-                    return;
-                }
-
-                relIds.forEach(relId => {
-                    const target = rawData.find(p => p.id === relId);
-                    const name = target ? `${target.data['first name']} ${target.data['last name']}` : relId;
-                    
-                    listElem.innerHTML += `
-                        <li class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
-                            <span class="font-medium text-slate-700">${name}</span>
-                            <button onclick="removeRelation('${relType}', '${relId}')" class="text-red-500 hover:text-red-700 px-1 py-0.5" title="Rimuovi relazione">
-                                <i class="fa-solid fa-times"></i>
-                            </button>
-                        </li>
-                    `;
-                });
-            });
-        }
-
-        function populateRelationDropdowns() {
-            const available = rawData.filter(p => p.id !== currentSelectedId);
-            ['parents', 'spouses', 'children'].forEach(relType => {
-                const selectId = relType === 'parents' ? 'select_add_parent' : relType === 'spouses' ? 'select_add_spouse' : 'select_add_child';
-                const selectElem = document.getElementById(selectId);
-                selectElem.innerHTML = '<option value="">-- Seleziona Persona --</option>';
-                available.forEach(p => {
-                    selectElem.innerHTML += `<option value="${p.id}">${p.data['first name']} ${p.data['last name']}</option>`;
-                });
-            });
-        }
-
-        function addRelation(type) {
-            if (!currentSelectedId) return;
-            const selectId = type === 'parents' ? 'select_add_parent' : type === 'spouses' ? 'select_add_spouse' : 'select_add_child';
-            const targetId = document.getElementById(selectId).value;
-            if (!targetId) return;
-
-            const person = rawData.find(p => p.id === currentSelectedId);
-            const target = rawData.find(p => p.id === targetId);
-
-            if (!person.rels[type].includes(targetId)) person.rels[type].push(targetId);
-
-            // Reciprocal auto updates
-            if (type === 'parents' && !target.rels.children.includes(currentSelectedId)) target.rels.children.push(currentSelectedId);
-            if (type === 'children' && !target.rels.parents.includes(currentSelectedId)) target.rels.parents.push(currentSelectedId);
-            if (type === 'spouses' && !target.rels.spouses.includes(currentSelectedId)) target.rels.spouses.push(currentSelectedId);
-
-            renderGraph();
-            openSidebar(currentSelectedId);
-            saveToLocalStorage();
-            showToast("Relazione aggiunta con successo");
-        }
-
-        function removeRelation(type, targetId) {
-            if (!currentSelectedId) return;
-            const person = rawData.find(p => p.id === currentSelectedId);
-            const target = rawData.find(p => p.id === targetId);
-
-            person.rels[type] = person.rels[type].filter(id => id !== targetId);
-
-            // Reciprocal auto removal
-            if (type === 'parents' && target) target.rels.children = target.rels.children.filter(id => id !== currentSelectedId);
-            if (type === 'children' && target) target.rels.parents = target.rels.parents.filter(id => id !== currentSelectedId);
-            if (type === 'spouses' && target) target.rels.spouses = target.rels.spouses.filter(id => id !== currentSelectedId);
-
-            renderGraph();
-            openSidebar(currentSelectedId);
-            saveToLocalStorage();
-            showToast("Relazione rimossa");
-        }
-
-        function createNewPerson() {
-            const newId = 'antenato_' + Math.random().toString(36).substr(2, 6);
-            const newPerson = {
-                id: newId,
-                data: {
-                    gender: "M",
-                    "first name": "Nuovo",
-                    "last name": "Antenato",
-                    nato: "",
-                    note: "",
-                    branch: "ceni"
-                },
-                rels: { parents: [], spouses: [], children: [] }
-            };
-
-            rawData.push(newPerson);
-            renderGraph();
-            openSidebar(newId);
-            saveToLocalStorage();
-            showToast("Nuovo antenato creato");
-        }
-
-        function deleteCurrentPerson() {
-            if (!currentSelectedId) return;
-            
-            // Clean relations across all nodes
-            rawData.forEach(p => {
-                ['parents', 'spouses', 'children'].forEach(type => {
-                    p.rels[type] = p.rels[type].filter(id => id !== currentSelectedId);
-                });
-            });
-
-            rawData = rawData.filter(p => p.id !== currentSelectedId);
-            closeSidebar();
-            renderGraph();
-            saveToLocalStorage();
-            showToast("Persona eliminata dall'albero");
-        }
-
-        async function openFileWithPicker() {
-            // Utilizzo la File System Access API di Chrome/Edge se disponibile
-            if ('showOpenFilePicker' in window) {
-                try {
-                    const [handle] = await window.showOpenFilePicker({
-                        types: [{ description: 'File JSON', accept: { 'application/json': ['.json'] } }]
-                    });
-                    fileHandle = handle;
-                    try { await idbHandle('put', handle); } catch (e) {}
-                    const file = await handle.getFile();
-                    const text = await file.text();
-                    const importedJson = JSON.parse(text);
-                    loadInitialTreeData(importedJson);
-                    saveToLocalStorage();
-                    showToast(`Collegato a: ${file.name} — d'ora in poi "Salva JSON" scrive qui`);
-                    return;
-                } catch (err) {
-                    if (err.name === 'AbortError') return;
-                }
-            }
-            // Fallback al selettore file standard
-            document.getElementById('fileInput').click();
-        }
-
-        function handleFileImport(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const importedJson = JSON.parse(e.target.result);
-                    loadInitialTreeData(importedJson);
-                    saveToLocalStorage();
-                    showToast("JSON caricato con successo!");
-                } catch (err) {
-                    showToast("Errore durante la lettura del file JSON!", true);
-                }
-            };
-            reader.readAsText(file);
-        }
-
-        async function saveDirectToFile() {
-            saveToLocalStorage();
-
-            // 1. Se il file è collegato: scrivo direttamente, senza chiedere la cartella
-            if (fileHandle) {
-                try {
-                    if (await verifyPermission(fileHandle)) {
-                        const writable = await fileHandle.createWritable();
-                        await writable.write(JSON.stringify(rawData, null, 2));
-                        await writable.close();
-                        showToast("Salvato in albero-genealogico-ceni.json");
-                        return;
-                    }
-                } catch (err) {
-                    console.error("Errore scrittura diretta:", err);
-                }
-            }
-
-            // 2. Nessun file collegato: salvo automaticamente nella cartella Download (nessuna finestra)
-            exportJSON();
-            showToast("Salvato in Download. Premi 'Apri File' una volta per salvare sempre nello stesso file.");
-        }
-
-        function exportJSON() {
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(rawData, null, 2));
-            const downloadAnchor = document.createElement('a');
-            downloadAnchor.setAttribute("href", dataStr);
-            downloadAnchor.setAttribute("download", "albero-genealogico-ceni.json");
-            document.body.appendChild(downloadAnchor);
-            downloadAnchor.click();
-            downloadAnchor.remove();
-            showToast("File JSON scaricato");
-        }
-
-        function showToast(msg, isError = false) {
-            const toast = document.getElementById('toast');
-            const toastMsg = document.getElementById('toastMessage');
-            const toastIcon = document.getElementById('toastIcon');
-
-            toastMsg.innerText = msg;
-            toastIcon.className = isError ? "fa-solid fa-triangle-exclamation text-red-400" : "fa-solid fa-circle-check text-emerald-400";
-
-            toast.classList.remove('translate-y-[-100px]', 'opacity-0');
-            toast.classList.add('translate-y-0', 'opacity-100');
-
-            setTimeout(() => {
-                toast.classList.remove('translate-y-0', 'opacity-100');
-                toast.classList.add('translate-y-[-100px]', 'opacity-0');
-            }, 3000);
-        }
-    </script>
+    <div class="due">
+      <div class="campo"><label for="fNome">Nome</label><input id="fNome" autocomplete="off"></div>
+      <div class="campo"><label for="fCognome">Cognome</label><input id="fCognome" autocomplete="off"></div>
+    </div>
+    <div class="sesso" role="radiogroup" aria-label="Sesso">
+      <label><input type="radio" name="fSesso" value="M"><span>Uomo</span></label>
+      <label><input type="radio" name="fSesso" value="F"><span>Donna</span></label>
+    </div>
+    <div class="due">
+      <div class="campo"><label for="fNascita">Nascita (anno o data)</label><input id="fNascita" placeholder="es. 1936 o 27/11/1974" autocomplete="off"></div>
+      <div class="campo"><label for="fLuogo">Luogo di nascita</label><input id="fLuogo" autocomplete="off"></div>
+    </div>
+    <div class="due">
+      <div class="campo"><label for="fMorte">Morte (anno o data)</label><input id="fMorte" placeholder="vuoto se in vita" autocomplete="off"></div>
+      <div class="campo"><label for="fLuogoMorte">Luogo di morte</label><input id="fLuogoMorte" autocomplete="off"></div>
+    </div>
+    <label class="spunta"><input type="checkbox" id="fCirca"> La data di nascita è approssimativa («circa»)</label>
+    <div class="due">
+      <div class="campo"><label for="fRamo">Ramo</label><select id="fRamo"></select></div>
+      <div class="campo" id="fAltroBox" hidden><label for="fAltro">Altro genitore</label><select id="fAltro"></select></div>
+    </div>
+    <div class="campo"><label for="fNote">Note</label><textarea id="fNote" rows="2"></textarea></div>
+    <div>
+      <div class="et" style="margin-bottom:6px">Foto</div>
+      <div class="fotoRiga">
+        <div class="foto" id="fFotoPrev" aria-hidden="true"></div>
+        <button type="button" class="bt" id="fFotoScegli">Scegli una foto</button>
+        <button type="button" class="bt" id="fFotoTogli" hidden>Togli</button>
+        <input type="file" id="fFotoFile" accept="image/*" hidden>
+      </div>
+    </div>
+    <div id="fLegamiBox" hidden>
+      <div class="et" style="margin-bottom:6px">Legami (la × toglie solo il legame, non la persona)</div>
+      <div class="lista" id="fLegami"></div>
+    </div>
+    <div class="avviso" id="fAvviso" hidden></div>
+    <div class="piede">
+      <button type="button" class="bt rosso" id="fElimina" hidden>Elimina…</button>
+      <span class="sp"></span>
+      <button type="button" class="quad" id="fAnnulla">Annulla</button>
+      <button type="submit" class="quad pieno" id="fSalva">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Versioni precedenti -->
+<dialog id="dlgVersioni" aria-labelledby="vTitolo">
+  <div class="fin">
+    <h2 id="vTitolo">Versioni precedenti</h2>
+    <div class="sotto" id="vSotto"></div>
+    <div class="lista" id="vLista"></div>
+    <div class="piede"><span class="sp"></span><button type="button" class="quad" id="vChiudi">Chiudi</button></div>
+  </div>
+</dialog>
+
+<!-- Accesso -->
+<dialog id="dlgAccesso" aria-labelledby="aTitolo">
+  <form class="fin" id="aForm" method="dialog">
+    <h2 id="aTitolo">Accedi</h2>
+    <div class="sotto">L'albero è privato: lo vede solo chi ha un account autorizzato dalla famiglia.</div>
+    <div class="campo"><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="username"></div>
+    <div class="campo"><label for="aPass">Password</label><input id="aPass" type="password" autocomplete="current-password"></div>
+    <div class="avviso" id="aErrore" hidden></div>
+    <div class="piede"><span class="sp"></span><button type="submit" class="quad pieno">Accedi</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" hidden><span id="toastTesto"></span><button id="toastAzione" hidden></button></div>
+
+<script>
+'use strict';
+// ============================================================================
+// ALBERO GENEALOGICO — vista unica, centrata sulla persona
+// I dati NON stanno nel codice (il repository è pubblico): arrivano da Firestore
+// dopo l'accesso. Con "?demo" in fondo all'indirizzo si prova con una famiglia
+// inventata, senza accesso e senza salvare niente.
+// ============================================================================
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBXM0o09kuJfqt5ekSqazZoTzDFKCR2WxM",
+  authDomain: "albero-ceni.firebaseapp.com",
+  projectId: "albero-ceni",
+  storageBucket: "albero-ceni.firebasestorage.app",
+  messagingSenderId: "1075803947573",
+  appId: "1:1075803947573:web:2deac571fb99e497c0a77c"
+};
+const PERCORSO = { collezione: 'alberi', doc: 'ceni' };
+const PROPRIETARIO = 'menems@gmail.com';   // l'unico che può modificare (vedi firestore.rules)
+const VERSIONI_TENUTE = 20;
+const DEMO = new URLSearchParams(location.search).has('demo');
+
+const $ = (id) => document.getElementById(id);
+const crea = (tag, classe, testo) => { const e = document.createElement(tag); if (classe) e.className = classe; if (testo != null) e.textContent = testo; return e; };
+const unici = (l) => [...new Set(l)];
+const limita = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// ----------------------------------------------------------------------------
+// Dati
+// ----------------------------------------------------------------------------
+let persone = [];
+let indice = new Map();
+let fuoco = null;            // id della persona al centro
+let storia = [];             // persone viste prima (per il tasto indietro)
+let vista = 'vicini';        // 'vicini' oppure 'tutto'
+let ramoFiltro = '';
+let puoScrivere = false;
+
+const P = (id) => indice.get(id) || null;
+const genitori = (p) => p.rels.parents.map(P).filter(Boolean);
+const figli = (p) => p.rels.children.map(P).filter(Boolean).sort(perNascita);
+const coniugi = (p) => p.rels.spouses.map(P).filter(Boolean);
+const fratelli = (p) => persone.filter((q) => q.id !== p.id && q.rels.parents.some((g) => p.rels.parents.includes(g))).sort(perNascita);
+const nome = (p) => (p.data['first name'] || '').trim();
+const cognome = (p) => (p.data['last name'] || '').trim();
+const nomeCompleto = (p) => (nome(p) + ' ' + cognome(p)).trim() || 'Senza nome';
+const donna = (p) => p.data.gender === 'F';
+const ramoDi = (p) => (p.data.branch || '').trim().toLowerCase();
+const annoIn = (t) => { const m = /\b(\d{4})\b/.exec(t || ''); return m ? +m[1] : null; };
+function perNascita(a, b) { return (annoIn(a.data.nascita) || 9999) - (annoIn(b.data.nascita) || 9999); }
+function iniziali(p) { return ((nome(p)[0] || '') + (cognome(p).replace(/[^A-Za-zÀ-ÿ]/g, '')[0] || '')).toUpperCase() || '?'; }
+function anni(p) {
+  const n = p.data.nascita || '', m = p.data.morte || '';
+  let a = annoIn(n), b = annoIn(m);
+  if (!b) { const tutti = n.match(/\b\d{4}\b/g); if (tutti && tutti.length > 1) b = +tutti[1]; }   // vecchio formato "1908 - 1979"
+  if (!a && !b) return n || '';
+  return (p.data.circa && a ? 'c. ' : '') + (a || '?') + (b ? '–' + b : '');
+}
+function maiuscola(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
+
+// Rende coerenti i dati letti: campi mancanti, legami reciproci, rami in minuscolo
+function normalizza(json) {
+  const l = (Array.isArray(json) ? json : []).filter((x) => x && x.id).map((x) => {
+    x.data = x.data || {}; x.rels = x.rels || {};
+    ['parents', 'spouses', 'children'].forEach((k) => { if (!Array.isArray(x.rels[k])) x.rels[k] = []; });
+    return x;
+  });
+  const m = new Map(l.map((x) => [x.id, x]));
+  l.forEach((x) => ['parents', 'spouses', 'children'].forEach((k) => { x.rels[k] = unici(x.rels[k]).filter((i) => m.has(i) && i !== x.id); }));
+  l.forEach((x) => {
+    x.rels.parents.forEach((g) => { const G = m.get(g); if (!G.rels.children.includes(x.id)) G.rels.children.push(x.id); });
+    x.rels.children.forEach((c) => { const C = m.get(c); if (!C.rels.parents.includes(x.id)) C.rels.parents.push(x.id); });
+    x.rels.spouses.forEach((s) => { const S = m.get(s); if (!S.rels.spouses.includes(x.id)) S.rels.spouses.push(x.id); });
+    const d = x.data;
+    if (typeof d.branch === 'string') d.branch = d.branch.trim().toLowerCase();
+    if (d.nascita === undefined) d.nascita = (d.nato || '').replace(/^\s*n\.?\s*/i, '').trim();   // dal vecchio campo unico
+  });
+  return l;
+}
+function carica(json) {
+  persone = normalizza(json);
+  indice = new Map(persone.map((p) => [p.id, p]));
+  if (!P(fuoco)) { fuoco = fuocoIniziale(); storia = []; }
+  ridisegna(true);
+}
+function fuocoIniziale() {
+  let salvato = null; try { salvato = localStorage.getItem('albero_fuoco'); } catch (e) {}
+  if (P(salvato)) return salvato;
+  const rif = persone.find((p) => /persona di riferimento/i.test(p.data.note || ''));
+  if (rif) return rif.id;
+  let migliore = null, max = -1;
+  persone.forEach((p) => { const n = p.rels.parents.length + p.rels.spouses.length + p.rels.children.length; if (n > max) { max = n; migliore = p.id; } });
+  return migliore;
+}
+
+// Colori dei rami: quelli storici restano uguali, i nuovi prendono il primo colore libero
+const COLORI_NOTI = { ceni: ['#7c9070', '#e8efe3'], vanoli: ['#c17a5b', '#f4e7de'], marcheselli: ['#6b7f99', '#e6edf3'], chiaravalli: ['#b89150', '#f4ecd9'], piccinelli: ['#9d6b84', '#f0e5ec'], zocchi: ['#5f8a86', '#e2edeb'] };
+const COLORI_ALTRI = [['#7c9070', '#e8efe3'], ['#c17a5b', '#f4e7de'], ['#6b7f99', '#e6edf3'], ['#b89150', '#f4ecd9'], ['#9d6b84', '#f0e5ec'], ['#5f8a86', '#e2edeb'], ['#8a7a5c', '#efeadf'], ['#7d6fa3', '#eae7f3']];
+function rami() { return unici(persone.map(ramoDi).filter(Boolean)).sort((a, b) => a.localeCompare(b, 'it')); }
+function colore(r) {
+  if (!r) return ['#8a8f88', '#eeece6'];
+  if (COLORI_NOTI[r]) return COLORI_NOTI[r];
+  const altri = rami().filter((x) => !COLORI_NOTI[x]);
+  return COLORI_ALTRI[Math.max(0, altri.indexOf(r)) % COLORI_ALTRI.length];
+}
+
+// Chi è ognuno rispetto alla persona al centro, e chi sta sulla linea diretta
+function parentela(F) {
+  const r = {};
+  const metti = (l, m, f) => l.forEach((x) => { if (x && x.id !== F.id && !r[x.id]) r[x.id] = donna(x) ? f : m; });
+  const su = [[F]], giu = [[F]];
+  for (let i = 0; i < 12; i++) { const n = unici(su[i].flatMap(genitori)); if (!n.length) break; su.push(n); }
+  for (let i = 0; i < 12; i++) { const n = unici(giu[i].flatMap(figli)); if (!n.length) break; giu.push(n); }
+  const NS = [['Padre', 'Madre'], ['Nonno', 'Nonna'], ['Bisnonno', 'Bisnonna'], ['Trisnonno', 'Trisnonna']];
+  const NG = [['Figlio', 'Figlia'], ['Nipote', 'Nipote'], ['Pronipote', 'Pronipote']];
+  su.slice(1).forEach((l, i) => { const n = NS[i] || ['Avo', 'Ava']; metti(l, n[0], n[1]); });
+  giu.slice(1).forEach((l, i) => { const n = NG[i] || ['Discendente', 'Discendente']; metti(l, n[0], n[1]); });
+  const C = coniugi(F), S = fratelli(F);
+  metti(C, 'Marito', 'Moglie'); metti(S, 'Fratello', 'Sorella');
+  const Z = unici((su[1] || []).flatMap(fratelli)), PZ = unici((su[2] || []).flatMap(fratelli));
+  metti(Z, 'Zio', 'Zia'); metti(PZ, 'Prozio', 'Prozia');
+  metti(unici(Z.flatMap(figli)), 'Cugino', 'Cugina');
+  metti(unici(S.flatMap(figli)), 'Nipote', 'Nipote');
+  metti(S.flatMap(coniugi), 'Cognato', 'Cognata'); metti(Z.flatMap(coniugi), 'Zio', 'Zia');
+  C.forEach((c) => { metti(genitori(c), 'Suocero', 'Suocera'); metti(fratelli(c), 'Cognato', 'Cognata'); });
+  metti((giu[1] || []).flatMap(coniugi), 'Genero', 'Nuora');
+  const linea = new Set(su.flat().concat(giu.flat()).map((x) => x.id));
+  return { r, linea };
+}
+function antenati(p) { const s = new Set(); (function sali(x) { genitori(x).forEach((g) => { if (!s.has(g.id)) { s.add(g.id); sali(g); } }); })(p); return s; }
+function discendenti(p) { const s = new Set(); (function scendi(x) { figli(x).forEach((c) => { if (!s.has(c.id)) { s.add(c.id); scendi(c); } }); })(p); return s; }
+
+// ----------------------------------------------------------------------------
+// Disposizione "famiglia vicina": nonni, genitori, fratelli + persona + coniuge, figli
+// ----------------------------------------------------------------------------
+function disponiVicini(F) {
+  const nodi = [], vuoti = [], linee = [];
+  const H = (x1, x2, y, c) => linee.push({ d: `M${x1},${y}H${x2}`, c });
+  const V = (x, y1, y2, c) => linee.push({ d: `M${x},${y1}V${y2}`, c });
+  const chip = (p, x, y, w, h, tipo) => nodi.push({ p, x, y, w, h, tipo });
+  const vuoto = (x, y, w, h, t, aria, rel, di) => { if (puoScrivere) vuoti.push({ x, y, w, h, t, aria, rel, di }); };
+  const frat = fratelli(F), con = coniugi(F)[0] || null;
+  const wS = 104, g = 8, wF = 164, hF = 96, gl = 18, wC = 124, hC = 58, wP = 152, wM = 73, wK = 104, wA = 46;
+  const yN = 24, yG = 112, yF = 220, yR = yF + (hF - hC) / 2, yK = 372;
+  const tot = frat.length * (wS + g) + wF + gl + wC;
+  const kids = figli(F), totK = kids.length * (wK + g) + (puoScrivere ? wA : -g);
+  const largo = Math.max(tot, 2 * wP + 16, totK) + 28;
+  const x0 = Math.round((largo - tot) / 2);
+  const fx = x0 + frat.length * (wS + g), cxF = fx + wF / 2, cx = fx + wF + gl, mid = fx + wF + gl / 2;
+  const centri = [cxF];
+  frat.forEach((p, i) => { const x = x0 + i * (wS + g); centri.push(x + wS / 2); chip(p, x, yR, wS, hC, 'corto'); });
+  chip(F, fx, yF, wF, hF, 'grande');
+  if (con) { chip(con, cx, yR, wC, hC, 'medio'); H(fx + wF, cx, yF + hF / 2, 'coppia'); }
+  else vuoto(cx, yR, wC, hC, '+ Coniuge', 'Aggiungi il coniuge di ' + nome(F), 'coniuge', F.id);
+
+  // Genitori sopra, uniti come coppia; da loro scende la linea verso i figli
+  const gen = genitori(F), pa = gen.find((x) => !donna(x)) || null, ma = gen.find((x) => x !== pa) || null;
+  if (gen.length || puoScrivere) {
+    const min = Math.min(...centri), max = Math.max(...centri);
+    const pc = Math.round(limita((min + max) / 2, 14 + wP + 8, largo - 14 - wP - 8));
+    const xPa = pc - 8 - wP, xMa = pc + 8, yL = yG + hC / 2, yB = yF - 20;
+    if (pa) chip(pa, xPa, yG, wP, hC, 'medio'); else vuoto(xPa, yG, wP, hC, '+ Padre', 'Aggiungi il padre di ' + nome(F), 'padre', F.id);
+    if (ma) chip(ma, xMa, yG, wP, hC, 'medio'); else vuoto(xMa, yG, wP, hC, '+ Madre', 'Aggiungi la madre di ' + nome(F), 'madre', F.id);
+    if (gen.length) {
+      H(xPa + wP, xMa, yL, pa && ma ? 'coppia' : 'tratt');
+      V(pc, yL, yB); H(Math.min(pc, min), Math.max(pc, max), yB);
+      centri.forEach((c) => V(c, yB, c === cxF ? yF : yR));
+    }
+    // Nonni sopra ciascun genitore
+    [[pa, xPa], [ma, xMa]].forEach(([q, xq]) => {
+      if (!q) return;
+      const c = xq + wP / 2, gg = genitori(q), no = gg.find((x) => !donna(x)) || null, na = gg.find((x) => x !== no) || null;
+      if (!gg.length && !puoScrivere) return;
+      if (no) chip(no, c - 3 - wM, yN, wM, 46, 'mini'); else vuoto(c - 3 - wM, yN, wM, 46, '+', 'Aggiungi il padre di ' + nome(q), 'padre', q.id);
+      if (na) chip(na, c + 3, yN, wM, 46, 'mini'); else vuoto(c + 3, yN, wM, 46, '+', 'Aggiungi la madre di ' + nome(q), 'madre', q.id);
+      if (gg.length) { if (no && na) H(c - 3, c + 3, yN + 23, 'coppia'); V(c, yN + (no && na ? 23 : 46), yG); }
+    });
+  }
+
+  // Figli sotto la coppia
+  const dx = con ? mid : cxF;
+  const kx0 = Math.round(limita(dx - totK / 2, 14, Math.max(14, largo - 14 - totK)));
+  const cK = [];
+  kids.forEach((p, i) => { const x = kx0 + i * (wK + g); cK.push(x + wK / 2); chip(p, x, yK, wK, hC, 'corto'); });
+  vuoto(kx0 + kids.length * (wK + g), yK, wA, hC, '+', 'Aggiungi un figlio o una figlia di ' + nome(F), 'figlio', F.id);
+  if (kids.length) {
+    const yB = yK - 22;
+    V(dx, con ? yF + hF / 2 : yF + hF, yB); H(Math.min(dx, ...cK), Math.max(dx, ...cK), yB);
+    cK.forEach((c) => V(c, yB, yK));
+  }
+  return { nodi, vuoti, linee, w: largo, h: yK + hC + 20 };
+}
+
+// ----------------------------------------------------------------------------
+// Disposizione "tutto l'albero": una riga per generazione, le coppie affiancate,
+// i figli sotto i genitori; le famiglie dei coniugi vengono messe accanto.
+// ----------------------------------------------------------------------------
+function livelli() {
+  const liv = {}; persone.forEach((p) => { liv[p.id] = 0; });
+  for (let giro = 0; giro < 300; giro++) {
+    let camb = false;
+    persone.forEach((p) => {
+      genitori(p).forEach((q) => { if (liv[p.id] < liv[q.id] + 1) { liv[p.id] = liv[q.id] + 1; camb = true; } });
+      coniugi(p).forEach((s) => { if (liv[s.id] < liv[p.id]) { liv[s.id] = liv[p.id]; camb = true; } });
+      fratelli(p).forEach((s) => { if (liv[s.id] < liv[p.id]) { liv[s.id] = liv[p.id]; camb = true; } });
+    });
+    persone.forEach((p) => {            // ogni genitore scende fino a una riga sopra il primo dei figli
+      if (!p.rels.children.length) return;
+      const t = Math.min(...figli(p).map((c) => liv[c.id])) - 1;
+      if (liv[p.id] < t) { liv[p.id] = t; camb = true; }
+    });
+    if (!camb) break;
+  }
+  return liv;
+}
+function disponiTutto() {
+  const LW = 158, LH = 58, GC = 18, GS = 24, RIGA = 150, M = 30;
+  const liv = livelli(), messo = new Set(), pos = {}, attesa = [];
+  const sposaFuori = (c) => coniugi(c).some((s) => !messo.has(s.id) && s.rels.parents.length);
+
+  function sottoalbero(p) {
+    messo.add(p.id); gruppo.push(p.id);
+    const membri = [p];
+    coniugi(p).forEach((s) => { if (!messo.has(s.id)) { messo.add(s.id); gruppo.push(s.id); membri.push(s); } });
+    membri.slice(1).forEach((s) => { if (genitori(s).some((q) => !messo.has(q.id))) attesa.push(s); });
+    let kids = [];
+    membri.forEach((m) => figli(m).forEach((c) => { if (!messo.has(c.id) && !kids.includes(c)) kids.push(c); }));
+    kids = kids.filter((c) => !sposaFuori(c)).concat(kids.filter(sposaFuori));   // chi sposa in un'altra famiglia va sul bordo
+    const sub = [];
+    kids.forEach((c) => { if (!messo.has(c.id)) sub.push(sottoalbero(c)); });
+    const wB = membri.length * LW + (membri.length - 1) * GC;
+    const wK = sub.reduce((a, s) => a + s.larg, 0) + Math.max(0, sub.length - 1) * GS;
+    const larg = Math.max(wB, wK);
+    return { larg, metti(x0) {
+      let x = x0 + (larg - wK) / 2;
+      sub.forEach((s) => { s.metti(x); x += s.larg + GS; });
+      let xb = x0 + (larg - wB) / 2;
+      membri.forEach((m) => { pos[m.id] = { x: Math.round(xb), y: M + liv[m.id] * RIGA }; xb += LW + GC; });
+    } };
+  }
+  // Ogni famiglia viene accostata a sinistra finché, riga per riga, non tocca quelle già messe:
+  // così i genitori di un coniuge finiscono sopra di lui e non in fondo a destra.
+  const destra = {}, STACCO = GS + 16;
+  let gruppo = [];
+  function piazza(r) {
+    if (messo.has(r.id)) return;
+    gruppo = [];
+    sottoalbero(r).metti(0);
+    let sposta = -Infinity;
+    gruppo.forEach((id) => { const riga = liv[id]; sposta = Math.max(sposta, (destra[riga] === undefined ? M : destra[riga] + STACCO) - pos[id].x); });
+    gruppo.forEach((id) => { pos[id].x = Math.round(pos[id].x + sposta); destra[liv[id]] = Math.max(destra[liv[id]] || 0, pos[id].x + LW); });
+  }
+  function avvia(r) {
+    if (messo.has(r.id)) return;
+    piazza(r);
+    while (attesa.length) {            // poi le famiglie d'origine dei coniugi, dalla generazione più anziana
+      attesa.sort((a, b) => liv[b.id] - liv[a.id]);
+      const c = attesa.pop();
+      radici(c).forEach(piazza);
+    }
+  }
+  function radici(p) { const out = []; (function sali(x) { const q = genitori(x); if (!q.length) { if (x !== p) out.push(x); } else q.forEach(sali); })(p); return unici(out); }
+
+  const F = P(fuoco);
+  const R = persone.find((p) => /persona di riferimento/i.test(p.data.note || '')) || persone[0];
+  const avviabile = (p) => !p.rels.parents.length && !coniugi(p).some((s) => s.rels.parents.length);
+  if (R) { const rr = radici(R); (rr.length ? [rr[0]] : []).forEach(avvia); }
+  persone.filter(avviabile).sort((a, b) => liv[a.id] - liv[b.id] || perNascita(a, b)).forEach(avvia);
+  persone.filter((p) => !p.rels.parents.length).forEach(avvia);
+  persone.forEach(avvia);
+
+  // Linee
+  const linee = [];
+  const { linea } = F ? parentela(F) : { linea: new Set() };
+  const accanto = (a, b) => pos[a.id].y === pos[b.id].y && Math.abs(pos[a.id].x - pos[b.id].x) === LW + GC;
+  const fatte = new Set(), forti = new Set();
+  const fam = {};
+  persone.forEach((c) => { if (c.rels.parents.length) { const k = c.rels.parents.slice().sort().join('&'); (fam[k] = fam[k] || { gen: genitori(c), figli: [] }).figli.push(c); } });
+  Object.values(fam).sort((a, b) => pos[a.gen[0].id].x - pos[b.gen[0].id].x).forEach((u, n) => {
+    const [a, b] = u.gen;
+    const yB = Math.min(...u.figli.map((c) => pos[c.id].y)) - 20 - (n % 3) * 9;
+    let partenze;
+    if (a && b && accanto(a, b)) partenze = [{ x: (pos[a.id].x + pos[b.id].x + LW) / 2, y: pos[a.id].y + LH / 2 }];
+    else partenze = u.gen.map((q) => ({ x: pos[q.id].x + LW / 2, y: pos[q.id].y + LH }));
+    u.figli.forEach((c) => {
+      const forte = linea.has(c.id) && u.gen.some((q) => linea.has(q.id));
+      const cx = pos[c.id].x + LW / 2;
+      partenze.forEach((s) => linee.push({ d: `M${s.x},${s.y}V${yB}H${cx}V${pos[c.id].y}`, c: 'figli', forte }));
+      if (forte && a && b) forti.add([a.id, b.id].sort().join('&'));
+    });
+  });
+  persone.forEach((p) => coniugi(p).forEach((s) => {
+    const k = [p.id, s.id].sort().join('&'); if (fatte.has(k)) return; fatte.add(k);
+    const sx = pos[p.id].x <= pos[s.id].x ? p : s, ds = sx === p ? s : p;
+    const forte = forti.has(k) || p.id === fuoco || s.id === fuoco;
+    if (accanto(p, s)) linee.push({ d: `M${pos[sx.id].x + LW},${pos[sx.id].y + LH / 2}H${pos[ds.id].x}`, c: 'coppia', forte });
+    else { const y = Math.max(pos[sx.id].y, pos[ds.id].y) + LH + 12; linee.push({ d: `M${pos[sx.id].x + LW / 2},${pos[sx.id].y + LH}V${y}H${pos[ds.id].x + LW / 2}V${pos[ds.id].y + LH}`, c: 'coppia tratt', forte }); }
+  }));
+  linee.sort((u, v) => (u.forte ? 1 : 0) - (v.forte ? 1 : 0));   // le linee forti sopra le altre
+
+  const nodi = persone.map((p) => ({ p, x: pos[p.id].x, y: pos[p.id].y, w: LW, h: LH, tipo: 'pieno' }));
+  const w = Math.max(...nodi.map((n) => n.x + n.w), 0) + M, h = Math.max(...nodi.map((n) => n.y + n.h), 0) + M + 10;
+  return { nodi, vuoti: [], linee, w, h };
+}
+
+// ----------------------------------------------------------------------------
+// Disegno
+// ----------------------------------------------------------------------------
+const scena = $('scena'), tela = $('tela');
+const VISTA = { k: 1, x: 0, y: 0 };
+let dim = { w: 1, h: 1 };
+let posNodi = {};
+
+function avatar(p, classe) {
+  const a = crea('span', classe || 'av');
+  if (p.data.foto) { const i = new Image(); i.src = p.data.foto; i.alt = ''; a.appendChild(i); } else a.textContent = iniziali(p);
+  a.setAttribute('aria-hidden', 'true');
+  return a;
+}
+function ridisegna(riadatta) {
+  const F = P(fuoco);
+  $('vuoto').hidden = persone.length > 0;
+  $('comandi').hidden = !persone.length;
+  $('scheda').hidden = !F;
+  $('rami').hidden = vista !== 'tutto' || !persone.length;
+  $('vVicini').setAttribute('aria-pressed', vista === 'vicini');
+  $('vTutto').setAttribute('aria-pressed', vista === 'tutto');
+  const nodi = $('nodi'), svg = $('linee');
+  nodi.textContent = ''; svg.textContent = '';
+  if (!F) { disegnaVuoto(); return; }
+  try { localStorage.setItem('albero_fuoco', fuoco); } catch (e) {}
+
+  const d = vista === 'tutto' ? disponiTutto() : disponiVicini(F);
+  const par = parentela(F);
+  dim = { w: d.w, h: d.h }; posNodi = {};
+  tela.style.width = d.w + 'px'; tela.style.height = d.h + 'px';
+  svg.setAttribute('width', d.w); svg.setAttribute('height', d.h);
+  const spegni = vista === 'tutto';
+
+  d.linee.forEach((l) => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', l.d);
+    path.setAttribute('class', 'l ' + (l.c || '') + (spegni ? (l.forte && !ramoFiltro ? ' forte' : ' spenta') : ''));
+    svg.appendChild(path);
+  });
+  d.nodi.forEach((n) => {
+    const p = n.p, io = p.id === fuoco, [b, s] = colore(ramoDi(p));
+    posNodi[p.id] = n;
+    const bt = crea('button', 'p');
+    bt.type = 'button';
+    bt.style.cssText = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;--b:${b};--s:${s}`;
+    const ruolo = par.r[p.id] || '';
+    let acceso = true;
+    if (spegni) acceso = ramoFiltro ? ramoDi(p) === ramoFiltro : (io || !!ruolo);
+    if (io) bt.classList.add('fuoco');
+    if (n.tipo === 'mini' || n.tipo === 'pieno') bt.classList.add(n.tipo);
+    if (spegni && !ramoFiltro && par.linea.has(p.id)) bt.classList.add('linea');
+    if (!acceso) bt.classList.add('spento');
+    const tx = crea('span', 'tx');
+    if (n.tipo === 'grande') {
+      bt.classList.add('grande');
+      const riga = crea('span', 'riga'); riga.appendChild(avatar(p)); riga.appendChild(crea('b', '', nomeCompleto(p)));
+      bt.appendChild(riga); bt.appendChild(crea('i', '', anni(p) || 'anno non indicato'));
+    } else {
+      if (n.tipo === 'medio' || n.tipo === 'pieno') bt.appendChild(avatar(p));
+      tx.appendChild(crea('b', '', n.tipo === 'pieno' ? nomeCompleto(p) : (nome(p) || cognome(p) || '?')));
+      const a = anni(p);
+      tx.appendChild(crea('i', '', n.tipo === 'medio' ? [cognome(p), a].filter(Boolean).join(' · ') : a));
+      bt.appendChild(tx);
+    }
+    if (ruolo && !(spegni && ramoFiltro)) bt.appendChild(crea('span', 'ruolo', ruolo));
+    bt.setAttribute('aria-label', nomeCompleto(p) + (ruolo ? ', ' + ruolo.toLowerCase() + ' di ' + nome(F) : io ? ', persona al centro' : ''));
+    bt.onclick = () => (io && puoScrivere ? apriModifica(p.id) : vai(p.id));
+    nodi.appendChild(bt);
+  });
+  d.vuoti.forEach((v) => {
+    const bt = crea('button', 'v', v.t);
+    bt.type = 'button'; bt.setAttribute('aria-label', v.aria);
+    bt.style.cssText = `left:${v.x}px;top:${v.y}px;width:${v.w}px;height:${v.h}px`;
+    bt.onclick = () => apriNuovo(v.rel, v.di);
+    nodi.appendChild(bt);
+  });
+  disegnaRami();
+  disegnaScheda(F);
+  if (riadatta) adatta();
+}
+function disegnaVuoto() {
+  const v = $('vuoto'); v.textContent = '';
+  if (!persone.length) {
+    v.appendChild(crea('div', '', puoScrivere ? 'L\'albero è vuoto.' : 'Accedi per vedere l\'albero.'));
+    if (puoScrivere) { const b = crea('button', 'bt pieno', '+ Aggiungi la prima persona'); b.onclick = () => apriNuovo('primo', null); v.appendChild(b); }
+  }
+}
+function disegnaRami() {
+  const box = $('rami'); box.textContent = '';
+  [''].concat(rami()).forEach((r) => {
+    const b = crea('button'); b.type = 'button';
+    const pallino = crea('span'); pallino.style.setProperty('--b', r ? colore(r)[0] : '#2f3436');
+    b.appendChild(pallino); b.appendChild(document.createTextNode(r ? maiuscola(r) : 'Parentela'));
+    b.setAttribute('aria-pressed', ramoFiltro === r);
+    b.onclick = () => { ramoFiltro = r; ridisegna(false); };
+    box.appendChild(b);
+  });
+}
+function disegnaScheda(F) {
+  const [b, s] = colore(ramoDi(F));
+  const foto = $('sFoto'); foto.textContent = ''; foto.style.setProperty('--b', b); foto.style.setProperty('--s', s);
+  foto.appendChild(avatar(F, 'cerchio'));
+  if (puoScrivere) { const m = crea('span', 'macchina'); m.innerHTML = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'; foto.appendChild(m); }
+  foto.disabled = !puoScrivere;
+  $('sNome').textContent = nomeCompleto(F);
+  const det = [];
+  if (F.data.nascita || F.data.luogo) det.push('n. ' + (F.data.circa ? 'circa ' : '') + (F.data.nascita || '?') + (F.data.luogo ? ' a ' + F.data.luogo : ''));
+  if (F.data.morte || F.data.luogoMorte) det.push('m. ' + (F.data.morte || '?') + (F.data.luogoMorte ? ' a ' + F.data.luogoMorte : ''));
+  if (ramoDi(F)) det.push('Ramo ' + maiuscola(ramoDi(F)));
+  $('sDet').textContent = det.join(' · ');
+  const gen = genitori(F), frat = fratelli(F), con = coniugi(F), kids = figli(F), f = donna(F);
+  const elenco = (l) => l.map(nome).join(l.length > 2 ? ', ' : ' e ');
+  const frasi = [gen.length ? (f ? 'Figlia di ' : 'Figlio di ') + elenco(gen) : 'Genitori non ancora inseriti'];
+  if (frat.length) frasi.push((f ? 'sorella di ' : 'fratello di ') + elenco(frat));
+  if (con.length) frasi.push((f ? 'moglie di ' : 'marito di ') + elenco(con));
+  if (kids.length) frasi.push((f ? 'madre di ' : 'padre di ') + elenco(kids));
+  $('sLegami').textContent = frasi.join(' · ');
+  $('sNote').hidden = !F.data.note; $('sNote').textContent = F.data.note || '';
+  $('sScrivi').hidden = !puoScrivere;
+  $('sTitAgg').textContent = 'Aggiungi un parente di ' + nome(F);
+  const az = $('sAzioni'); az.textContent = '';
+  const azione = (t, classe, fn) => { const x = crea('button', 'bt ' + classe, t); x.type = 'button'; x.onclick = fn; az.appendChild(x); };
+  if (!gen.some((x) => !donna(x)) && gen.length < 2) azione('+ Padre', 'pieno', () => apriNuovo('padre', F.id));
+  if (!gen.some(donna) && gen.length < 2) azione('+ Madre', 'pieno', () => apriNuovo('madre', F.id));
+  if (gen.length) azione('+ Fratello o sorella', 'pieno', () => apriNuovo('fratello', F.id));
+  azione('+ Coniuge', con.length ? '' : 'pieno', () => apriNuovo('coniuge', F.id));
+  azione('+ Figlio o figlia', 'pieno', () => apriNuovo('figlio', F.id));
+  azione('Modifica scheda', '', () => apriModifica(F.id));
+}
+function vai(id, daStoria) {
+  if (!P(id)) return;
+  if (id !== fuoco && !daStoria) { storia.push(fuoco); try { history.pushState({ albero: id }, ''); } catch (e) {} }
+  const cambia = id !== fuoco;
+  fuoco = id;
+  ridisegna(vista === 'vicini' && cambia);
+}
+window.addEventListener('popstate', () => { const prima = storia.pop(); if (prima) vai(prima, true); });
+
+// Zoom e spostamento
+function applica() { tela.classList.toggle('lontano', vista === 'tutto' && VISTA.k < 0.72); tela.style.transform = `translate(${VISTA.x}px,${VISTA.y}px) scale(${VISTA.k})`; }
+function adatta() {
+  const W = scena.clientWidth, H = scena.clientHeight, sopra = vista === 'tutto' ? 56 : 8, sotto = 64;
+  if (!W || !H) return;
+  let k = Math.min((W - 16) / dim.w, (H - sopra - sotto) / dim.h, vista === 'vicini' ? 1.5 : 1);
+  const minimo = W < 900 ? 0.5 : 0.28;
+  if (vista === 'tutto' && k < minimo && posNodi[fuoco]) {          // troppo grande: zoom leggibile, centrato sulla persona
+    const n = posNodi[fuoco]; k = minimo;
+    VISTA.k = k; VISTA.x = W / 2 - (n.x + n.w / 2) * k; VISTA.y = (H - sotto + sopra) / 2 - (n.y + n.h / 2) * k;
+  } else {
+    VISTA.k = k; VISTA.x = (W - dim.w * k) / 2; VISTA.y = sopra + Math.max(0, (H - sopra - sotto - dim.h * k) / 2);
+  }
+  applica();
+}
+function zoom(f, cx, cy) {
+  const k = limita(VISTA.k * f, 0.15, 2.5), r = k / VISTA.k;
+  VISTA.x = cx - (cx - VISTA.x) * r; VISTA.y = cy - (cy - VISTA.y) * r; VISTA.k = k; applica();
+}
+const dita = new Map(); let trascinato = false, distanza = 0;
+scena.addEventListener('pointerdown', (e) => { if (e.target.closest('#comandi,#rami')) return; dita.set(e.pointerId, { x: e.clientX, y: e.clientY }); trascinato = false; distanza = 0; });
+window.addEventListener('pointermove', (e) => {
+  const d = dita.get(e.pointerId); if (!d) return;
+  const r = scena.getBoundingClientRect();
+  if (dita.size === 1) {
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!trascinato && Math.hypot(dx, dy) < 6) return;
+    trascinato = true; scena.classList.add('presa');
+    VISTA.x += dx; VISTA.y += dy; d.x = e.clientX; d.y = e.clientY; applica();
+  } else if (dita.size === 2) {
+    d.x = e.clientX; d.y = e.clientY;
+    const [a, b] = [...dita.values()], dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (distanza) zoom(dist / distanza, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+    distanza = dist; trascinato = true;
+  }
+});
+const alza = (e) => { dita.delete(e.pointerId); distanza = 0; scena.classList.remove('presa'); };
+window.addEventListener('pointerup', alza); window.addEventListener('pointercancel', alza);
+scena.addEventListener('click', (e) => { if (trascinato) { e.stopPropagation(); e.preventDefault(); trascinato = false; } }, true);
+scena.addEventListener('wheel', (e) => { e.preventDefault(); const r = scena.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+$('zPiu').onclick = () => zoom(1.25, scena.clientWidth / 2, scena.clientHeight / 2);
+$('zMeno').onclick = () => zoom(0.8, scena.clientWidth / 2, scena.clientHeight / 2);
+$('zAdatta').onclick = () => { if (vista === 'tutto') { const W = scena.clientWidth, H = scena.clientHeight; const k = limita(Math.min((W - 16) / dim.w, (H - 120) / dim.h), 0.15, 1); VISTA.k = k; VISTA.x = (W - dim.w * k) / 2; VISTA.y = 56; applica(); } else adatta(); };
+$('vVicini').onclick = () => { vista = 'vicini'; ridisegna(true); };
+$('vTutto').onclick = () => { vista = 'tutto'; ramoFiltro = ''; ridisegna(true); };
+// Se cambia la larghezza della scena (finestra, rotazione, scheda che compare) la vista si riadatta
+let larghezzaScena = 0;
+new ResizeObserver(() => { const w = scena.clientWidth; if (w !== larghezzaScena) { larghezzaScena = w; if (persone.length) adatta(); } }).observe(scena);
+
+// ----------------------------------------------------------------------------
+// Ricerca e menu
+// ----------------------------------------------------------------------------
+function descrivi(p) { return [anni(p), ramoDi(p) ? 'ramo ' + maiuscola(ramoDi(p)) : ''].filter(Boolean).join(' · '); }
+function trova(testo, escludi) {
+  const q = testo.trim().toLowerCase(); if (q.length < 2) return [];
+  return persone.filter((p) => p.id !== escludi && nomeCompleto(p).toLowerCase().includes(q)).sort((a, b) => nomeCompleto(a).localeCompare(nomeCompleto(b), 'it')).slice(0, 8);
+}
+function vocePersona(p, fn) {
+  const b = crea('button'); b.type = 'button';
+  const t = crea('span', '', nomeCompleto(p)); const d = descrivi(p); if (d) t.appendChild(crea('small', '', d));
+  b.appendChild(t); b.onclick = fn; return b;
+}
+$('btnCerca').onclick = () => { const c = $('cercaBox'); c.hidden = !c.hidden; if (!c.hidden) $('cerca').focus(); };
+$('cerca').oninput = () => {
+  const ris = $('cercaRis'); ris.textContent = '';
+  const l = trova($('cerca').value);
+  l.forEach((p) => ris.appendChild(vocePersona(p, () => { $('cerca').value = ''; ris.hidden = true; if (innerWidth < 900) $('cercaBox').hidden = true; vai(p.id); if (vista === 'tutto') centraSu(p.id); })));
+  if (!l.length && $('cerca').value.trim().length >= 2) ris.appendChild(crea('small', '', 'Nessuna persona con questo nome'));
+  ris.hidden = !ris.childNodes.length;
+};
+function centraSu(id) { const n = posNodi[id]; if (!n) return; VISTA.x = scena.clientWidth / 2 - (n.x + n.w / 2) * VISTA.k; VISTA.y = scena.clientHeight / 2 - (n.y + n.h / 2) * VISTA.k; applica(); }
+$('btnMenu').onclick = (e) => { e.stopPropagation(); const m = $('menu'); m.hidden = !m.hidden; $('btnMenu').setAttribute('aria-expanded', !m.hidden); };
+document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) { $('menu').hidden = true; $('btnMenu').setAttribute('aria-expanded', 'false'); } });
+$('mEsporta').onclick = esporta;
+$('mImporta').onclick = () => $('fileImporta').click();
+$('mVersioni').onclick = apriVersioni;
+$('mEsci').onclick = () => { if (DEMO) { location.href = location.pathname; return; } if (auth) auth.signOut(); };
+
+// ----------------------------------------------------------------------------
+// Modifiche: ogni cambiamento passa da qui, così si può annullare e si salva da solo
+// ----------------------------------------------------------------------------
+let primaDellUltima = null;
+function modifica(fn) {
+  primaDellUltima = JSON.stringify(persone);
+  fn();
+  persone = normalizza(persone);
+  indice = new Map(persone.map((p) => [p.id, p]));
+  if (!P(fuoco)) fuoco = fuocoIniziale();
+  ridisegna(vista === 'vicini');
+  programmaSalvataggio();
+}
+function annullaUltima() {
+  if (!primaDellUltima) return;
+  const prima = primaDellUltima; primaDellUltima = null;
+  persone = normalizza(JSON.parse(prima)); indice = new Map(persone.map((p) => [p.id, p]));
+  if (!P(fuoco)) fuoco = fuocoIniziale();
+  ridisegna(true); programmaSalvataggio(); avvisa('Modifica annullata');
+}
+const lega = {
+  genitore(figlio, gen) { if (!figlio.rels.parents.includes(gen.id)) figlio.rels.parents.push(gen.id); if (!gen.rels.children.includes(figlio.id)) gen.rels.children.push(figlio.id); },
+  coniuge(a, b) { if (!a.rels.spouses.includes(b.id)) a.rels.spouses.push(b.id); if (!b.rels.spouses.includes(a.id)) b.rels.spouses.push(a.id); }
+};
+function slega(tipo, a, b) {       // tipo: cosa è b per a
+  const via = (l, id) => l.filter((x) => x !== id);
+  if (tipo === 'genitore') { a.rels.parents = via(a.rels.parents, b.id); b.rels.children = via(b.rels.children, a.id); }
+  if (tipo === 'figlio') { a.rels.children = via(a.rels.children, b.id); b.rels.parents = via(b.rels.parents, a.id); }
+  if (tipo === 'coniuge') { a.rels.spouses = via(a.rels.spouses, b.id); b.rels.spouses = via(b.rels.spouses, a.id); }
+}
+// Controlla se "altro" può diventare genitore/coniuge/figlio/fratello di T; restituisce il motivo del no
+function perche(tipo, T, altro) {
+  if (altro.id === T.id) return 'È la stessa persona.';
+  if (tipo === 'genitore') {
+    if (T.rels.parents.includes(altro.id)) return 'È già suo genitore.';
+    if (T.rels.parents.length >= 2) return nome(T) + ' ha già due genitori.';
+    if (discendenti(T).has(altro.id)) return nomeCompleto(altro) + ' discende da ' + nome(T) + ': non può esserne il genitore.';
+  }
+  if (tipo === 'figlio') {
+    if (T.rels.children.includes(altro.id)) return 'È già suo figlio.';
+    if (altro.rels.parents.length >= 2) return nome(altro) + ' ha già due genitori.';
+    if (antenati(T).has(altro.id)) return nomeCompleto(altro) + ' è un antenato di ' + nome(T) + ': non può esserne il figlio.';
+  }
+  if (tipo === 'coniuge' && T.rels.spouses.includes(altro.id)) return 'Sono già coniugi.';
+  if (tipo === 'fratello') {
+    if (!T.rels.parents.length && !altro.rels.parents.length) return 'Nessuno dei due ha genitori: inserisci prima un genitore.';
+    if (T.rels.parents.length && altro.rels.parents.length && !T.rels.parents.some((g) => altro.rels.parents.includes(g))) return 'Hanno genitori diversi: correggi prima i genitori.';
+  }
+  return '';
+}
+// Applica il legame tra T e "altro" (nuovo o già presente). altroGenitore serve solo per i figli.
+function applicaLegame(tipo, T, altro, altroGenitore) {
+  if (tipo === 'genitore') {
+    const primo = genitori(T)[0];
+    const soli = primo ? figli(primo).filter((c) => c.id !== T.id && c.rels.parents.length === 1) : [];
+    lega.genitore(T, altro);
+    if (primo) lega.coniuge(primo, altro);
+    if (soli.length && confirm('Collegare anche ' + soli.map(nome).join(', ') + ' come figli di ' + nomeCompleto(altro) + '?')) soli.forEach((c) => lega.genitore(c, altro));
+  } else if (tipo === 'coniuge') {
+    const soli = figli(T).filter((c) => c.rels.parents.length === 1);
+    lega.coniuge(T, altro);
+    if (soli.length && confirm('Collegare anche ' + soli.map(nome).join(', ') + ' come figli di ' + nomeCompleto(altro) + '?')) soli.forEach((c) => lega.genitore(c, altro));
+  } else if (tipo === 'figlio') {
+    lega.genitore(altro, T);
+    if (altroGenitore && altro.rels.parents.length < 2) lega.genitore(altro, altroGenitore);
+  } else if (tipo === 'fratello') {
+    const da = T.rels.parents.length ? T : altro, a = da === T ? altro : T;
+    genitori(da).forEach((g) => { if (a.rels.parents.length < 2) lega.genitore(a, g); });
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Finestra di aggiunta e modifica
+// ----------------------------------------------------------------------------
+let form = null;
+const dlgForm = $('dlgForm');
+const TITOLI = { padre: 'Aggiungi il padre di ', madre: 'Aggiungi la madre di ', coniuge: 'Aggiungi il coniuge di ', figlio: 'Aggiungi un figlio o una figlia di ', fratello: 'Aggiungi un fratello o una sorella di ' };
+const TIPO_DI = { padre: 'genitore', madre: 'genitore', coniuge: 'coniuge', figlio: 'figlio', fratello: 'fratello' };
+
+function riempiRami(scelto) {
+  const s = $('fRamo'); s.textContent = '';
+  const opz = (v, t) => { const o = crea('option', '', t); o.value = v; s.appendChild(o); };
+  opz('', '— nessuno —');
+  unici(rami().concat(scelto ? [scelto] : [])).forEach((r) => opz(r, maiuscola(r)));
+  opz('__nuovo', 'Nuovo ramo…');
+  s.value = scelto || '';
+}
+$('fRamo').onchange = () => {
+  if ($('fRamo').value !== '__nuovo') { form.ramoScelto = true; return; }
+  const n = (prompt('Nome del nuovo ramo (di solito un cognome):') || '').trim().toLowerCase();
+  riempiRami(n || ''); form.ramoScelto = true;
+};
+$('fCognome').onchange = () => {       // se il cognome è quello di un ramo che esiste, lo propone
+  if (form.ramoScelto) return;
+  const c = $('fCognome').value.trim().toLowerCase();
+  if (rami().includes(c)) $('fRamo').value = c;
+};
+function mostraFoto() {
+  const prev = $('fFotoPrev'); prev.textContent = '';
+  if (form.foto) { const i = new Image(); i.src = form.foto; i.alt = ''; const c = crea('span', 'cerchio'); c.appendChild(i); prev.appendChild(c); }
+  else prev.textContent = ((($('fNome').value.trim()[0]) || '') + (($('fCognome').value.trim()[0]) || '')).toUpperCase() || '?';
+  $('fFotoTogli').hidden = !form.foto;
+}
+$('fFotoScegli').onclick = () => $('fFotoFile').click();
+$('fFotoTogli').onclick = () => { form.foto = ''; mostraFoto(); };
+$('fFotoFile').onchange = async (e) => {       // la foto viene ritagliata quadrata e rimpicciolita prima di salvarla
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
+    const L = 112, lato = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+    c.width = c.height = L;
+    c.getContext('2d').drawImage(img, (img.naturalWidth - lato) / 2, (img.naturalHeight - lato) / 2, lato, lato, 0, 0, L, L);
+    URL.revokeObjectURL(img.src);
+    form.foto = c.toDataURL('image/jpeg', 0.72); mostraFoto();
+  } catch (err) { avvisoForm('Non riesco a leggere questa immagine.'); }
+};
+function avvisoForm(t) { $('fAvviso').textContent = t || ''; $('fAvviso').hidden = !t; }
+function apriFinestra(titolo, sotto, d, sesso, ramo) {
+  $('fTitolo').textContent = titolo; $('fSotto').textContent = sotto;
+  $('fNome').value = d['first name'] || ''; $('fCognome').value = d['last name'] || '';
+  document.querySelectorAll('input[name=fSesso]').forEach((r) => { r.checked = r.value === sesso; });
+  $('fNascita').value = d.nascita || ''; $('fCirca').checked = !!d.circa; $('fLuogo').value = d.luogo || '';
+  $('fMorte').value = d.morte || ''; $('fLuogoMorte').value = d.luogoMorte || ''; $('fNote').value = d.note || '';
+  riempiRami(ramo); form.foto = d.foto || ''; mostraFoto(); avvisoForm('');
+  $('fCercaBox').hidden = true; $('fCerca').value = ''; $('fRisultati').textContent = '';
+  dlgForm.showModal(); $('fNome').focus();
+}
+function apriNuovo(rel, diId) {
+  const T = P(diId);
+  form = { modo: 'nuovo', rel, di: diId, ramoScelto: false };
+  let cogn = '', sesso = 'M', ramo = '';
+  if (T) {
+    const con = coniugi(T)[0];
+    if (rel === 'padre' || rel === 'fratello') cogn = cognome(T);
+    if (rel === 'figlio') cogn = donna(T) ? (con ? cognome(con) : cognome(T)) : cognome(T);
+    sesso = rel === 'madre' ? 'F' : rel === 'coniuge' ? (donna(T) ? 'M' : 'F') : 'M';
+    if (rel === 'padre' || rel === 'fratello' || rel === 'figlio') ramo = ramoDi(T);
+  }
+  const altri = T && rel === 'figlio' ? coniugi(T) : [];
+  $('fAltroBox').hidden = !altri.length;
+  const sa = $('fAltro'); sa.textContent = '';
+  altri.forEach((c) => { const o = crea('option', '', nomeCompleto(c)); o.value = c.id; sa.appendChild(o); });
+  if (altri.length) { const o = crea('option', '', 'Non indicato'); o.value = ''; sa.appendChild(o); }
+  $('fEsistente').hidden = !T; $('fTipoBox').hidden = true; $('fApriCerca').textContent = 'È già nell\'albero? Cercala per nome';
+  $('fLegamiBox').hidden = true; $('fElimina').hidden = true; $('fSalva').textContent = T ? 'Salva e collega' : 'Salva';
+  apriFinestra(T ? TITOLI[rel] + nome(T) : 'Aggiungi la prima persona', T ? 'Viene creata e collegata subito, in un solo passo.' : 'Da qui si parte: poi aggiungi genitori, coniuge e figli.', { 'last name': cogn }, sesso, ramo);
+}
+function apriModifica(id) {
+  const p = P(id); if (!p || !puoScrivere) return;
+  form = { modo: 'modifica', id, ramoScelto: true };
+  $('fAltroBox').hidden = true;
+  $('fEsistente').hidden = false; $('fTipoBox').hidden = false; $('fApriCerca').textContent = 'Collega una persona già nell\'albero';
+  $('fElimina').hidden = false; $('fSalva').textContent = 'Salva';
+  apriFinestra('Scheda di ' + nomeCompleto(p), 'Le modifiche si salvano da sole quando premi Salva.', p.data, donna(p) ? 'F' : 'M', ramoDi(p));
+  mostraLegami();
+}
+function mostraLegami() {
+  const p = P(form.id), box = $('fLegami'); box.textContent = '';
+  const riga = (tipo, q, etichetta) => {
+    const v = crea('div', 'voce'); const t = crea('span', '', nomeCompleto(q)); t.appendChild(crea('small', '', ' ' + etichetta)); v.appendChild(t);
+    const x = crea('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Togli il legame con ' + nomeCompleto(q));
+    x.onclick = () => { modifica(() => slega(tipo, P(form.id), P(q.id))); mostraLegami(); avvisa('Legame tolto', 'Annulla', () => { annullaUltima(); if (dlgForm.open) mostraLegami(); }); };
+    v.appendChild(x); box.appendChild(v);
+  };
+  genitori(p).forEach((q) => riga('genitore', q, donna(q) ? 'madre' : 'padre'));
+  coniugi(p).forEach((q) => riga('coniuge', q, 'coniuge'));
+  figli(p).forEach((q) => riga('figlio', q, donna(q) ? 'figlia' : 'figlio'));
+  $('fLegamiBox').hidden = !box.childNodes.length;
+}
+$('fApriCerca').onclick = () => { $('fCercaBox').hidden = !$('fCercaBox').hidden; if (!$('fCercaBox').hidden) $('fCerca').focus(); };
+$('fCerca').oninput = () => {
+  const box = $('fRisultati'); box.textContent = '';
+  const idT = form.modo === 'nuovo' ? form.di : form.id;
+  const l = trova($('fCerca').value, idT);
+  l.forEach((q) => box.appendChild(vocePersona(q, () => collegaEsistente(q.id))));
+  if (!l.length && $('fCerca').value.trim().length >= 2) box.appendChild(crea('small', '', 'Nessuna persona con questo nome'));
+};
+function collegaEsistente(idAltro) {
+  const T = P(form.modo === 'nuovo' ? form.di : form.id), altro = P(idAltro);
+  const tipo = form.modo === 'nuovo' ? TIPO_DI[form.rel] : $('fTipo').value;
+  const no = perche(tipo, T, altro);
+  if (no) { avvisoForm(no); return; }
+  const altroGen = form.modo === 'nuovo' && tipo === 'figlio' && $('fAltro').value ? P($('fAltro').value) : null;
+  modifica(() => applicaLegame(tipo, P(T.id), P(altro.id), altroGen));
+  avvisoForm('');
+  if (form.modo === 'nuovo') { dlgForm.close(); avvisa(nomeCompleto(altro) + ' collegato', 'Annulla', annullaUltima); }
+  else { $('fCerca').value = ''; $('fRisultati').textContent = ''; mostraLegami(); }
+}
+function leggiForm() {
+  const sesso = (document.querySelector('input[name=fSesso]:checked') || {}).value || 'M';
+  const ramo = $('fRamo').value === '__nuovo' ? '' : $('fRamo').value;
+  const nascita = $('fNascita').value.trim();
+  return { gender: sesso, 'first name': $('fNome').value.trim(), 'last name': $('fCognome').value.trim(), branch: ramo,
+    nascita, circa: $('fCirca').checked, luogo: $('fLuogo').value.trim(), morte: $('fMorte').value.trim(), luogoMorte: $('fLuogoMorte').value.trim(),
+    note: $('fNote').value.trim(), foto: form.foto || '', nato: nascita ? 'n. ' + nascita : '' };   // "nato" resta per la pagina vecchia
+}
+$('fForm').onsubmit = (e) => {
+  e.preventDefault();
+  const d = leggiForm();
+  if (!d['first name'] && !d['last name']) { avvisoForm('Scrivi almeno il nome o il cognome.'); $('fNome').focus(); return; }
+  if (form.modo === 'modifica') {
+    modifica(() => { const p = P(form.id); Object.assign(p.data, d); });
+    dlgForm.close(); return;
+  }
+  const uguale = persone.find((q) => nomeCompleto(q).toLowerCase() === (d['first name'] + ' ' + d['last name']).trim().toLowerCase());
+  if (uguale && !confirm('Nell\'albero c\'è già ' + nomeCompleto(uguale) + (descrivi(uguale) ? ' (' + descrivi(uguale) + ')' : '') + '.\nSe è la stessa persona premi Annulla e usa «È già nell\'albero?».\n\nCreare comunque una nuova persona?')) return;
+  const nuovo = { id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data: d, rels: { parents: [], spouses: [], children: [] } };
+  const T = P(form.di), tipo = TIPO_DI[form.rel];
+  if (T && tipo === 'genitore' && T.rels.parents.length >= 2) { avvisoForm(nome(T) + ' ha già due genitori.'); return; }
+  const altroGen = tipo === 'figlio' && $('fAltro').value ? $('fAltro').value : null;
+  modifica(() => {
+    persone.push(nuovo); indice.set(nuovo.id, nuovo);
+    if (T) applicaLegame(tipo, P(T.id), nuovo, altroGen ? P(altroGen) : null); else fuoco = nuovo.id;
+  });
+  dlgForm.close();
+  avvisa(nomeCompleto(nuovo) + (T ? ' aggiunto e collegato' : ' aggiunto'), 'Annulla', annullaUltima);
+};
+$('fAnnulla').onclick = () => dlgForm.close();
+$('fElimina').onclick = () => {
+  const p = P(form.id);
+  const n = p.rels.parents.length + p.rels.spouses.length + p.rels.children.length;
+  if (!confirm('Eliminare ' + nomeCompleto(p) + ' dall\'albero?' + (n ? '\nVengono tolti anche i suoi ' + n + ' legami.' : ''))) return;
+  const chi = nomeCompleto(p), vicino = (genitori(p)[0] || coniugi(p)[0] || figli(p)[0] || {}).id;
+  modifica(() => { persone = persone.filter((q) => q.id !== p.id); if (fuoco === p.id) fuoco = vicino || null; });
+  dlgForm.close();
+  avvisa(chi + ' eliminato', 'Annulla', annullaUltima, 9000);
+};
+$('sFoto').onclick = () => apriModifica(fuoco);
+
+// ----------------------------------------------------------------------------
+// Avvisi
+// ----------------------------------------------------------------------------
+let timerToast = null;
+function avvisa(testo, azione, fn, durata) {
+  $('toastTesto').textContent = testo;
+  const b = $('toastAzione'); b.hidden = !azione;
+  if (azione) { b.textContent = azione; b.onclick = () => { $('toast').hidden = true; fn(); }; }
+  $('toast').hidden = false;
+  clearTimeout(timerToast); timerToast = setTimeout(() => { $('toast').hidden = true; }, durata || (azione ? 7000 : 3500));
+}
+function stato(testo, errore) { const s = $('stato'); s.textContent = testo; s.classList.toggle('errore', !!errore); }
+const oraAdesso = () => new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
+// ----------------------------------------------------------------------------
+// Cloud: accesso, salvataggio automatico, storico delle versioni
+// ----------------------------------------------------------------------------
+let db = null, auth = null, utente = null, rif = null, fermaAscolto = null;
+let cloudAttivo = false, daSalvare = false, inSalvataggio = false, ancora = false, timerSalva = null;
+let statoCloud = null;          // l'albero com'era sul cloud prima delle modifiche di questa sessione
+let versioneFatta = false, storicoCloud = true, ultimoSalvataggio = 0;
+
+function programmaSalvataggio() {
+  daSalvare = true; stato(DEMO ? 'Prova con dati inventati: niente viene salvato' : 'Modifiche da salvare…');
+  if (DEMO) { daSalvare = false; return; }
+  clearTimeout(timerSalva); timerSalva = setTimeout(salva, 1200);
+}
+async function salva() {
+  if (!cloudAttivo || !puoScrivere || !daSalvare) return;
+  if (inSalvataggio) { ancora = true; return; }
+  inSalvataggio = true; stato('Salvataggio…');
+  try {
+    if (!versioneFatta && statoCloud) { versioneFatta = true; await salvaVersione(statoCloud); }
+    const dati = JSON.parse(JSON.stringify(persone));
+    const peso = JSON.stringify(dati).length;
+    if (peso > 950000) throw new Error('albero troppo grande (troppe foto): togli qualche foto');
+    daSalvare = false;
+    await rif.set({ people: dati, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: utente.email || utente.uid });
+    ultimoSalvataggio = Date.now();
+    stato('Salvato alle ' + oraAdesso() + (storicoCloud ? '' : ' · storico solo su questo dispositivo'));
+  } catch (e) {
+    console.error(e); daSalvare = true;
+    stato('NON salvato: ' + (e.code || e.message) + ' — riprovo tra poco', true);
+    clearTimeout(timerSalva); timerSalva = setTimeout(salva, 8000);
+  } finally {
+    inSalvataggio = false;
+    if (ancora) { ancora = false; daSalvare = true; salva(); }
+  }
+}
+// Prima della prima modifica di ogni sessione mette da parte l'albero com'era
+async function salvaVersione(json) {
+  const id = new Date().toISOString().replace(/[:.]/g, '-');
+  try {
+    const col = rif.collection('versioni');
+    await col.doc(id).set({ people: JSON.parse(json), persone: JSON.parse(json).length, salvatoIl: firebase.firestore.FieldValue.serverTimestamp() });
+    const tutte = await col.get();
+    const vecchie = tutte.docs.map((d) => d.id).sort().reverse().slice(VERSIONI_TENUTE);
+    await Promise.all(vecchie.map((v) => col.doc(v).delete()));
+    storicoCloud = true;
+  } catch (e) {
+    console.warn('Storico sul cloud non disponibile (regole Firestore da aggiornare?)', e);
+    storicoCloud = false;
+    try {
+      const l = JSON.parse(localStorage.getItem('albero_versioni') || '[]');
+      l.unshift({ id, people: JSON.parse(json).map((p) => { const c = JSON.parse(JSON.stringify(p)); delete c.data.foto; return c; }) });
+      localStorage.setItem('albero_versioni', JSON.stringify(l.slice(0, 5)));
+    } catch (e2) {}
+  }
+}
+async function apriVersioni() {
+  $('menu').hidden = true;
+  const lista = $('vLista'); lista.textContent = ''; $('vSotto').textContent = 'Carico…';
+  $('dlgVersioni').showModal();
+  let versioni = [];
+  try {
+    if (cloudAttivo) { const q = await rif.collection('versioni').get(); versioni = q.docs.map((d) => ({ id: d.id, people: d.data().people || [] })); }
+  } catch (e) { storicoCloud = false; }
+  if (!versioni.length) { try { versioni = JSON.parse(localStorage.getItem('albero_versioni') || '[]'); } catch (e) {} }
+  versioni.sort((a, b) => (a.id < b.id ? 1 : -1));
+  $('vSotto').textContent = versioni.length ? 'Ogni volta che inizi a modificare, l\'albero com\'era viene messo da parte. Si tengono le ultime ' + VERSIONI_TENUTE + '.' : 'Non c\'è ancora nessuna versione precedente.';
+  versioni.forEach((v) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})/.exec(v.id);
+    const quando = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }) : v.id;
+    const riga = crea('div', 'voce'); const t = crea('span', '', quando); t.appendChild(crea('small', '', ' ' + v.people.length + ' persone')); riga.appendChild(t);
+    const b = crea('button', 'bt', 'Ripristina'); b.type = 'button'; b.disabled = !puoScrivere;
+    b.onclick = () => { if (!confirm('Riportare l\'albero a com\'era il ' + quando + '?\nLe modifiche fatte dopo vengono tolte (puoi annullare subito dopo).')) return; modifica(() => { persone = JSON.parse(JSON.stringify(v.people)); }); $('dlgVersioni').close(); avvisa('Versione ripristinata', 'Annulla', annullaUltima, 9000); };
+    riga.appendChild(b); lista.appendChild(riga);
+  });
+}
+$('vChiudi').onclick = () => $('dlgVersioni').close();
+
+function esporta() {
+  $('menu').hidden = true;
+  const blob = new Blob([JSON.stringify(persone, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'albero-genealogico-ceni-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  avvisa('Backup scaricato (' + persone.length + ' persone)');
+}
+$('fileImporta').onchange = async (e) => {
+  const file = e.target.files[0]; e.target.value = ''; $('menu').hidden = true; if (!file) return;
+  try {
+    const json = JSON.parse(await file.text());
+    const l = Array.isArray(json) ? json : json.people;
+    if (!Array.isArray(l) || !l.every((x) => x && x.id)) throw new Error('formato non riconosciuto');
+    if (!puoScrivere) { avvisa('Solo il proprietario può importare un backup'); return; }
+    if (!confirm('Sostituire l\'albero attuale (' + persone.length + ' persone) con quello del file (' + l.length + ' persone)?')) return;
+    modifica(() => { persone = l; }); avvisa('Backup importato', 'Annulla', annullaUltima, 9000);
+  } catch (err) { avvisa('File non valido: ' + err.message); }
+};
+
+function avviaCloud() {
+  if (!window.firebase) { stato('Impossibile raggiungere il cloud: controlla la connessione', true); return; }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  db = firebase.firestore(); auth = firebase.auth();
+  rif = db.collection(PERCORSO.collezione).doc(PERCORSO.doc);
+  auth.onAuthStateChanged((u) => {
+    utente = u;
+    if (fermaAscolto) { fermaAscolto(); fermaAscolto = null; }
+    cloudAttivo = false; statoCloud = null; versioneFatta = false;
+    puoScrivere = !!u && (u.email || '').toLowerCase() === PROPRIETARIO;
+    if (!u) { carica([]); stato(''); if (!$('dlgAccesso').open) $('dlgAccesso').showModal(); return; }
+    if ($('dlgAccesso').open) $('dlgAccesso').close();
+    stato('Carico l\'albero…');
+    fermaAscolto = rif.onSnapshot((doc) => {
+      if (doc.metadata.hasPendingWrites) return;                 // è l'eco di un nostro salvataggio
+      const l = doc.exists && Array.isArray(doc.data().people) ? doc.data().people : [];
+      const primo = !cloudAttivo; cloudAttivo = true;
+      if (daSalvare || inSalvataggio) return;                    // ci sono modifiche nostre in corso: valgono quelle
+      if (!primo && Date.now() - ultimoSalvataggio < 4000) return; // è il ritorno del nostro ultimo salvataggio
+      const json = JSON.stringify(l);
+      if (!primo && json === statoCloud) return;
+      if (!versioneFatta || primo) statoCloud = json;
+      if (primo || json !== JSON.stringify(persone)) carica(JSON.parse(json));
+      stato(primo ? (puoScrivere ? 'Tutto salvato' : 'Sola lettura') : 'Aggiornato alle ' + oraAdesso());
+    }, (e) => {
+      console.error(e); cloudAttivo = false;
+      if (e.code === 'permission-denied') { carica([]); stato('Questo account non è autorizzato a vedere l\'albero', true); }
+      else stato('Cloud non raggiungibile: ' + (e.code || e.message), true);
+    });
+  });
+}
+$('aForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const err = $('aErrore'); err.hidden = true;
+  try { await auth.signInWithEmailAndPassword($('aEmail').value.trim(), $('aPass').value); $('aPass').value = ''; }
+  catch (x) { err.textContent = 'Accesso non riuscito: ' + (x.code || x.message); err.hidden = false; }
+};
+$('dlgAccesso').addEventListener('cancel', (e) => e.preventDefault());
+window.addEventListener('beforeunload', (e) => { if (daSalvare || inSalvataggio) { e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && daSalvare) { clearTimeout(timerSalva); salva(); } });
+
+// ----------------------------------------------------------------------------
+// Famiglia inventata per le prove (?demo)
+// ----------------------------------------------------------------------------
+function datiDemo() {
+  const r = [
+    ['pietro', 'Pietro', 'Ferri', 'M', '1908', '1979', 'ferri', [], ['adele']], ['adele', 'Adele', 'Conti', 'F', '1912', '1990', 'ferri', [], ['pietro']],
+    ['carlo', 'Carlo', 'Moretti', 'M', '1910', '1985', 'moretti', [], ['rosa']], ['rosa', 'Rosa', 'Galli', 'F', '1915', '2001', 'moretti', [], ['carlo']],
+    ['giovanni', 'Giovanni', 'Ferri', 'M', '1938', '', 'ferri', ['pietro', 'adele'], ['maria']], ['lucia', 'Lucia', 'Ferri', 'F', '1941', '', 'ferri', ['pietro', 'adele'], []],
+    ['maria', 'Maria', 'Moretti', 'F', '1942', '', 'moretti', ['carlo', 'rosa'], ['giovanni']], ['franco', 'Franco', 'Moretti', 'M', '1945', '', 'moretti', ['carlo', 'rosa'], []],
+    ['luigi', 'Luigi', 'Villa', 'M', '1946', '', 'villa', [], ['teresa']], ['teresa', 'Teresa', 'Sala', 'F', '1949', '', 'villa', [], ['luigi']],
+    ['paolo', 'Paolo', 'Ferri', 'M', '1968', '', 'ferri', ['giovanni', 'maria'], ['elena']], ['elena', 'Elena', 'Riva', 'F', '1970', '', 'riva', [], ['paolo']],
+    ['marco', 'Marco', 'Ferri', 'M', '14/03/1972', '', 'ferri', ['giovanni', 'maria'], ['anna']], ['anna', 'Anna', 'Villa', 'F', '1975', '', 'villa', ['luigi', 'teresa'], ['marco']],
+    ['silvia', 'Silvia', 'Villa', 'F', '1978', '', 'villa', ['luigi', 'teresa'], []], ['sara', 'Sara', 'Ferri', 'F', '1998', '', 'ferri', ['paolo', 'elena'], []],
+    ['giulia', 'Giulia', 'Ferri', 'F', '2004', '', 'ferri', ['marco', 'anna'], []], ['luca', 'Luca', 'Ferri', 'M', '2008', '', 'ferri', ['marco', 'anna'], []]
+  ];
+  return r.map(([id, n, c, s, nas, mor, ramo, gen, con]) => ({ id, data: { gender: s, 'first name': n, 'last name': c, nascita: nas, morte: mor, branch: ramo, note: id === 'marco' ? 'Persona di riferimento' : '', luogo: id === 'marco' ? 'Como' : '' }, rels: { parents: gen, spouses: con, children: [] } }));
+}
+
+// Avvio
+// Toglie dal browser le copie dei dati lasciate dalla versione precedente della pagina
+try { localStorage.removeItem('albero_ceni_cache'); localStorage.removeItem('albero_vista'); indexedDB.deleteDatabase('albero_ceni_db'); } catch (e) {}
+if (DEMO) { puoScrivere = true; carica(datiDemo()); stato('Prova con dati inventati: niente viene salvato'); }
+else avviaCloud();
+if (innerWidth >= 900) { vista = 'tutto'; $('vVicini').setAttribute('aria-pressed', 'false'); $('vTutto').setAttribute('aria-pressed', 'true'); if (persone.length) ridisegna(true); }
+</script>
 </body>
 </html>
