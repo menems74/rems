@@ -726,7 +726,7 @@ function disegnaVuoto() {
 function disegnaLati(lati) {
   const box = $('rami'); box.textContent = '';
   const presenti = new Set(Object.values(lati));
-  ['*', '', 'casa'].concat(Object.keys(LATI).filter((l) => l !== 'casa' && presenti.has(l))).forEach((l) => {
+  ['*', '', 'casa'].concat(Object.keys(LATI).filter((l) => l !== 'casa' && l !== 'altri' && presenti.has(l))).forEach((l) => {
     const b = crea('button'); b.type = 'button';
     const pallino = crea('span'); pallino.style.setProperty('--b', LATI[l] ? LATI[l].c[0] : '#2f3436');
     b.appendChild(pallino); b.appendChild(document.createTextNode(LATI[l] ? LATI[l].t : l ? 'Mostra tutti (' + persone.length + ')' : 'Parentela'));
